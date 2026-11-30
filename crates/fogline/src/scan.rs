@@ -1,14 +1,16 @@
-//! `fogline scan`. So far it finds the repository, lists its files with
-//! their sizes and line counts, reads its history, and says how many
-//! commits are agent-attributed. The bundle arrives with the rest of
-//! milestone M3 (spec section 6).
+//! `fogline scan`. It finds the repository, lists its files with their
+//! sizes and line counts, reads its history, says how many commits are
+//! agent-attributed, and with `--out` writes all of it as a bundle.
 
+use std::env;
 use std::io::{self, Write};
 use std::num::NonZero;
 use std::path::{self, Path};
 use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use fogline_core::aggregate::{self, SignatureTotals, Totals};
+use fogline_core::bundle;
 use fogline_core::caveats::{self, Caveat};
 use fogline_core::files::{self, Files};
 use fogline_core::git::{self, Version};
@@ -17,30 +19,85 @@ use fogline_core::repo::{self, Error, Repository};
 use fogline_core::signatures::{self, Kind};
 
 use crate::cli::HistoryChoice;
+use crate::out;
 use crate::{EXIT_FAILURE, EXIT_GIT_UNUSABLE, EXIT_NOT_A_REPOSITORY, EXIT_USAGE, Failure};
 
 /// Without `--jobs`, history is read by one git process for each processor
 /// core, and by no more than this many (spec section 5.1).
 const MOST_JOBS_BY_DEFAULT: usize = 12;
 
-pub fn run(path: &Path, history: HistoryChoice, jobs: Option<usize>) -> Result<(), Failure> {
+pub fn run(
+    path: &Path,
+    history: HistoryChoice,
+    jobs: Option<usize>,
+    out: Option<&Path>,
+) -> Result<(), Failure> {
+    let clock = Instant::now();
+    let started_at = SystemTime::now();
+
     let found = repo::discover(path).map_err(explain)?;
+    // Checked before anything is read, so that a mistake in it costs
+    // nothing.
+    let out = out.map(|dir| out::check(dir, &found)).transpose()?;
+    let discovered = clock.elapsed();
+
     let files = files::list(&found).map_err(|error| explain_listing(error, &found))?;
+    let listed = clock.elapsed();
+
+    let jobs = jobs.unwrap_or_else(default_jobs);
     let history = match history {
         HistoryChoice::All => {
-            let jobs = jobs.unwrap_or_else(default_jobs);
             Some(history::read(&found, jobs).map_err(|error| explain_history(error, &found))?)
         }
         HistoryChoice::None => None,
     };
+    let read = clock.elapsed();
+
+    let mut text = summary(&found, &files, history.as_ref());
+    if let Some(dir) = out {
+        let bundle = bundle::build(&found, &files, history.as_ref());
+        let built = clock.elapsed();
+        // The commits whose lines were read: none when history was not.
+        let commits_to_diff = history.as_ref().map_or(0, |read| {
+            read.commits
+                .iter()
+                .filter(|commit| !commit.is_merge())
+                .count()
+        });
+        let run = bundle::Run {
+            started_at: started_at
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_secs() as i64),
+            host: bundle::Host {
+                os: env::consts::OS,
+                arch: env::consts::ARCH,
+                cores: thread::available_parallelism().map_or(1, NonZero::get) as u64,
+            },
+            git: found.git.to_string(),
+            jobs: jobs as u64,
+            processes: history::processes(commits_to_diff, jobs) as u64,
+            timings_ms: bundle::Timings {
+                discover: milliseconds(discovered),
+                files: milliseconds(listed - discovered),
+                history: milliseconds(read - listed),
+                bundle: milliseconds(built - read),
+                total: milliseconds(built),
+            },
+        };
+        out::write(&dir, &bundle, &run.to_json())?;
+        text.push_str(&format!("  bundle    written to {}\n", shown(&dir)));
+    }
 
     // The summary is a message for a person, so it goes to stderr. stdout is
     // kept for data that was asked for (spec section 5.1, rule 2). If stderr
     // cannot be written to, there is nowhere left to say so.
-    let _ = io::stderr()
-        .lock()
-        .write_all(summary(&found, &files, history.as_ref()).as_bytes());
+    let _ = io::stderr().lock().write_all(text.as_bytes());
     Ok(())
+}
+
+/// A span of time in whole milliseconds, which is how `run.json` gives it.
+fn milliseconds(span: Duration) -> u64 {
+    u64::try_from(span.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// How many git processes read history when `--jobs` is not given. A system
@@ -305,7 +362,7 @@ fn explain(error: Error) -> Failure {
 }
 
 /// A path as people expect to read it: absolute, so `.` shows where it is.
-fn shown(path: &Path) -> String {
+pub(crate) fn shown(path: &Path) -> String {
     path::absolute(path)
         .unwrap_or_else(|_| path.to_owned())
         .display()

@@ -4,6 +4,7 @@
 //! exit codes. The facts come from `fogline-core`.
 
 mod cli;
+mod out;
 mod scan;
 mod version;
 
@@ -59,6 +60,7 @@ fn run(cli: Cli) -> Result<(), Failure> {
             path,
             history,
             jobs,
-        } => scan::run(&path, history, jobs.map(usize::from)),
+            out,
+        } => scan::run(&path, history, jobs.map(usize::from), out.as_deref()),
     }
 }

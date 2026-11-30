@@ -1,16 +1,19 @@
 //! Black-box contract tests (spec section 7).
 //!
 //! These run a `fogline` executable and look only at what a user can observe:
-//! exit code, stdout and stderr. They know nothing about the code behind it.
-//! Set `FOGLINE_BIN` to point them at another build, such as a release
-//! binary or a different implementation of the engine.
+//! exit code, stdout and stderr, and the bundle it writes. They know nothing
+//! about the code behind it. Set `FOGLINE_BIN` to point them at another
+//! build, such as a release binary or a different implementation of the
+//! engine.
 
 use std::env;
 use std::ffi::OsStr;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use fogline_testkit::{f1, f2, f3, f4, f5};
+use sha2::{Digest, Sha256};
 
 #[derive(Debug)]
 struct Outcome {
@@ -657,7 +660,6 @@ fn scan_without_git_exits_with_4() {
 #[cfg(unix)]
 #[test]
 fn scan_with_a_git_older_than_2_25_exits_with_4() {
-    use std::fs;
     use std::os::unix::fs::PermissionsExt;
 
     let fixture = f1::build().unwrap();
@@ -671,4 +673,378 @@ fn scan_with_a_git_older_than_2_25_exits_with_4() {
     let run = run(command);
     assert_fails(&run, 4, "git 2.20.1 is too old");
     assert!(run.stderr.contains("2.25.0 or newer"), "{run:?}");
+}
+
+// The bundle (spec section 5.5) ------------------------------------------
+
+/// The four files of a bundle, in byte order of their names.
+const BUNDLE: [&str; 4] = ["files.json", "manifest.json", "run.json", "timeline.json"];
+
+/// The three that depend only on what was scanned. `run.json` says how one
+/// run went, and is the only file allowed to differ between two scans.
+const SAME_EVERY_TIME: [&str; 3] = ["manifest.json", "files.json", "timeline.json"];
+
+/// A scan of `repo` that writes its bundle into `out`, with these options
+/// in front.
+fn scan_out(repo: &Path, out: &Path, options: &[&str]) -> Outcome {
+    let mut args: Vec<&OsStr> = vec![OsStr::new("scan")];
+    args.extend(options.iter().map(OsStr::new));
+    args.extend([OsStr::new("--out"), out.as_os_str(), repo.as_os_str()]);
+    fogline(args)
+}
+
+/// A scan that wrote its bundle: a summary that ends with the bundle's
+/// line, nothing on stdout, and the four files in the folder.
+fn assert_wrote_bundle(run: &Outcome, out: &Path) {
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(run.stdout, "", "{run:?}");
+    let last = run.stderr.lines().last().unwrap_or_default();
+    assert!(last.starts_with("  bundle    written to "), "{run:?}");
+    let mut names: Vec<String> = fs::read_dir(out)
+        .expect("the folder of the bundle can be read")
+        .map(|entry| {
+            let entry = entry.expect("an entry of the folder can be read");
+            entry.file_name().to_string_lossy().into_owned()
+        })
+        .collect();
+    names.sort();
+    assert_eq!(names, BUNDLE);
+}
+
+fn read(dir: &Path, name: &str) -> Vec<u8> {
+    fs::read(dir.join(name)).unwrap_or_else(|err| panic!("{name}: {err}"))
+}
+
+/// A file of a bundle: compact JSON on one line, and a line break at the
+/// end.
+fn json(dir: &Path, name: &str) -> serde_json::Value {
+    let bytes = read(dir, name);
+    assert_eq!(
+        bytes.iter().position(|&byte| byte == b'\n'),
+        Some(bytes.len() - 1),
+        "{name} is one line"
+    );
+    serde_json::from_slice(&bytes).unwrap_or_else(|err| panic!("{name}: {err}"))
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[test]
+fn scan_out_writes_the_four_files_of_a_bundle() {
+    let fixture = f1::build().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    // A folder that does not exist yet, two levels deep.
+    let out = temp.path().join("bundles").join("f1");
+    let run = scan_out(&fixture.path(), &out, &[]);
+    assert_wrote_bundle(&run, &out);
+    // The summary is the one a scan without --out prints, and one line more.
+    let plain = scan(&fixture.path());
+    assert!(run.stderr.starts_with(&plain.stderr), "{run:?}");
+
+    let manifest = json(&out, "manifest.json");
+    assert_eq!(manifest["schema"], "fogline.bundle/0");
+    assert_eq!(manifest["repo"]["head"]["sha"], f1::HEAD);
+    assert_eq!(manifest["repo"]["head"]["ref"], "main");
+    assert_eq!(manifest["repo"]["head"]["committed_at"], f1::COMMITTED_AT);
+    let totals = &manifest["totals"];
+    assert_eq!(totals["files"], f1::FILES.len());
+    assert_eq!(totals["lines"], f1::LINES);
+    assert_eq!(totals["commits"], f1::COMMITS);
+    assert_eq!(totals["added"], f1::ADDED);
+    assert_eq!(totals["deleted"], f1::DELETED);
+    assert_eq!(totals["commits_agent"], 0);
+
+    // The manifest holds the checksum of each file it names.
+    for (key, name) in [("files", "files.json"), ("timeline", "timeline.json")] {
+        assert_eq!(manifest[key]["href"], name);
+        assert_eq!(manifest[key]["sha256"], sha256(&read(&out, name)));
+    }
+
+    let files = json(&out, "files.json");
+    assert_eq!(files["n"], f1::FILES.len());
+    assert_eq!(files["path"], serde_json::json!(f1::FILES));
+    for (key, column) in files.as_object().unwrap() {
+        if key != "langs"
+            && let Some(column) = column.as_array()
+        {
+            assert_eq!(column.len(), f1::FILES.len(), "{key}");
+        }
+    }
+
+    let run_json = json(&out, "run.json");
+    for key in [
+        "started_at",
+        "host",
+        "git",
+        "jobs",
+        "processes",
+        "timings_ms",
+    ] {
+        assert!(run_json.get(key).is_some(), "run.json has no {key}");
+    }
+}
+
+/// The check of task 3.6: two scans give identical bytes in every file but
+/// `run.json`, and so do scans with any number of jobs.
+#[test]
+fn two_scans_write_the_same_bytes_except_run_json() {
+    for fixture in [
+        f1::build().unwrap(),
+        f2::build().unwrap(),
+        f3::build().unwrap(),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let first = temp.path().join("first");
+        assert_wrote_bundle(&scan_out(&fixture.path(), &first, &[]), &first);
+        for (index, options) in [
+            vec![],
+            vec!["--jobs", "1"],
+            vec!["--jobs", "4"],
+            vec!["--jobs", "64"],
+        ]
+        .iter()
+        .enumerate()
+        {
+            let again = temp.path().join(format!("again-{index}"));
+            assert_wrote_bundle(&scan_out(&fixture.path(), &again, options), &again);
+            for name in SAME_EVERY_TIME {
+                assert!(
+                    read(&first, name) == read(&again, name),
+                    "{name} differs with {options:?}"
+                );
+            }
+        }
+    }
+}
+
+/// The golden bundles in `tests/contract/` pin the format and every number
+/// in it. When a change to either is intended, write them again with
+/// `FOGLINE_BLESS=1 cargo test -p fogline --test contract`, and review the
+/// difference like any other change.
+#[test]
+fn the_bundles_of_the_fixtures_match_their_golden_copies() {
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/contract");
+    let bless = env::var_os("FOGLINE_BLESS").is_some();
+    for (name, fixture) in [
+        ("f1", f1::build().unwrap()),
+        ("f2", f2::build().unwrap()),
+        ("f3", f3::build().unwrap()),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let out = temp.path().join(name);
+        assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
+        for file in SAME_EVERY_TIME {
+            let actual = String::from_utf8(read(&out, file)).unwrap();
+            let path = golden.join(name).join(file);
+            if bless {
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(&path, &actual).unwrap();
+                continue;
+            }
+            let expected = fs::read_to_string(&path).unwrap_or_else(|err| {
+                panic!("{}: {err}. FOGLINE_BLESS=1 writes it.", path.display())
+            });
+            let (expected, actual) = comparable(file, expected, actual);
+            assert!(
+                expected == actual,
+                "{name}/{file} is not its golden copy.\n golden: {expected}\n scan:   {actual}"
+            );
+        }
+    }
+}
+
+/// What may differ from a golden copy without being a change: the version
+/// of the engine that wrote it, and the caveat that only a git older than
+/// 2.41 adds, because it reads `.gitattributes` from the work tree. The
+/// fixtures' work trees hold the committed files, so nothing else differs.
+fn comparable(file: &str, expected: String, actual: String) -> (String, String) {
+    if file != "manifest.json" {
+        return (expected, actual);
+    }
+    let version = |text: &str| {
+        let manifest: serde_json::Value = serde_json::from_str(text).expect("a manifest is JSON");
+        let version = manifest["engine"]["version"].as_str();
+        format!(
+            "\"version\":\"{}\"",
+            version.expect("a manifest has a version")
+        )
+    };
+    let expected = expected.replacen(&version(&expected), &version(&actual), 1);
+    let actual = if git_in_use() < (2, 41) {
+        actual.replacen(",\"attributes_from_work_tree\"", "", 1)
+    } else {
+        actual
+    };
+    (expected, actual)
+}
+
+#[test]
+fn scan_out_with_history_none_writes_a_bundle_without_history() {
+    let fixture = f3::build().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let out = temp.path().join("bundle");
+    let run = scan_out(&fixture.path(), &out, &["--history", "none"]);
+    assert_wrote_bundle(&run, &out);
+
+    let manifest = json(&out, "manifest.json");
+    assert_eq!(manifest["options"]["history"], "none");
+    assert_eq!(manifest["totals"]["commits"], 0);
+    assert!(
+        manifest["caveats"]
+            .as_array()
+            .unwrap()
+            .contains(&"history_off".into())
+    );
+    let files = json(&out, "files.json");
+    assert!(files["commits"].as_array().unwrap().iter().all(|n| n == 0));
+    assert_eq!(json(&out, "timeline.json")["t"], serde_json::json!([]));
+    assert_eq!(json(&out, "run.json")["processes"], 0);
+}
+
+#[test]
+fn scan_out_replaces_an_earlier_bundle() {
+    let fixture = f1::build().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let out = temp.path().join("bundle");
+    assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
+    let first: Vec<Vec<u8>> = SAME_EVERY_TIME
+        .iter()
+        .map(|name| read(&out, name))
+        .collect();
+    assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
+    let second: Vec<Vec<u8>> = SAME_EVERY_TIME
+        .iter()
+        .map(|name| read(&out, name))
+        .collect();
+    assert!(first == second);
+}
+
+/// Rule 1 of the product, with --out: the bundle goes elsewhere and the
+/// repository stays exactly as it was.
+#[test]
+fn scan_out_leaves_the_repository_exactly_as_it_was() {
+    let fixture = f3::build().unwrap();
+    let before = fixture.snapshot().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let out = temp.path().join("bundle");
+    assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
+    assert!(
+        fixture.snapshot().unwrap() == before,
+        "the scan changed the repository"
+    );
+}
+
+/// A folder inside the repository is refused before anything is read or
+/// written, however it is named.
+#[test]
+fn scan_out_refuses_a_folder_inside_the_repository() {
+    let fixture = f1::build().unwrap();
+    let repo = fixture.path();
+    let before = fixture.snapshot().unwrap();
+    let mut inside = vec![
+        repo.clone(),
+        repo.join("bundle"),
+        repo.join("src").join("new").join("deeper"),
+        repo.join(".git").join("bundle"),
+        // Out of the repository and back in.
+        repo.join("..").join("repo").join("bundle"),
+    ];
+    // Where file names ignore case, as on macOS and Windows, other capitals
+    // name the same folder. Elsewhere they name another folder, which is
+    // not inside, so the case is left out there.
+    let capitals = repo.with_file_name("REPO");
+    if capitals.exists() {
+        inside.push(capitals.join("bundle"));
+    }
+    for out in inside {
+        let run = scan_out(&repo, &out, &[]);
+        assert_fails(&run, 2, "is inside the repository being scanned");
+        assert!(
+            fixture.snapshot().unwrap() == before,
+            "{} changed the repository",
+            out.display()
+        );
+    }
+}
+
+/// A symbolic link that leads into the repository leads inside it. Windows
+/// needs a privilege to make one, so this runs on Unix.
+#[cfg(unix)]
+#[test]
+fn scan_out_refuses_a_link_into_the_repository() {
+    let fixture = f1::build().unwrap();
+    let before = fixture.snapshot().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let link = temp.path().join("link");
+    std::os::unix::fs::symlink(fixture.path().join("src"), &link).unwrap();
+    let run = scan_out(&fixture.path(), &link.join("bundle"), &[]);
+    assert_fails(&run, 2, "is inside the repository being scanned");
+    assert!(fixture.snapshot().unwrap() == before);
+}
+
+#[test]
+fn scan_out_refuses_a_folder_inside_a_bare_repository() {
+    let original = f1::build().unwrap();
+    let bare = original.git_clone(&["--bare"]).unwrap();
+    let before = bare.snapshot().unwrap();
+    let run = scan_out(&bare.path(), &bare.path().join("bundle"), &[]);
+    assert_fails(&run, 2, "is inside the repository being scanned");
+    assert!(bare.snapshot().unwrap() == before);
+
+    // Outside it, the bundle holds the same files as the work tree's.
+    let temp = tempfile::tempdir().unwrap();
+    let (from_bare, from_work_tree) = (temp.path().join("bare"), temp.path().join("tree"));
+    assert_wrote_bundle(&scan_out(&bare.path(), &from_bare, &[]), &from_bare);
+    assert_wrote_bundle(
+        &scan_out(&original.path(), &from_work_tree, &[]),
+        &from_work_tree,
+    );
+    for name in ["files.json", "timeline.json"] {
+        assert!(
+            read(&from_bare, name) == read(&from_work_tree, name),
+            "{name}"
+        );
+    }
+}
+
+/// The folder must not hold anything but an earlier bundle, so that writing
+/// cannot replace a file of the user's.
+#[test]
+fn scan_out_refuses_a_folder_that_holds_other_files() {
+    let fixture = f1::build().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let out = temp.path().join("busy");
+    fs::create_dir(&out).unwrap();
+    fs::write(out.join("notes.txt"), "mine").unwrap();
+    // A file named like one of the bundle's sits next to it.
+    fs::write(out.join("manifest.json"), "mine too").unwrap();
+
+    let run = scan_out(&fixture.path(), &out, &[]);
+    assert_fails(
+        &run,
+        2,
+        "already holds something that is not part of a bundle",
+    );
+    assert_eq!(fs::read_to_string(out.join("notes.txt")).unwrap(), "mine");
+    assert_eq!(
+        fs::read_to_string(out.join("manifest.json")).unwrap(),
+        "mine too"
+    );
+    assert!(!out.join("files.json").exists());
+}
+
+#[test]
+fn scan_out_refuses_a_file() {
+    let fixture = f1::build().unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("bundle.json");
+    fs::write(&file, "mine").unwrap();
+    let run = scan_out(&fixture.path(), &file, &[]);
+    assert_fails(&run, 2, "is not a folder");
+    assert_eq!(fs::read_to_string(&file).unwrap(), "mine");
 }
