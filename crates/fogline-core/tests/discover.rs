@@ -25,6 +25,7 @@ fn finds_a_repository_from_its_top_folder() {
     assert_eq!(found.name, "repo");
     assert_eq!(found.head, f1::HEAD);
     assert_eq!(found.branch.as_deref(), Some("main"));
+    assert_eq!(found.committed_at, f1::COMMITTED_AT);
     assert_eq!(found.object_format, ObjectFormat::Sha1);
     assert!(!found.bare);
     assert!(!found.shallow);
@@ -69,6 +70,7 @@ fn reads_a_bare_repository() {
     assert!(same_place(&found.root, &bare.path()));
     assert_eq!(found.head, f1::HEAD);
     assert_eq!(found.branch.as_deref(), Some("main"));
+    assert_eq!(found.committed_at, f1::COMMITTED_AT);
 }
 
 #[test]

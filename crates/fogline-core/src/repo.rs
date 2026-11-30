@@ -52,6 +52,10 @@ pub struct Repository {
     pub head: String,
     /// The branch HEAD is on, or `None` when HEAD is detached.
     pub branch: Option<String>,
+    /// When the commit HEAD points to was made: its committer's date, in
+    /// seconds since 1970. The bundle records it, so that a reader knows
+    /// how old the snapshot is.
+    pub committed_at: i64,
     /// The git that answered. Later steps check it for what it can do.
     pub git: Version,
     /// True for a partial clone: one made with `git clone --filter`, which
@@ -107,6 +111,27 @@ impl Repository {
             .filter(|line| line.starts_with(b"?"))
             .count();
         Ok(missing as u64)
+    }
+
+    /// The folders that make up the repository on disk: the top of the work
+    /// tree (or the git folder of a bare repository), the git folder, and
+    /// the git folder that a linked work tree shares with the others. Some
+    /// of them can be the same folder.
+    ///
+    /// A scan never writes into any of them. The command line asks for
+    /// them only when it is about to write a bundle.
+    pub fn folders(&self) -> Result<Vec<PathBuf>, git::Error> {
+        let mut folders = vec![self.root.clone()];
+        // `--absolute-git-dir` prints an absolute path. `--git-common-dir`
+        // can print one relative to where git runs, which is the root.
+        for args in [
+            ["rev-parse", "--absolute-git-dir"],
+            ["rev-parse", "--git-common-dir"],
+        ] {
+            let output = git::succeeded(&args, git::output_in(&self.root, &args)?)?;
+            folders.push(self.root.join(path_from_git(output.stdout)?));
+        }
+        Ok(folders)
     }
 }
 
@@ -206,6 +231,16 @@ pub fn discover(path: &Path) -> Result<Repository, Error> {
         Some(lossy(&git::succeeded(&BRANCH, output)?.stdout))
     };
 
+    // `%ct` is the committer's date in seconds since 1970, and no setting
+    // changes how git prints it. `--no-show-signature` overrides the setting
+    // `log.showSignature`, which would print lines about a signed commit's
+    // signature in front of it.
+    let date = ["log", "-1", "--no-show-signature", "--format=%ct", &head];
+    let output = git::succeeded(&date, git::output_in(&root, &date)?)?;
+    let committed_at = lossy(&output.stdout)
+        .parse()
+        .map_err(|_| unexpected(&date, &output))?;
+
     Ok(Repository {
         name: display_name(&root, in_git_folder),
         root,
@@ -214,6 +249,7 @@ pub fn discover(path: &Path) -> Result<Repository, Error> {
         object_format: facts.object_format,
         head,
         branch,
+        committed_at,
         git: version,
         partial_clone,
     })
