@@ -105,9 +105,11 @@ scripts/pack-smoke.mjs installs those folders into an empty project and runs the
 schemas/bundle-v0.schema.json
 tests/contract/        golden bundles the contract tests compare against (from M3)
 bench/corpus.toml      pinned benchmark repositories
-docs/                  plan.md, specs/, adr/, reports/
+docs/                  plan.md, ui.md (the viewer's bar), specs/, adr/, reports/
 .github/workflows/     ci.yml, release.yml
-README.md  LICENSE (MIT)  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md  CLAUDE.md
+README.md  LICENSE (MIT)  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md
+AGENTS.md              the rules for every AI agent; CLAUDE.md imports it for Claude Code
+STATUS.md              where the work stands and what comes next, updated with each piece of work
 ```
 
 Toolchain: Rust 1.100.0 (edition 2024), Node 26 LTS, pnpm 12, TypeScript 7, Vite 8, React 19.3, Vitest 5, Playwright 1.65, Biome 2.6.
@@ -861,7 +863,7 @@ Budgets for this phase (all targets):
 - A decision that would be expensive to reverse gets an ADR of a page or less: context, options, decision, evidence, consequences.
 - When behavior diverges from this spec, the spec changes in the same pull request.
 
-`CLAUDE.md` in the new repository carries the rules an AI pair must follow there:
+`AGENTS.md` carries the rules every AI agent must follow in this repository, whichever tool it is; `CLAUDE.md` imports it for Claude Code. The first of them:
 
 1. Never write into a scanned repository. Tests enforce it.
 2. Facts come from git or from parsers. Anything estimated is labeled as an estimate.
