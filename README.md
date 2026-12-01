@@ -4,7 +4,7 @@ Fogline maps which parts of a codebase have evidence that a person understands t
 
 Coding agents now write code faster than people can read it. Fogline is meant to make that gap visible, then help close it with tours and exercises whose answers come from the repository's own tests and history, never from a language model. The reasoning and the research behind it are in the [plan](docs/plan.md).
 
-> **Status: pre-alpha.** Nothing here is usable yet. Phase 1, a first map of any git repository, is being built; its scope is in the [Phase 1 spec](docs/specs/phase-1.md). "Fogline" is a working name.
+> **Status: pre-alpha.** Nothing here is usable yet. Phase 1, a first map of any git repository, is being built; its scope is in the [Phase 1 spec](docs/specs/phase-1.md). "Fogline" is a working name. Where the work stands and what comes next: [STATUS.md](STATUS.md). Agents working on the code start with [AGENTS.md](AGENTS.md).
 
 ## What exists today
 
