@@ -7,12 +7,12 @@
 //! folder still counts as that folder: through a symbolic link, or in other
 //! capitals on macOS and Windows, where file names ignore case.
 //!
-//! The folder must not hold anything but a bundle either, so that writing
-//! one cannot replace a file of the user's. It may not exist yet, be empty,
-//! or hold the files of an earlier bundle.
+//! A bundle is assembled next to the destination and published as a
+//! directory. The destination must be new or empty so publication cannot
+//! replace existing files or mix generations of a bundle.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{self, Component, Path, PathBuf};
 
 use fogline_core::bundle::{self, Bundle};
@@ -21,18 +21,17 @@ use fogline_core::repo::Repository;
 use crate::scan::shown;
 use crate::{EXIT_FAILURE, EXIT_USAGE, Failure};
 
-/// The names of a bundle's files. A folder that holds only these holds an
-/// earlier bundle, which a new one replaces.
-const NAMES: [&str; 4] = [
-    bundle::MANIFEST,
-    bundle::FILES,
-    bundle::TIMELINE,
-    bundle::RUN,
-];
-
 /// Checks the folder that `--out` names, and returns it as it will be
 /// written to.
 pub fn check(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
+    if found.inside_git_dir && !found.bare {
+        return Err(Failure::new(
+            EXIT_USAGE,
+            "Pass a path in the work tree to scan with --out. The scan started inside \
+             the Git directory and cannot establish which work tree to protect.",
+        ));
+    }
+
     let target = resolve(dir).map_err(|err| {
         Failure::new(
             EXIT_USAGE,
@@ -43,15 +42,22 @@ pub fn check(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
     let folders = found
         .folders()
         .map_err(|err| Failure::new(EXIT_FAILURE, err.to_string()))?;
-    if folders.iter().any(|folder| is_inside(&target, folder)) {
-        return Err(Failure::new(
-            EXIT_USAGE,
-            format!(
-                "{} is inside the repository being scanned, and fogline never writes there. \
-                 Pass a folder outside the repository to --out.",
-                shown(dir)
-            ),
-        ));
+    for folder in folders {
+        if is_inside(&target, &folder).map_err(|err| {
+            Failure::new(
+                EXIT_FAILURE,
+                format!("could not verify the location of {}: {err}", shown(dir)),
+            )
+        })? {
+            return Err(Failure::new(
+                EXIT_USAGE,
+                format!(
+                    "{} is inside the repository being scanned, and fogline never writes there. \
+                     Pass a folder outside the repository to --out.",
+                    shown(dir)
+                ),
+            ));
+        }
     }
 
     if target.exists() && !target.is_dir() {
@@ -60,10 +66,15 @@ pub fn check(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
             format!("{} is not a folder. Pass a folder to --out.", shown(dir)),
         ));
     }
-    let entries = match fs::read_dir(&target) {
+    check_empty(&target)?;
+    Ok(target)
+}
+
+fn check_empty(dir: &Path) -> Result<(), Failure> {
+    let mut entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         // It is made when the bundle is written.
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(target),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(err) => {
             return Err(Failure::new(
                 EXIT_FAILURE,
@@ -71,33 +82,27 @@ pub fn check(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
             ));
         }
     };
-    for entry in entries {
-        let entry = entry.map_err(|err| {
+    if let Some(entry) = entries.next() {
+        entry.map_err(|err| {
             Failure::new(
                 EXIT_FAILURE,
                 format!("could not read {}: {err}", shown(dir)),
             )
         })?;
-        let name = entry.file_name();
-        let is_a_file = entry.file_type().is_ok_and(|kind| kind.is_file());
-        if !is_a_file || !NAMES.iter().any(|known| name == *known) {
-            return Err(Failure::new(
-                EXIT_USAGE,
-                format!(
-                    "{} already holds something that is not part of a bundle: {}. Pass a new \
-                     or empty folder to --out.",
-                    shown(dir),
-                    name.to_string_lossy()
-                ),
-            ));
-        }
+        return Err(Failure::new(
+            EXIT_USAGE,
+            format!(
+                "{} is not empty. Pass a new or empty folder to --out.",
+                shown(dir)
+            ),
+        ));
     }
-    Ok(target)
+    Ok(())
 }
 
-/// Writes the bundle into the folder that [`check`] returned, and makes the
-/// folder first if it does not exist. The manifest goes last: it names the
-/// other files, so whoever finds it finds them complete.
+/// Publishes all four files in one directory rename. Staging beside the
+/// destination keeps the rename on one filesystem. Failed staging leaves
+/// the destination untouched and the temporary directory cleans itself up.
 pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
     let failed = |path: &Path, err: io::Error| {
         Failure::new(
@@ -105,7 +110,20 @@ pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
             format!("could not write the bundle to {}: {err}", shown(path)),
         )
     };
-    fs::create_dir_all(dir).map_err(|err| failed(dir, err))?;
+    let parent = dir
+        .parent()
+        .ok_or_else(|| Failure::new(EXIT_USAGE, "Pass a new or empty folder to --out."))?;
+    fs::create_dir_all(parent).map_err(|err| failed(parent, err))?;
+    let mut staging = tempfile::Builder::new();
+    staging.prefix(".fogline-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        staging.permissions(fs::Permissions::from_mode(0o700));
+    }
+    let staged = staging
+        .tempdir_in(parent)
+        .map_err(|err| failed(parent, err))?;
     let files: [(&str, &[u8]); 4] = [
         (bundle::FILES, &bundle.files),
         (bundle::TIMELINE, &bundle.timeline),
@@ -113,9 +131,22 @@ pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
         (bundle::MANIFEST, &bundle.manifest),
     ];
     for (name, bytes) in files {
-        let path = dir.join(name);
-        fs::write(&path, bytes).map_err(|err| failed(&path, err))?;
+        fs::File::create_new(staged.path().join(name))
+            .and_then(|mut file| file.write_all(bytes))
+            .map_err(|err| failed(&dir.join(name), err))?;
     }
+
+    check_empty(dir)?;
+    // Unix can rename over an existing empty directory. Windows requires
+    // removing it first. remove_dir fails if another scan has populated it.
+    #[cfg(windows)]
+    match fs::remove_dir(dir) {
+        Ok(()) => {}
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(failed(dir, err)),
+    }
+    fs::rename(staged.path(), dir).map_err(|err| failed(dir, err))?;
+    let _ = staged.keep();
     Ok(())
 }
 
@@ -125,23 +156,22 @@ pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
 /// which are not links, so a `..` there takes off the folder before it.
 fn resolve(dir: &Path) -> io::Result<PathBuf> {
     let absolute = path::absolute(dir)?;
-    let mut existing = PathBuf::new();
-    let mut rest = Vec::new();
+    let mut resolved = PathBuf::new();
     for component in absolute.components() {
-        if rest.is_empty() && existing.join(component).exists() {
-            existing.push(component);
-        } else {
-            rest.push(component);
-        }
-    }
-    let mut resolved = fs::canonicalize(&existing)?;
-    for component in rest {
         match component {
             Component::ParentDir => {
                 resolved.pop();
             }
             Component::CurDir => {}
-            other => resolved.push(other),
+            Component::Prefix(_) | Component::RootDir => resolved.push(component),
+            Component::Normal(_) => {
+                resolved.push(component);
+                match fs::symlink_metadata(&resolved) {
+                    Ok(_) => resolved = fs::canonicalize(&resolved)?,
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+                    Err(err) => return Err(err),
+                }
+            }
         }
     }
     Ok(resolved)
@@ -152,12 +182,20 @@ fn resolve(dir: &Path) -> io::Result<PathBuf> {
 /// `path` has to be resolved already. Each folder above it is then the
 /// folder that holds it on disk, and is compared with `folder` by what the
 /// system says it is, not by its name.
-fn is_inside(path: &Path, folder: &Path) -> bool {
-    let Some(folder) = identity(folder) else {
-        return false;
-    };
-    path.ancestors()
-        .any(|above| identity(above).is_some_and(|it| it == folder))
+fn is_inside(path: &Path, folder: &Path) -> io::Result<bool> {
+    let folder = identity(folder)?;
+    for ancestor in path
+        .ancestors()
+        .take_while(|ancestor| ancestor.is_absolute())
+    {
+        match identity(ancestor) {
+            Ok(candidate) if candidate == folder => return Ok(true),
+            Ok(_) => {}
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(false)
 }
 
 /// What tells one folder on disk from another. On Unix it is the device and
@@ -165,9 +203,9 @@ fn is_inside(path: &Path, folder: &Path) -> bool {
 /// a disk that ignores case, which `fs::canonicalize` corrects on macOS and
 /// does not on Linux, and one where the same folder is mounted twice.
 #[cfg(unix)]
-fn identity(path: &Path) -> Option<(u64, u64)> {
+fn identity(path: &Path) -> io::Result<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    fs::metadata(path).ok().map(|meta| (meta.dev(), meta.ino()))
+    fs::metadata(path).map(|meta| (meta.dev(), meta.ino()))
 }
 
 /// Windows has no such number in Rust's standard library. There, though,
@@ -175,8 +213,8 @@ fn identity(path: &Path) -> Option<(u64, u64)> {
 /// own capitals and with links resolved, so two names of one folder give
 /// the same path.
 #[cfg(not(unix))]
-fn identity(path: &Path) -> Option<PathBuf> {
-    fs::canonicalize(path).ok()
+fn identity(path: &Path) -> io::Result<PathBuf> {
+    fs::canonicalize(path)
 }
 
 #[cfg(test)]
@@ -208,11 +246,11 @@ mod tests {
         fs::create_dir_all(repo.join("src")).unwrap();
         fs::create_dir(repo.with_file_name("repo-out")).unwrap();
 
-        assert!(is_inside(&repo, &repo));
-        assert!(is_inside(&repo.join("src"), &repo));
-        assert!(is_inside(&repo.join("new/deeper"), &repo));
-        assert!(!is_inside(&repo.with_file_name("repo-out"), &repo));
-        assert!(!is_inside(repo.parent().unwrap(), &repo));
+        assert!(is_inside(&repo, &repo).unwrap());
+        assert!(is_inside(&repo.join("src"), &repo).unwrap());
+        assert!(is_inside(&repo.join("new/deeper"), &repo).unwrap());
+        assert!(!is_inside(&repo.with_file_name("repo-out"), &repo).unwrap());
+        assert!(!is_inside(repo.parent().unwrap(), &repo).unwrap());
     }
 
     /// The folder is compared as a folder, not as text: given through a
@@ -225,7 +263,7 @@ mod tests {
         fs::create_dir(&repo).unwrap();
         let other_name = temp.path().join("other-name");
         std::os::unix::fs::symlink(&repo, &other_name).unwrap();
-        assert!(is_inside(&repo.join("bundle"), &other_name));
+        assert!(is_inside(&repo.join("bundle"), &other_name).unwrap());
     }
 
     #[cfg(unix)]
@@ -236,6 +274,6 @@ mod tests {
         fs::create_dir(&repo).unwrap();
         let link = temp.path().join("link");
         std::os::unix::fs::symlink(&repo, &link).unwrap();
-        assert!(is_inside(&resolve(&link.join("out")).unwrap(), &repo));
+        assert!(is_inside(&resolve(&link.join("out")).unwrap(), &repo).unwrap());
     }
 }

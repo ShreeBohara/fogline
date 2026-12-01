@@ -146,7 +146,7 @@ Rules:
 4. The scan never writes inside the repository, writes nowhere at all unless `--out` is given, and makes no network requests. Tests enforce all three (§7).
 5. `open` prints the URL, opens the default browser unless `--no-browser` or the `CI` variable is set, and serves until Ctrl-C.
 6. An error says what happened and what to do next. Example: `fogline: /tmp/x is not inside a git repository. Run it from a project folder, or pass a path.`
-7. `--out <dir>` writes the bundle (§5.5) into `dir`, and makes the folder if it does not exist. The folder has to be outside the repository: outside its work tree, its git folder, and the git folder that linked work trees share. Folders are compared as folders on disk and not as text, so a symbolic link into the repository is refused, and so is another spelling of it where file names ignore case, as on macOS and Windows. The folder also has to be new, empty, or hold nothing but the four files of an earlier bundle, so that writing cannot replace a file of the user's. Either problem stops the scan with exit code 2 before anything is read. The manifest is written last, and the summary ends with the line `bundle    written to <folder>`.
+7. `--out <dir>` writes the bundle (§5.5) to a new or empty folder outside the scanned work tree, Git directory and shared Git directory. Symbolic links and case-insensitive names are resolved before the containment check. For a non-bare repository, pass a path in the work tree with `--out` so the scan knows which work tree to protect. An invalid destination or a scan started in a non-bare Git directory exits with 2 before reading the files and history. The scan stages the four files in a temporary folder beside the destination and publishes them together. A completed bundle stays intact if you give its folder to a later scan. Use a new folder for that scan. The summary ends with `bundle    written to <folder>`.
 
 Illustrative output of `fogline` on a large repository with no agent signatures:
 
@@ -366,7 +366,7 @@ Known limits:
 
 | File | Content | Deterministic |
 |---|---|---|
-| `manifest.json` | Identity, options, totals, caveat ids, checksums of the other files | yes |
+| `manifest.json` | Identity, options, totals, caveat ids, checksums of `files.json` and `timeline.json` | yes |
 | `files.json` | One column per attribute, one entry per file, sorted by path | yes |
 | `timeline.json` | Monthly totals for the header sparkline (SHOULD) | yes |
 | `run.json` | Timings, host, git version | no; the only file allowed to differ between runs |

@@ -79,7 +79,7 @@ pub fn run(
             timings_ms: bundle::Timings {
                 discover: milliseconds(discovered),
                 files: milliseconds(listed - discovered),
-                history: milliseconds(read - listed),
+                history: history.as_ref().map_or(0, |_| milliseconds(read - listed)),
                 bundle: milliseconds(built - read),
                 total: milliseconds(built),
             },
@@ -390,6 +390,7 @@ mod tests {
             root: PathBuf::from("/work/demo"),
             name: "demo".to_owned(),
             bare: false,
+            inside_git_dir: false,
             shallow: false,
             object_format: ObjectFormat::Sha1,
             head: "822e3536cbae5f3404efab40519ba1de1102e6a0".to_owned(),

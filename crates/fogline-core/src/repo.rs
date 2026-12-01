@@ -46,6 +46,8 @@ pub struct Repository {
     /// A name for people to read (see [`display_name`]).
     pub name: String,
     pub bare: bool,
+    /// The supplied path was inside the Git directory.
+    pub inside_git_dir: bool,
     pub shallow: bool,
     pub object_format: ObjectFormat,
     /// The full id of the commit HEAD points to.
@@ -245,6 +247,7 @@ pub fn discover(path: &Path) -> Result<Repository, Error> {
         name: display_name(&root, in_git_folder),
         root,
         bare: facts.bare,
+        inside_git_dir: facts.inside_git_dir,
         shallow: facts.shallow,
         object_format: facts.object_format,
         head,

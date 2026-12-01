@@ -907,21 +907,33 @@ fn scan_out_with_history_none_writes_a_bundle_without_history() {
 }
 
 #[test]
-fn scan_out_replaces_an_earlier_bundle() {
+fn scan_out_publishes_into_an_empty_folder_and_preserves_the_bundle_on_retry() {
     let fixture = f1::build().unwrap();
     let temp = tempfile::tempdir().unwrap();
     let out = temp.path().join("bundle");
+    fs::create_dir(&out).unwrap();
     assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
-    let first: Vec<Vec<u8>> = SAME_EVERY_TIME
-        .iter()
-        .map(|name| read(&out, name))
-        .collect();
+    let before = BUNDLE.map(|name| read(&out, name));
+
+    let retry = scan_out(&fixture.path(), &out, &[]);
+    assert_fails(&retry, 2, "is not empty");
+    assert_eq!(BUNDLE.map(|name| read(&out, name)), before);
+}
+
+#[test]
+fn scan_out_requires_a_work_tree_path_for_a_non_bare_repository() {
+    let fixture = f1::build().unwrap();
+    let git_folder = fixture.path().join(".git");
+    let temp = tempfile::tempdir().unwrap();
+    let out = temp.path().join("bundle");
+
+    let read_only = scan(&git_folder);
+    assert_eq!(read_only.code, Some(0), "{read_only:?}");
+    let scan_with_output = scan_out(&git_folder, &out, &[]);
+    assert_fails(&scan_with_output, 2, "Pass a path in the work tree");
+    assert!(!out.exists());
+
     assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
-    let second: Vec<Vec<u8>> = SAME_EVERY_TIME
-        .iter()
-        .map(|name| read(&out, name))
-        .collect();
-    assert!(first == second);
 }
 
 /// Rule 1 of the product, with --out: the bundle goes elsewhere and the
@@ -1012,28 +1024,21 @@ fn scan_out_refuses_a_folder_inside_a_bare_repository() {
     }
 }
 
-/// The folder must not hold anything but an earlier bundle, so that writing
-/// cannot replace a file of the user's.
+/// Any existing output file belongs to the user, including files with the
+/// same names as bundle files.
 #[test]
 fn scan_out_refuses_a_folder_that_holds_other_files() {
     let fixture = f1::build().unwrap();
     let temp = tempfile::tempdir().unwrap();
     let out = temp.path().join("busy");
     fs::create_dir(&out).unwrap();
-    fs::write(out.join("notes.txt"), "mine").unwrap();
-    // A file named like one of the bundle's sits next to it.
-    fs::write(out.join("manifest.json"), "mine too").unwrap();
+    fs::write(out.join("manifest.json"), "my notes").unwrap();
 
     let run = scan_out(&fixture.path(), &out, &[]);
-    assert_fails(
-        &run,
-        2,
-        "already holds something that is not part of a bundle",
-    );
-    assert_eq!(fs::read_to_string(out.join("notes.txt")).unwrap(), "mine");
+    assert_fails(&run, 2, "is not empty");
     assert_eq!(
         fs::read_to_string(out.join("manifest.json")).unwrap(),
-        "mine too"
+        "my notes"
     );
     assert!(!out.join("files.json").exists());
 }

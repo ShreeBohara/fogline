@@ -1,11 +1,10 @@
 //! The bundle (spec section 5.5): what a scan writes into the folder that
 //! `--out` names, and what the viewer reads.
 //!
-//! A bundle is four JSON files. Three of them depend on nothing but the
-//! commit that was scanned and the engine that scanned it: a second scan
-//! gives the same bytes, on any machine and with any number of jobs. The
-//! fourth, `run.json`, says how one run went, and is the only file that is
-//! allowed to differ.
+//! Equal scan inputs give equal bytes in the manifest, files and timeline,
+//! regardless of the number of jobs. Inputs include the checkout name,
+//! ref, available history and Git's scan capabilities. The fourth file,
+//! `run.json`, records one run and may differ.
 //!
 //! Why the bytes are the same every time:
 //!
@@ -50,8 +49,7 @@ const DIFF: &str = "myers";
 /// file. A test checks both of these against the command that runs.
 const RENAMES: &str = "M50";
 
-/// The three files of a bundle that depend only on what was scanned, as the
-/// bytes that are written.
+/// The bytes of the three files derived from the scan inputs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bundle {
     pub manifest: Vec<u8>,
@@ -526,6 +524,7 @@ mod tests {
             root: PathBuf::from("/work/demo"),
             name: "demo".to_owned(),
             bare: false,
+            inside_git_dir: false,
             shallow: false,
             object_format: ObjectFormat::Sha1,
             head: "822e3536cbae5f3404efab40519ba1de1102e6a0".to_owned(),
