@@ -115,7 +115,9 @@ impl Caveat {
                  after the rename, can be missing from the file's history. \
                  Git versions can pair short files differently when the final line has no line break."
             }
-            Caveat::ShallowClone => "This clone holds only part of the history. Lines at the shallow boundary have unknown origins, and surviving-line totals are unavailable.",
+            Caveat::ShallowClone => {
+                "This clone holds only part of the history. Lines at the shallow boundary have unknown origins, and surviving-line totals are unavailable."
+            }
             Caveat::LossyPaths => "Some paths are not valid UTF-8 and were converted.",
             Caveat::AttributesFromWorkTree => {
                 "This git is older than 2.41, so which files count as binary follows the \
