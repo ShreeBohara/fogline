@@ -585,7 +585,7 @@ fn scan_says_when_a_clone_is_shallow() {
         run.stderr.contains("  note      this is a shallow clone"),
         "{run:?}"
     );
-    // The one commit it holds looks like the first, adding every line.
+    // The parent is missing, so this clone provides no observed additions.
     assert_eq!(
         history_line(&run),
         format!("  history   1 commit, {} lines added, 0 deleted", f5::ADDED)

@@ -34,6 +34,8 @@ pub fn blame_file(repo: &Repository, file: &FileEntry) -> Result<FileOrigins, Er
         .args([
             "-c",
             "blame.ignoreRevsFile=",
+            "-c",
+            "diff.renameLimit=0",
             "--literal-pathspecs",
             "blame",
             "--incremental",

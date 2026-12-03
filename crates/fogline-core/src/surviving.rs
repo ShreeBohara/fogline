@@ -13,6 +13,8 @@ use crate::repo::Repository;
 pub enum Error {
     #[error(transparent)]
     Replay(#[from] origins::Error),
+    #[error("surviving-line totals require complete history")]
+    ShallowHistory,
     #[error("line origins disagree with the pinned history or file listing")]
     InconsistentSnapshot,
 }
@@ -31,6 +33,7 @@ pub fn count(
 /// reader. It can discard complete commit messages and author identities.
 pub struct OriginCommit {
     pub class: Class,
+    pub shallow_boundary: bool,
     /// Process-local grouping key. Each file renumbers its authors before
     /// serialization. This key and the grouping email must never be exported.
     pub author_group: Option<usize>,
@@ -52,7 +55,8 @@ pub fn commit_index(history: &History) -> CommitIndex {
                 c.id.clone(),
                 OriginCommit {
                     class: attribution::of(c).class,
-                    author_group,
+                    shallow_boundary: c.shallow_boundary,
+                    author_group: author_group.filter(|_| !c.shallow_boundary),
                 },
             )
         })
@@ -64,6 +68,11 @@ pub fn count_classes(
     files: &Files,
     classes: &CommitIndex,
 ) -> Result<SurvivingCounts, Error> {
+    // The two published counts imply that all remaining lines are unsigned.
+    // They cannot represent the lines whose origins lie beyond a boundary.
+    if repo.shallow {
+        return Err(Error::ShallowHistory);
+    }
     // Every origin is a reachable commit. If all reachable commits have
     // the same class, its count follows exactly from each HEAD line count.
     // Keep the full replay for mixed histories and for exact commit queries.

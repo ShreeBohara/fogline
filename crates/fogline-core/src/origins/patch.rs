@@ -27,7 +27,7 @@ pub(super) const ARGS: &[&str] = &[
     "-z",
     "--diff-filter=AMRT",
     "-M50%",
-    "-l1000",
+    "-l0",
     "--no-ext-diff",
     "--no-textconv",
     "--no-color",

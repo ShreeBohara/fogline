@@ -441,7 +441,9 @@ export function CodeReader({
           </p>
           {score !== null && !files.surviving_agent && (
             <p>
-              The edit estimate uses historical additions until surviving-line counts are available.
+              {data.manifest.repo.shallow
+                ? "This shallow clone shows only changes with an available parent revision."
+                : "The edit estimate uses historical additions until surviving-line counts are available."}
             </p>
           )}
           <dl className="facts">

@@ -705,6 +705,7 @@ mod tests {
         Commit {
             id: "0".repeat(40),
             parents: 1,
+            shallow_boundary: false,
             author_time: time,
             author_name: "Someone".to_owned(),
             author_email: email.to_owned(),

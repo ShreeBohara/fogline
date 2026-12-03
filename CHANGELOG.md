@@ -4,6 +4,10 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Fixed
+
+- Scans disable Git filesystem monitors and exclude boundary snapshots from shallow history totals. Edited renames retain their origins in large moves. Unreadable optional attribution notes produce a warning, and deeply nested inline Rust modules no longer trigger repeated ancestor walks.
+
 ### Added
 
 - The repository atlas opens on evidence of human engagement. Enter a folder, follow a ranked file, or press / to find a symbol and read its pinned source. Copying the URL preserves the folder, camera, layer, file, line and historical month. [Map guide](docs/ui.md)

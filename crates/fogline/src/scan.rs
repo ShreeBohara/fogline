@@ -90,8 +90,8 @@ pub fn run(
     let mut text = summary(&found, &files, history.as_ref());
     let build_start = clock.elapsed();
     let json = matches!(mode, Mode::Scan { json: true, .. });
-    let live = matches!(mode, Mode::Open { .. }) && history.is_some();
-    let notes = match history.as_ref().filter(|_| viewer) {
+    let live = matches!(mode, Mode::Open { .. }) && history.is_some() && !found.shallow;
+    let mut notes = match history.as_ref().filter(|_| viewer) {
         Some(h) => records::note_index(&found, h.commits.iter().map(|c| c.id.as_str()))
             .map_err(|err| Failure::new(EXIT_FAILURE, err.to_string()))?,
         None => Default::default(),
@@ -99,6 +99,7 @@ pub fn run(
     let bundle = if viewer || out.is_some() || json {
         let layer = match &history {
             None => bundle::LineLayer::Unavailable,
+            Some(_) if found.shallow => bundle::LineLayer::Unavailable,
             Some(_) if live => bundle::LineLayer::Live,
             Some(history) => {
                 bundle::LineLayer::Ready(surviving::count(&found, &files, history).map_err(
@@ -106,25 +107,24 @@ pub fn run(
                 )?)
             }
         };
-        let recorded = (viewer && history.is_some())
-            .then(|| {
-                evidence::recorded_at_head(
-                    &found,
-                    &files,
-                    notes.get(&found.head).map(String::as_str),
-                    trace
-                        .as_ref()
-                        .filter(|t| t.revision == found.head)
-                        .map(|t| &t.records),
-                )
-            })
-            .transpose()
-            .map_err(|err| {
-                Failure::new(
-                    EXIT_FAILURE,
-                    format!("could not read understanding evidence: {err}"),
-                )
-            })?;
+        let recorded = (viewer && history.is_some()).then(|| {
+            let head_note = notes.get(&found.head).and_then(|id| {
+                let paths = files.entries.iter().map(|f| f.git_path()).collect();
+                crate::trace::read_optional_note(&found, &found.head, id, &files.entries, &paths)
+            });
+            if head_note.is_none() {
+                // Keep the source reader consistent with the map's projection.
+                notes.remove(&found.head);
+            }
+            evidence::recorded_at_head(
+                &files,
+                head_note.as_ref(),
+                trace
+                    .as_ref()
+                    .filter(|t| t.revision == found.head)
+                    .map(|t| &t.records),
+            )
+        });
         let options = viewer.then_some(bundle::ViewerOptions {
             recorded: recorded.as_deref(),
             source: matches!(
@@ -150,11 +150,11 @@ pub fn run(
 
     let mut run_json = Vec::new();
     if viewer || out.is_some() || timings {
-        // Only non-merge commits are sent to the history workers.
+        // Count the commits actually sent to history workers.
         let commits_to_diff = history.as_ref().map_or(0, |read| {
             read.commits
                 .iter()
-                .filter(|commit| !commit.is_merge())
+                .filter(|commit| commit.has_comparable_tree())
                 .count()
         });
         let processes = history::processes(commits_to_diff, jobs) as u64;
@@ -229,7 +229,7 @@ pub fn run(
                     let files = Arc::clone(&files);
                     Box::new(move || structure_json(&found, &files))
                 };
-                let trace: Option<crate::viewer::Trace> = classes.map(|classes| {
+                let trace: Option<crate::viewer::Trace> = classes.filter(|_| live).map(|classes| {
                     Box::new(move || {
                         surviving::count_classes(&found, &files, &classes)
                             .map(|counts| serde_json::to_vec(&counts).expect("two integer columns"))
@@ -364,7 +364,7 @@ fn summary(found: &Repository, files: &Files, history: Option<&History>) -> Stri
 fn note(caveat: Caveat, found: &Repository) -> Option<String> {
     match caveat {
         Caveat::ShallowClone => {
-            Some("this is a shallow clone, so only part of the history is here".to_owned())
+            Some("this is a shallow clone. Earlier line origins and surviving-line totals are unavailable".to_owned())
         }
         Caveat::LossyPaths => Some("some paths are not valid UTF-8 and were converted".to_owned()),
         Caveat::AttributesFromWorkTree => Some(format!(
@@ -624,6 +624,7 @@ mod tests {
         Commit {
             id: "822e3536cbae5f3404efab40519ba1de1102e6a0".to_owned(),
             parents,
+            shallow_boundary: false,
             author_time: 1_770_000_000,
             author_name: "Ada Example".to_owned(),
             author_email: "ada@example.com".to_owned(),

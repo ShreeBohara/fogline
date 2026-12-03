@@ -8,6 +8,7 @@ export const classes = {
 } as const;
 export const evidenceLabels = {
   commit: "commit estimate",
+  "shallow-boundary": "earlier history unavailable",
   "git-ai": "Git AI record",
   "agent-trace": "Agent Trace record",
   "both-records": "Git AI and Agent Trace agree",

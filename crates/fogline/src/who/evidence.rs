@@ -71,7 +71,8 @@ impl<'t> Evidence<'t> {
                         .map_err(|err| crate::scan::explain_listing(err, &snapshot))?;
                     &historical.entries
                 };
-                records::read_note(repo, id, inventory, &paths).map_err(failed)?
+                crate::trace::read_optional_note(repo, revision, id, inventory, &paths)
+                    .unwrap_or_default()
             } else {
                 Records::new()
             };
@@ -116,7 +117,11 @@ impl<'a> Attribution<'a> {
 
     pub(super) fn from_commit(revision: &'a str, class: &'static str) -> Self {
         Self {
-            source: "commit",
+            source: if class == "unknown" {
+                "shallow-boundary"
+            } else {
+                "commit"
+            },
             class,
             revision,
         }

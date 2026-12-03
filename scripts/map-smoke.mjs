@@ -157,7 +157,7 @@ try {
       prompts: { "0123456": {} },
       humans: { h_0123456789abcd: {} },
     });
-  execFileSync("git", [
+  const addNote = [
     "-C",
     fixture,
     "-c",
@@ -167,10 +167,25 @@ try {
     "notes",
     "--ref=refs/notes/ai",
     "add",
+    "-f",
     "-m",
-    note,
-    headId,
-  ]);
+  ];
+  execFileSync("git", [...addNote, note.replace("authorship/3.0.0", "authorship/99.0.0"), headId]);
+  const skipped = join(scratch, "skipped-note");
+  const fallback = spawnSync(
+    binary,
+    ["export", fixture, "--agent-trace", attribution, "--include-source", "--out", skipped],
+    { encoding: "utf8" },
+  );
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.equal(fallback.stderr.match(/skipped Git AI note/g)?.length, 1);
+  assert(fallback.stderr.includes(headId));
+  const skippedTimeline = JSON.parse(await readFile(join(skipped, "bundle", "timeline.json")));
+  assert.equal(skippedTimeline.regions[0].human_lines, 1);
+  assert.equal(skippedTimeline.regions[0].agent_lines, undefined);
+  const skippedSource = JSON.parse(await readFile(join(skipped, "bundle", "source", "0.json")));
+  assert.equal(skippedSource.ranges[0].evidence, "agent-trace");
+  execFileSync("git", [...addNote, note, headId], { stdio: "pipe" });
   const exported = join(scratch, "complete");
   execFileSync(binary, ["export", fixture, "--agent-trace", attribution, "--out", exported]);
   const saved = JSON.parse(await readFile(join(exported, "bundle", "files.json")));

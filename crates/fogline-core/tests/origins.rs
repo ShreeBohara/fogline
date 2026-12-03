@@ -377,3 +377,52 @@ fn a_uniform_signature_history_matches_its_full_exact_line_trace() {
         }
     }
 }
+
+#[test]
+fn large_edited_moves_preserve_origins_and_history() {
+    use fogline_core::{history, surviving};
+
+    let builder = RepoBuilder::new().unwrap();
+    const FILES: usize = 1001;
+    let unchanged = |i| format!("first {i}\nsecond {i}\nthird {i}\nfourth {i}\n");
+    for i in 0..FILES {
+        builder
+            .write(&format!("before-{i}"), &unchanged(i))
+            .unwrap();
+    }
+    let root = builder.commit(WHO, T, "initial files").unwrap();
+    for i in 0..FILES {
+        builder.remove(&format!("before-{i}")).unwrap();
+        builder
+            .write(&format!("after-{i}"), &(unchanged(i) + "added\n"))
+            .unwrap();
+    }
+    let moved = builder
+        .commit(
+            WHO,
+            T + 1,
+            "move and edit\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+        )
+        .unwrap();
+    let fixture = builder.finish().unwrap();
+    let repo = repo::discover(&fixture.path()).unwrap();
+    let files = files::list(&repo).unwrap();
+    let history = history::read(&repo, 2).unwrap();
+    let changes = &history.commits[0].changes;
+    assert_eq!(changes.len(), FILES);
+    assert!(
+        changes.iter().all(|change| change.renamed_from.is_some()
+            && change.added == 1
+            && change.deleted == 0)
+    );
+    let counts = surviving::count(&repo, &files, &history).unwrap();
+    assert_eq!(counts.surviving_agent, vec![1; FILES]);
+    let reader = origins::blame_file(&repo, &files.entries[0])
+        .unwrap()
+        .origins;
+    let ids: Vec<_> = reader.lines[0]
+        .iter()
+        .map(|&i| &reader.commits[i as usize])
+        .collect();
+    assert_eq!(ids, [&root, &root, &root, &root, &moved]);
+}

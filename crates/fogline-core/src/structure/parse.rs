@@ -100,7 +100,9 @@ pub(super) fn parse(parser: &mut Parser, grammar: Grammar, source: &str) -> Resu
         ..Default::default()
     };
     let mut cursor = tree.walk();
-    // Use a tree cursor instead of Rust recursion for deeply nested input.
+    // Inline module ranges nest. Track their names as the cursor advances,
+    // so every Rust declaration doesn't have to rediscover all its parents.
+    let mut modules: Vec<(usize, &str)> = Vec::new();
     loop {
         let node = cursor.node();
         if node.is_named() && !node.is_error() && !node.is_missing() {
@@ -111,7 +113,22 @@ pub(super) fn parse(parser: &mut Parser, grammar: Grammar, source: &str) -> Resu
                 }
                 parsed.symbols.push(symbol);
             }
-            imports(node, source, grammar, &mut parsed);
+            if grammar == Grammar::Rust {
+                while modules
+                    .last()
+                    .is_some_and(|(end, _)| *end <= node.start_byte())
+                {
+                    modules.pop();
+                }
+            }
+            imports(node, source, grammar, &modules, &mut parsed);
+            if grammar == Grammar::Rust
+                && node.kind() == "mod_item"
+                && let Some(body) = node.child_by_field_name("body")
+                && let Some(name) = field(node, "name", source)
+            {
+                modules.push((body.end_byte(), name));
+            }
         }
         if cursor.goto_first_child() {
             continue;
@@ -201,7 +218,13 @@ fn symbol(node: Node<'_>, source: &str) -> Option<Symbol> {
     })
 }
 
-fn imports(node: Node<'_>, source: &str, grammar: Grammar, parsed: &mut Parsed) {
+fn imports(
+    node: Node<'_>,
+    source: &str,
+    grammar: Grammar,
+    modules: &[(usize, &str)],
+    parsed: &mut Parsed,
+) {
     let line = node.start_position().row + 1;
     let mut push = |module: &str, members: Vec<String>| {
         parsed.imports.push(Request {
@@ -272,17 +295,7 @@ fn imports(node: Node<'_>, source: &str, grammar: Grammar, parsed: &mut Parsed) 
             }
         }
         (Grammar::Rust, "use_declaration" | "mod_item") => {
-            let mut scope = Vec::new();
-            let mut parent = node.parent();
-            while let Some(ancestor) = parent {
-                if ancestor.kind() == "mod_item"
-                    && let Some(name) = field(ancestor, "name", source)
-                {
-                    scope.push(name.to_owned());
-                }
-                parent = ancestor.parent();
-            }
-            scope.reverse();
+            let scope = || modules.iter().map(|(_, name)| (*name).to_owned()).collect();
             if node.kind() == "mod_item" {
                 if node.child_by_field_name("body").is_none()
                     && let Some(name) = field(node, "name", source)
@@ -292,12 +305,12 @@ fn imports(node: Node<'_>, source: &str, grammar: Grammar, parsed: &mut Parsed) 
                         n.kind() == "attribute_item" && text(n, source).contains("path")
                     });
                     if !has_attribute {
-                        push(&format!("self::{name}"), scope)
+                        push(&format!("self::{name}"), scope())
                     }
                 }
             } else if let Some(argument) = node.child_by_field_name("argument") {
                 for name in rust_uses(argument, source) {
-                    push(&name, scope.clone())
+                    push(&name, scope())
                 }
             }
         }
@@ -342,4 +355,29 @@ fn rust_uses(root: Node<'_>, source: &str) -> Vec<String> {
         }
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_module_scopes_end_before_sibling_imports() -> Result<(), Error> {
+        let names: Vec<_> = (0..128).map(|i| format!("level{i}")).collect();
+        let mut source: String = names
+            .iter()
+            .map(|name| format!("mod {name} {{\n"))
+            .collect();
+        source.push_str("mod leaf;\n");
+        source.push_str(&"}\n".repeat(names.len()));
+        source.push_str("mod next { use self::other; }\nmod last;\n");
+        let parsed = parse(&mut Parser::new(), Grammar::Rust, &source)?;
+        assert!(!parsed.partial);
+        assert_eq!(parsed.symbols.len(), names.len() + 3);
+        assert_eq!(parsed.imports.len(), 3);
+        assert_eq!(parsed.imports[0].members, names);
+        assert_eq!(parsed.imports[1].members, ["next"]);
+        assert!(parsed.imports[2].members.is_empty());
+        Ok(())
+    }
 }

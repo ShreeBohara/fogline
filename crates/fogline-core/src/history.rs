@@ -38,6 +38,8 @@ pub struct Commit {
     /// How many parents the commit has: none for the first commit of a
     /// history, two or more for a merge.
     pub parents: usize,
+    /// The commit has parents in its object but Git cut them from the walk.
+    pub shallow_boundary: bool,
     /// When the author wrote it, in seconds since 1970. 0 for the rare
     /// commit whose author line git cannot read.
     pub author_time: i64,
@@ -60,6 +62,9 @@ impl Commit {
     pub fn author_identity(&self) -> Option<&str> {
         let email = self.author_email.as_str();
         (!email.is_empty() && !email.contains(char::REPLACEMENT_CHARACTER)).then_some(email)
+    }
+    pub fn has_comparable_tree(&self) -> bool {
+        !self.is_merge() && !self.shallow_boundary
     }
     pub fn is_merge(&self) -> bool {
         self.parents > 1
@@ -139,10 +144,9 @@ pub(crate) const DIFF_TREE: [&str; 13] = [
     // Show the first commit of a history as adding all of its files.
     "--root",
     // A deleted file and an added file that are at least half alike are one
-    // renamed file. In a commit where more than 1,000 files could pair up,
-    // git only pairs the ones that are exactly alike.
+    // renamed file. Check all candidates even in large directory moves.
     "-M50%",
-    "-l1000",
+    "-l0",
     // Git's default way of diffing, asked for by name so that no setting
     // can choose another. Its numbers are the ones `git log --numstat`
     // prints. It stops looking for the smallest possible diff when the
@@ -198,10 +202,25 @@ pub fn read(repo: &Repository, jobs: usize) -> Result<History, Error> {
         .filter(|commits| commits.first().is_some_and(|newest| newest.id == head))
         .ok_or_else(|| git::unexpected(&log_args, &log))?;
 
-    // Merges are never sent to git: they carry no line statistics.
+    // Git presents shallow boundaries as roots. The actual commit object
+    // distinguishes these from genuine roots reachable on another branch.
+    if repo.shallow {
+        for root in commits.iter_mut().filter(|commit| commit.parents == 0) {
+            let args = ["cat-file", "commit", &root.id];
+            let raw = git::succeeded(&args, git::output_in(&repo.root, &args)?)?.stdout;
+            root.parents = raw
+                .split(|&b| b == b'\n')
+                .take_while(|line| !line.is_empty())
+                .filter(|line| line.starts_with(b"parent "))
+                .count();
+            root.shallow_boundary = root.parents > 0;
+        }
+    }
+
+    // A boundary has no comparable parent tree, and a merge has several.
     let to_diff: Vec<&str> = commits
         .iter()
-        .filter(|commit| !commit.is_merge())
+        .filter(|commit| commit.has_comparable_tree())
         .map(|commit| commit.id.as_str())
         .collect();
     let runs = cut(&to_diff, jobs.min(MOST_JOBS));
@@ -235,8 +254,10 @@ pub fn read(repo: &Repository, jobs: usize) -> Result<History, Error> {
         changes.extend(answer.changes);
     }
     // The answers hold one list for each commit that was sent, in the order
-    // sent, which is the order of the commits that are not merges.
-    let senders = commits.iter_mut().filter(|commit| !commit.is_merge());
+    // sent, which is the order of the commits with a comparable tree.
+    let senders = commits
+        .iter_mut()
+        .filter(|commit| commit.has_comparable_tree());
     for (commit, changes) in senders.zip(changes) {
         commit.changes = changes;
     }
@@ -355,6 +376,7 @@ fn parse_log(output: &[u8], format: ObjectFormat) -> Option<Vec<Commit>> {
         commits.push(Commit {
             id: lossy(id),
             parents: parent_count,
+            shallow_boundary: false,
             author_time: author_time(time)?,
             author_name: lossy(name),
             author_email: lossy(email),
@@ -660,7 +682,7 @@ mod tests {
             "--always",
             "--root",
             "-M50%",
-            "-l1000",
+            "-l0",
             "--diff-algorithm=myers",
             "--no-textconv",
             "--no-ext-diff",

@@ -58,6 +58,20 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
         ])
         .unwrap();
     let temp = tempfile::tempdir().unwrap();
+    fixture
+        .git([
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "notes",
+            "--ref=refs/notes/ai",
+            "add",
+            "-m",
+            "unsupported fixture note",
+            &head,
+        ])
+        .unwrap();
     let trace = temp.path().join("trace.json");
     let mut record = json!({
         "version":"0.1.0","id":"99f980bf-b132-4502-9ee0-b373fb970e7f",
@@ -86,6 +100,9 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
         String::from_utf8_lossy(&output.stderr)
     );
     let bytes = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains(&format!("skipped Git AI note at {head}"))
+    );
     assert!(!bytes.contains("private@example") && !bytes.contains("unused.invalid"));
     assert_eq!(run(&["--format", "json"]).stdout, bytes.as_bytes());
     for (format, heading) in [
@@ -200,4 +217,73 @@ fn replacement_refs_cannot_substitute_a_different_tree_under_a_recorded_sha() {
     assert_eq!(report["head"], original);
     assert_eq!(report["lines"], 1);
     assert_eq!(report["ranges"][0]["origin_commit"], original);
+}
+
+#[test]
+fn shallow_history_only_credits_lines_with_an_observed_change() {
+    let builder = RepoBuilder::new().unwrap();
+    let author = Identity {
+        name: "Fixture",
+        email: "fixture@example.invalid",
+    };
+    let agent = "edit\n\nCo-authored-by: Claude <noreply@anthropic.com>";
+    builder.write("file", "older\n").unwrap();
+    builder.commit(author, 1_700_000_000, "root").unwrap();
+    builder.write("file", "older\nboundary edit\n").unwrap();
+    let boundary = builder.commit(author, 1_700_000_100, agent).unwrap();
+    builder
+        .write("file", "older\nboundary edit\nvisible edit\n")
+        .unwrap();
+    let head = builder.commit(author, 1_700_000_200, agent).unwrap();
+    let shallow = builder
+        .finish()
+        .unwrap()
+        .git_clone(&["--depth", "2", "--no-local"])
+        .unwrap();
+    let before = shallow.snapshot().unwrap();
+
+    let out = Command::new(env!("CARGO_BIN_EXE_fogline"))
+        .args(["who", "file", "--repo"])
+        .arg(shallow.path())
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let older = &report["ranges"][0];
+    assert_eq!(older["last_line"], 2);
+    assert_eq!(older["origin_class"], "unknown");
+    assert_eq!(
+        older["attribution"],
+        json!({"class":"unknown","revision":boundary,"source":"shallow-boundary"})
+    );
+    assert_eq!(
+        report["ranges"][1]["attribution"],
+        json!({"class":"agent-attributed","revision":head,"source":"commit"})
+    );
+    assert_eq!(report["metrics"]["ownership"]["unidentified_lines"], 2);
+
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = temp.path().join("map");
+    let out = Command::new(env!("CARGO_BIN_EXE_fogline"))
+        .arg("scan")
+        .arg(shallow.path())
+        .arg("--out")
+        .arg(&bundle)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let files: Value =
+        serde_json::from_slice(&std::fs::read(bundle.join("files.json")).unwrap()).unwrap();
+    assert!(files.get("surviving_agent").is_none());
+    assert!(files.get("surviving_automation").is_none());
+    assert_eq!(files["added"], json!([1]));
+    assert!(shallow.snapshot().unwrap() == before);
 }

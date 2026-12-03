@@ -212,14 +212,17 @@ fn resolve_ranges<'a>(
     for span in &traced.positions {
         let id = origins.commits[line_ids[span.head.start] as usize].as_str();
         let original = evidence.get(id);
-        let origin_class = match origin_classes
+        let commit = origin_classes
             .get(id)
-            .ok_or_else(|| failed("unknown origin commit"))?
-            .class
-        {
-            Class::AgentAttributed => "agent-attributed",
-            Class::Automation => "bot",
-            Class::Unsigned => "unsigned",
+            .ok_or_else(|| failed("unknown origin commit"))?;
+        let origin_class = if commit.shallow_boundary {
+            "unknown"
+        } else {
+            match commit.class {
+                Class::AgentAttributed => "agent-attributed",
+                Class::Automation => "bot",
+                Class::Unsigned => "unsigned",
+            }
         };
         for offset in span.head.clone() {
             let at_head = current.and_then(|e| e.at(head, entry.git_path(), offset));

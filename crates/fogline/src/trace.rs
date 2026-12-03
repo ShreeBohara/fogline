@@ -18,6 +18,24 @@ pub struct PinnedTrace {
     pub records: Records,
 }
 
+/// A discovered note is optional. Discard its entire projection if any of its
+/// selected ranges or metadata are unreadable. Explicit trace inputs stay strict.
+pub(crate) fn read_optional_note(
+    repo: &Repository,
+    revision: &str,
+    blob: &str,
+    inventory: &[FileEntry],
+    paths: &BTreeSet<&[u8]>,
+) -> Option<Records> {
+    match records::read_note(repo, blob, inventory, paths) {
+        Ok(records) => Some(records),
+        Err(error) => {
+            eprintln!("fogline: skipped Git AI note at {revision}: {error}");
+            None
+        }
+    }
+}
+
 impl PinnedTrace {
     pub fn for_map(
         path: &Path,

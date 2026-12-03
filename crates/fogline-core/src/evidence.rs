@@ -10,7 +10,6 @@ use crate::bundle::month_of;
 use crate::files::Files;
 use crate::history::{Commit, History};
 use crate::records::{self, Contributor};
-use crate::repo::Repository;
 
 #[derive(Debug, Default, Serialize)]
 #[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
@@ -43,29 +42,22 @@ pub struct RecordedLines {
 
 /// Resolve the same pinned HEAD records used by the source reader.
 pub fn recorded_at_head(
-    repo: &Repository,
     files: &Files,
-    note: Option<&str>,
+    note: Option<&records::Records>,
     trace: Option<&records::Records>,
-) -> Result<Vec<RecordedLines>, records::Error> {
+) -> Vec<RecordedLines> {
     if note.is_none() && trace.is_none() {
-        return Ok(vec![RecordedLines::default(); files.entries.len()]);
+        return vec![RecordedLines::default(); files.entries.len()];
     }
-    let paths = files
-        .entries
-        .iter()
-        .map(|f| f.git_path())
-        .collect::<BTreeSet<_>>();
-    let notes = note
-        .map(|blob| records::read_note(repo, blob, &files.entries, &paths))
-        .transpose()?
-        .unwrap_or_default();
-    Ok(files
+    files
         .entries
         .iter()
         .map(|file| {
             let path = file.git_path();
-            let n = notes.get(path).map(Vec::as_slice).unwrap_or_default();
+            let n = note
+                .and_then(|r| r.get(path))
+                .map(Vec::as_slice)
+                .unwrap_or_default();
             let t = trace
                 .and_then(|r| r.get(path))
                 .map(Vec::as_slice)
@@ -91,7 +83,7 @@ pub fn recorded_at_head(
             }
             count
         })
-        .collect())
+        .collect()
 }
 
 /// Restrict review evidence to a trailing block of trailers. A signed-off-by
@@ -241,6 +233,7 @@ mod tests {
         Commit {
             id: "a".repeat(40),
             parents: 1,
+            shallow_boundary: false,
             author_name: "Fixture Author".into(),
             author_email: "author@example.invalid".into(),
             author_time: 1_800_000_000,
@@ -268,7 +261,7 @@ mod tests {
         let repo = crate::repo::discover(&fixture.path())?;
         let files = crate::files::list(&repo)?;
         assert_eq!(
-            recorded_at_head(&repo, &files, None, None)?,
+            recorded_at_head(&files, None, None),
             [RecordedLines::default(); 2]
         );
         let note = concat!(
@@ -288,8 +281,10 @@ mod tests {
             &head,
         ])?;
         let notes = records::note_index(&repo, [head.as_str()])?;
+        let paths = files.entries.iter().map(|f| f.git_path()).collect();
+        let note = records::read_note(&repo, &notes[&head], &files.entries, &paths)?;
         assert_eq!(
-            recorded_at_head(&repo, &files, Some(&notes[&head]), None)?,
+            recorded_at_head(&files, Some(&note), None),
             [
                 RecordedLines { human: 2, agent: 2 },
                 RecordedLines::default()

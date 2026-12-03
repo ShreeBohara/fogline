@@ -675,6 +675,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         missingRange ||
         originsError ||
         structureError ||
+        m.repo.shallow ||
         m.options.history === "none") && (
         <div className="data-status" role="status">
           {(missingFile || missingFolder) && (
@@ -712,7 +713,11 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           )}
           {originsError ? "Surviving-line counts could not be loaded. " : ""}
           {structureError ? "Structure index unavailable. " : ""}
-          {m.options.history === "none" ? "History was skipped." : ""}
+          {m.options.history === "none"
+            ? "History was skipped."
+            : m.repo.shallow
+              ? "Shallow clone. Earlier line origins and surviving-line totals are unavailable."
+              : ""}
         </div>
       )}
       <HistoryBar

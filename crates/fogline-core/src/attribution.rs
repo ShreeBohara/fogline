@@ -193,6 +193,7 @@ mod tests {
         Commit {
             id: "0".repeat(40),
             parents: 1,
+            shallow_boundary: false,
             author_time: 0,
             author_name: name.to_owned(),
             author_email: email.to_owned(),

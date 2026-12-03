@@ -541,7 +541,7 @@ fn lines_beyond_the_smallest_change(found: &Repository, history: &History) -> u6
 /// ones in the engine's `DIFF_TREE`.
 const HOW_LINES_ARE_COUNTED: [&str; 6] = [
     "-M50%",
-    "-l1000",
+    "-l0",
     "--diff-algorithm=myers",
     "--no-textconv",
     "--no-ext-diff",
@@ -1464,20 +1464,15 @@ fn a_bare_clone_has_the_same_history() {
     assert_eq!(read(&bare), read(&fixture));
 }
 
-/// A shallow clone holds one commit and nothing before it, so that commit
-/// looks like the first one and seems to add every line.
+/// A shallow boundary has no observable diff against its real parent.
 #[test]
 fn a_shallow_clone_has_only_the_history_it_holds() {
     let shallow = f5::build().unwrap();
     let history = read(&shallow);
     assert_eq!(history.commits.len(), f5::COMMITS);
     assert_eq!(history.commits[0].id, f1::HEAD);
-    let paths: Vec<&str> = history.commits[0]
-        .changes
-        .iter()
-        .map(|change| change.path.as_str())
-        .collect();
-    assert_eq!(paths, f1::FILES);
+    assert!(history.commits[0].shallow_boundary);
+    assert!(history.commits[0].changes.is_empty());
     assert_eq!(aggregate::totals(&history).added, f5::ADDED);
     assert_eq!(aggregate::totals(&history).deleted, 0);
 }
