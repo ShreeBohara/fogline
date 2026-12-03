@@ -16,6 +16,20 @@ export interface Structure {
   counts: Uint32Array;
 }
 
+export const OUTLINE_PAGE = 40;
+
+export function relatedFiles(structure: Structure | null, id: number, incoming: boolean): number[] {
+  if (incoming) return structure?.incoming.get(id) ?? [];
+  const targets = new Set(structure?.byFile.get(id)?.imports.flatMap((site) => site.targets));
+  targets.delete(id);
+  return [...targets];
+}
+
+export function filterPaths(ids: number[], paths: string[], query: string) {
+  const needle = query.trim().toLowerCase();
+  return needle ? ids.filter((id) => paths[id]?.toLowerCase().includes(needle)) : ids;
+}
+
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
 }

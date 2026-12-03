@@ -73,7 +73,25 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
     const reader = page.getByRole("complementary", { name: "File details" });
     for (const name of ["Close file details", "Source", "Structure", "Evidence"])
       await target(reader.getByRole("button", { name, exact: true }));
-    assert((await lines.boundingBox()).height >= 48, "two physical source lines fit in the reader");
+    const sourceHeight = (await lines.boundingBox()).height;
+    if (size.width > size.height) {
+      assert(sourceHeight >= size.height * 0.5, "landscape reading gets at least half the screen");
+      assert.equal(
+        await button("Play history").isVisible(),
+        false,
+        "covered history is outside the focus order",
+      );
+      const closeReader = reader.getByRole("button", { name: "Close file details" });
+      await closeReader.focus();
+      await page.keyboard.press("/");
+      await page.getByRole("dialog", { name: "Search the repository" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("aria-label") === "Close file details",
+      );
+    } else {
+      assert(sourceHeight >= 48, "two physical source lines fit in the reader");
+    }
     await button("Close file details").tap();
     await fitsViewport(page);
   }

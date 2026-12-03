@@ -5,11 +5,14 @@ export interface Route {
   wrap: boolean;
   outline: "symbols" | "imports" | "incoming";
   outlinePage: number;
+  outlineFilter: string;
+  outlineRow: number;
   connection: string;
   connectionCamera: string;
   colour: "origin" | "author";
   panel: "code" | "structure" | "facts";
   folder: string;
+  range: string;
   file: string;
   line: number;
   layer: Layer;
@@ -20,15 +23,20 @@ export interface Route {
   page: number;
   generated: boolean;
 }
+export type OutlineRoute = Pick<Route, "outline" | "outlinePage" | "outlineFilter" | "outlineRow">;
+
 const initial: Route = {
   wrap: false,
   outline: "symbols",
   outlinePage: 0,
+  outlineFilter: "",
+  outlineRow: 0,
   connection: "",
   connectionCamera: "",
   colour: "origin",
   panel: "code",
   folder: "",
+  range: "",
   file: "",
   line: 1,
   layer: "fog",
@@ -45,6 +53,7 @@ export function readRoute(hash: string): Route {
   const line = Number(p.get("line"));
   const page = Number(p.get("page"));
   const outlinePage = Number(p.get("outlinePage"));
+  const outlineRow = Number(p.get("outlineRow"));
   return {
     wrap: p.get("wrap") === "1",
     outline:
@@ -55,11 +64,14 @@ export function readRoute(hash: string): Route {
           : "symbols",
     connection: p.get("connection") ?? "",
     connectionCamera: p.get("connectionCamera") ?? "",
+    outlineFilter: p.get("outlineFilter") ?? "",
+    outlineRow: Number.isSafeInteger(outlineRow) && outlineRow > 0 ? outlineRow : 0,
     outlinePage: Number.isSafeInteger(outlinePage) && outlinePage > 0 ? outlinePage : 0,
     colour: p.get("colour") === "author" ? "author" : "origin",
     panel:
       p.get("panel") === "facts" ? "facts" : p.get("panel") === "structure" ? "structure" : "code",
     folder: p.get("folder") ?? "",
+    range: p.get("range") ?? "",
     file: p.get("file") ?? "",
     line: Number.isSafeInteger(line) && line > 0 ? line : 1,
     layer: Object.hasOwn(ramps, layer) ? (layer as Layer) : "fog",
@@ -79,6 +91,7 @@ export function routeHash(route: Route) {
       (!route.file || route.panel !== "structure" || !route.connection)
     )
       continue;
+    if (key.startsWith("outline") && !route.file) continue;
     if (route[key] !== initial[key]) p.set(key, route[key] === true ? "1" : String(route[key]));
   }
   return p.size ? `#${p}` : "";

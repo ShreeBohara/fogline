@@ -29,7 +29,7 @@ export function MapView({
   selected: number | null;
   connection: Connection | null;
   onCamera: (c: string, replace?: boolean) => void;
-  onPick: (n: Node) => void;
+  onPick: (cell: Cell) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     fills = useRef<HTMLCanvasElement>(null);
@@ -99,15 +99,13 @@ export function MapView({
   useLayoutEffect(() => {
     clearTimeout(timer.current);
     map.current?.setDirectory(root);
+    map.current?.restore(camera);
+    setMagnification(Number(camera.split(",")[0]) || 1);
     setHover(null);
-  }, [root]);
+  }, [root, camera]);
   useLayoutEffect(() => {
     map.current?.setMetric(layer, values);
   }, [layer, values]);
-  useLayoutEffect(() => {
-    map.current?.restore(camera);
-    setMagnification(Number(camera.split(",")[0]) || 1);
-  }, [camera]);
   useEffect(() => map.current?.setSelection(selected, connection), [selected, connection]);
   function zoom(factor: number) {
     const b = canvas.current?.getBoundingClientRect();
@@ -117,7 +115,7 @@ export function MapView({
   }
   function activate(cell: Cell) {
     setHover(null);
-    if (cell.node.range || (connection && cell.node.index === null)) {
+    if (connection && cell.node.index === null) {
       clearTimeout(timer.current);
       const from = map.current?.camera() ?? "";
       map.current?.enterRange(cell);
@@ -126,7 +124,7 @@ export function MapView({
       rangeTrail.current.push({ root, node: cell.node, from, to });
       callback.current(to, false);
       setMagnification(Number(to.split(",")[0]) || 1);
-    } else onPick(cell.node);
+    } else onPick(cell);
   }
   const index = hover?.node.index;
   return (
@@ -306,7 +304,7 @@ export function MapView({
           </strong>
           <span>
             {index == null
-              ? `${territoryCount(hover.node)} · ${hover.node.range ? "Zoom to range" : "Open folder"}`
+              ? `${territoryCount(hover.node)} · ${hover.node.range ? "Open range" : "Open folder"}`
               : `${num(files.lines[index] ?? 0)} ${files.lines[index] === 1 ? "line" : "lines"} · ${num(files.commits[index] ?? 0)} ${files.commits[index] === 1 ? "commit" : "commits"}`}
           </span>
           <span>{map.current?.summary(hover.node)}</span>
@@ -330,7 +328,11 @@ export function MapView({
           }
         }}
       >
-        {focusedRange && <output className="range-focus">{focusedRange}</output>}
+        {(root.range || focusedRange) && (
+          <output className="range-focus">
+            {root.range ? territoryCount(root) : focusedRange}
+          </output>
+        )}
         {connection && (
           <span
             className="connection-key"

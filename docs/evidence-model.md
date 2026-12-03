@@ -26,7 +26,7 @@ For file evidence score `s`, changing-commit count `c`, and number of distinct l
 
 ## Time and ownership
 
-Playback sums actual monthly additions to paths present in the scanned tree, following the same rename mappings as file history. At each stop the colour is cumulative marked additions divided by cumulative additions through that month. Before any additions the tile has no data. The present-day geography stays fixed. Deleted files and historical source snapshots are outside this view, and lines removed later still count in the historical additions layer. File source always shows the commit named above it.
+Playback sums actual monthly additions to paths present in the scanned tree, following the same rename mappings as file history. The viewer fills gaps between recorded months with zero commits and carries the preceding cumulative totals forward. Histories spanning more than a century use labelled active-month steps to keep the picker bounded. At each stop the colour is cumulative marked additions divided by cumulative additions through that month. Before any additions the tile has no data. The present-day geography stays fixed. Deleted files and historical source snapshots are outside this view, and lines removed later still count in the historical additions layer. File source always shows the commit named above it.
 
 The ownership layer is the largest known contributor's share of a file's changing commits, grouped locally by recorded email. It conveys concentration of recorded changes. Names, addresses and cross-file contributor identifiers are discarded. Neither attribution nor the evidence model is a basis for employee assessment.
 

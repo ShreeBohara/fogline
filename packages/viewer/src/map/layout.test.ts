@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { type Files, isFiles } from "../bundle/data";
 import { divide, groupFiles, rootCell, territoryCount, tree } from "./layout";
+import { rangeFiles, rangeKey, readRanges } from "./ranges";
 
 const files: Files = {
   n: 4,
@@ -84,4 +85,46 @@ it("preserves major real folders while indexing wide directories by name", () =>
   );
   const names = visible.flatMap((n) => (n.range ? n.children.map((c) => c.path) : [n.path]));
   expect(names.sort()).toEqual(root.children.map((n) => n.path).sort());
+});
+
+it("restores nested range membership, excluding promoted landmarks inside the name bounds", () => {
+  const paths = Array.from(
+    { length: 1200 },
+    (_, i) => `pkg/${String(i).padStart(4, "0")}#&你/sub/main.ts`,
+  );
+  const dataset = {
+    ...files,
+    n: paths.length,
+    path: paths,
+    lines: paths.map((_, i) => (i % 75 === 42 ? 1000 : 1)),
+    flags: paths.map(() => 0),
+  };
+  function directories() {
+    const root = tree(dataset);
+    const dir = root.children[0];
+    if (!dir) throw Error("missing test directory");
+    return {
+      directory: dir,
+      byPath: new Map([
+        ["", root],
+        [dir.path, dir],
+      ]),
+    };
+  }
+  const { directory } = directories();
+  const top = groupFiles(directory).find((n) => n.range);
+  if (!top) throw Error("missing test range");
+  const nested = groupFiles(top).find((n) => n.range);
+  if (!nested) throw Error("missing nested test range");
+  const address = rangeKey([top, nested]);
+  const restored = readRanges(address, directory.path, directories().byPath).at(-1);
+  if (!restored) throw Error("failed to resolve nested range against a fresh tree");
+  expect(restored).not.toBe(nested);
+  expect([...rangeFiles(restored)]).toEqual([...rangeFiles(nested)]);
+  expect(rangeFiles(top).has(42)).toBe(false);
+  expect(top.range?.first).toBe("0000#&你");
+  expect(top.range?.last.localeCompare("0042#&你")).toBeGreaterThan(0);
+  expect(readRanges(rangeKey([top]), "pkg/0042#&你/sub", directories().byPath)).toEqual([]);
+  expect(readRanges(address, "pkg/0000#&你/sub", directories().byPath)).toHaveLength(2);
+  expect(readRanges("bogus", "pkg", directories().byPath)).toEqual([]);
 });

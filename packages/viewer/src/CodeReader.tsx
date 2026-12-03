@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type { Bundle, Files } from "./bundle/data";
 import { FileStructure } from "./FileStructure";
 import { evidencePoints, num } from "./facts";
-import type { Route } from "./map/route";
+import type { OutlineRoute } from "./map/route";
 import { classes, evidenceLabels, originAt, readSource, type Source } from "./source";
 import type { Structure } from "./structure";
 
@@ -28,7 +28,6 @@ export function CodeReader({
   structureLoading,
   historyMonth,
   outline,
-  outlinePage,
   onOutline,
   score,
   colour,
@@ -51,9 +50,8 @@ export function CodeReader({
   structure: Structure | null;
   structureLoading: boolean;
   historyMonth: string;
-  outline: Route["outline"];
-  outlinePage: number;
-  onOutline: (section: Route["outline"], page: number) => void;
+  outline: OutlineRoute;
+  onOutline: (patch: Partial<OutlineRoute>, replace?: boolean) => void;
   score: number | null;
   colour: "origin" | "author";
   wrap: boolean;
@@ -71,9 +69,24 @@ export function CodeReader({
   const requestedFocus = useRef<number | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [scroll, setScroll] = useState(0);
-  const [height, setHeight] = useState(680);
+  const [viewport, setViewport] = useState({ height: 680, width: 0 });
+  const { height } = viewport;
   const count = files.lines[id] ?? 0;
   const selected = Math.max(1, Math.min(count, line));
+  useEffect(() => {
+    // Shared links and the origin footer should identify the same physical line.
+    const address = new URLSearchParams(location.hash.slice(1));
+    const requested = address.get("line");
+    const number = Number(requested);
+    const parsed = Number.isSafeInteger(number) && number > 0 ? number : 1;
+    if (
+      address.get("file") === path &&
+      parsed === line &&
+      requested !== null &&
+      requested !== String(selected)
+    )
+      onLine(selected);
+  }, [line, path, selected, onLine]);
   const history = data.manifest.options.history === "all";
   const head = data.manifest.repo.head.sha;
   const region = data.timeline.regions?.[id];
@@ -101,14 +114,19 @@ export function CodeReader({
   useLayoutEffect(() => {
     const el = content.current;
     if (!el || !code || panel !== "code") return;
-    if (wrap) return;
-    const ro = new ResizeObserver(() => setHeight(el.clientHeight));
+    const ro = new ResizeObserver(() => {
+      const width = el.clientWidth,
+        height = el.clientHeight;
+      setViewport((prev) =>
+        prev.height === height && prev.width === width ? prev : { width, height },
+      );
+    });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [panel, code, wrap]);
+  }, [panel, code]);
   useLayoutEffect(() => {
     const el = content.current;
-    if (!el || !code || panel !== "code") return;
+    if (!el || !code || panel !== "code" || !viewport.width) return;
     if (wrap) {
       // Wrapped rows have natural heights. Measure the selected physical
       // line in its bounded page instead of estimating its visual offset.
@@ -122,7 +140,7 @@ export function CodeReader({
     if (y < el.scrollTop || y + ROW > el.scrollTop + el.clientHeight)
       el.scrollTop = Math.max(0, y - el.clientHeight / 3);
     setScroll(el.scrollTop);
-  }, [selected, code, panel, wrap]);
+  }, [selected, code, panel, wrap, viewport]);
   const start = wrap
     ? Math.floor((selected - 1) / WRAPPED_PAGE) * WRAPPED_PAGE
     : Math.max(0, Math.floor(scroll / ROW) - 6);
@@ -346,9 +364,8 @@ export function CodeReader({
           structure={structure}
           id={id}
           paths={files.path}
-          section={outline}
-          requestedPage={outlinePage}
-          onSection={onOutline}
+          route={outline}
+          go={onOutline}
           onSymbol={(line) => {
             setPanel("code");
             onLine(line);

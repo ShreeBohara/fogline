@@ -56,10 +56,12 @@ export function Search({
   initial,
   onPick,
   onClose,
+  scope = "repository",
 }: {
   items: Destination[];
   initial: string;
-  onPick: (d: Destination) => void;
+  onPick: (d: Destination, query: string) => void;
+  scope?: "repository" | "importing files" | "imported files";
   onClose: () => void;
 }) {
   const [query, setQuery] = useState(initial);
@@ -75,20 +77,26 @@ export function Search({
   useEffect(() => {
     scroll.current?.children[active]?.scrollIntoView({ block: "nearest" });
   }, [active]);
+  const local = scope !== "repository";
   return (
-    <dialog className="palette" aria-label="Search the repository" ref={ref} onCancel={onClose}>
+    <dialog
+      className="palette"
+      aria-label={local ? `Choose among ${scope}` : "Search the repository"}
+      ref={ref}
+      onCancel={onClose}
+    >
       <div className="search-field">
         <span aria-hidden="true">⌕</span>
         <input
           autoComplete="off"
           spellCheck={false}
-          aria-label="Search paths and symbols"
+          aria-label={local ? `Search ${scope}` : "Search paths and symbols"}
           role="combobox"
           aria-controls="search-results"
           aria-expanded="true"
           aria-autocomplete="list"
           aria-activedescendant={results.length ? `hit-${active}` : undefined}
-          placeholder="Search files, folders, symbols…"
+          placeholder={local ? `Search ${scope}…` : "Search files, folders, symbols…"}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -106,7 +114,7 @@ export function Search({
             }
             if (e.key === "Enter") {
               const d = results[active];
-              if (d) onPick(d);
+              if (d) onPick(d, query);
             }
           }}
         />
@@ -114,7 +122,12 @@ export function Search({
           <kbd>esc</kbd>
         </button>
       </div>
-      <div role="listbox" aria-label="Matching paths and symbols" ref={scroll} id="search-results">
+      <div
+        role="listbox"
+        aria-label={local ? `Matching ${scope}` : "Matching paths and symbols"}
+        ref={scroll}
+        id="search-results"
+      >
         {results.map((d, i) => (
           <div
             role="option"
@@ -122,9 +135,9 @@ export function Search({
             key={`${d.path}:${d.line}:${d.kind}:${d.name}`}
             aria-selected={i === active}
             onPointerMove={() => setActive(i)}
-            onClick={() => onPick(d)}
+            onClick={() => onPick(d, query)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") onPick(d);
+              if (e.key === "Enter") onPick(d, query);
             }}
             tabIndex={-1}
           >
@@ -139,8 +152,15 @@ export function Search({
           </div>
         ))}
       </div>
-      {results.length === 0 && <p>No matching path or symbol.</p>}
+      {results.length === 0 && (
+        <p>{local ? "No matching connection." : "No matching path or symbol."}</p>
+      )}
       <footer>
+        {local && (
+          <span role="status">
+            {results.length === 40 ? "First 40 matches" : `${results.length} matches`}
+          </span>
+        )}
         <span>↑ ↓ to choose</span>
         <span>↵ to open</span>
       </footer>

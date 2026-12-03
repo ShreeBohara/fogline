@@ -26,7 +26,14 @@ export function ReadingGuide({
   originsPending: boolean;
   historical: boolean;
   covered: boolean;
-  scope: { mapped: number; total: number; hidden: number; generated: boolean; folder: string };
+  scope: {
+    members: Set<number> | null;
+    mapped: number;
+    total: number;
+    hidden: number;
+    generated: boolean;
+    folder: string;
+  };
   onScopeChange: (v: boolean) => void;
   onClose: () => void;
   onPick: (id: number, line: number, opener: HTMLElement) => void;
@@ -34,12 +41,17 @@ export function ReadingGuide({
   const hot = useMemo(() => {
     const rows: number[] = [];
     for (const id of order) {
-      if (scope.folder && !files.path[id]?.startsWith(`${scope.folder}/`)) continue;
+      if (
+        scope.members
+          ? !scope.members.has(id)
+          : scope.folder && !files.path[id]?.startsWith(`${scope.folder}/`)
+      )
+        continue;
       rows.push(id);
       if (rows.length === 4) break;
     }
     return rows;
-  }, [order, files.path, scope.folder]);
+  }, [order, files.path, scope.folder, scope.members]);
   // Keep the button under the pointer or keyboard focus stable while exact line totals arrive.
   const [held, setHeld] = useState<number[] | null>(null);
   const rows = held ?? hot;
@@ -119,7 +131,9 @@ export function ReadingGuide({
       {!pending && !hot.length && (
         <p>
           {evidenceAvailable
-            ? "No ranked text files in this folder."
+            ? scope.members
+              ? "No ranked text files in this range."
+              : "No ranked text files in this folder."
             : "This bundle has no evidence index. Open the repository locally to build one."}
         </p>
       )}
@@ -133,17 +147,20 @@ export function ReadingGuide({
       <div className="scope">
         <b>Map scope</b>
         <span>
-          {num(scope.mapped)} mapped of {quantity(scope.total, "tracked file")}
-          {scope.folder ? " in this folder" : " in repository"}
+          {scope.members
+            ? `${quantity(scope.mapped, "mapped file")} in this range`
+            : `${num(scope.mapped)} mapped of ${quantity(scope.total, "tracked file")} ${scope.folder ? "in this folder" : "in repository"}`}
         </span>
-        <label>
-          <input
-            type="checkbox"
-            checked={scope.generated}
-            onChange={(e) => onScopeChange(e.target.checked)}
-          />{" "}
-          Include generated &amp; vendor ({num(scope.hidden)})
-        </label>
+        {!scope.members && (
+          <label>
+            <input
+              type="checkbox"
+              checked={scope.generated}
+              onChange={(e) => onScopeChange(e.target.checked)}
+            />{" "}
+            Include generated &amp; vendor ({num(scope.hidden)})
+          </label>
+        )}
         <small>The map shows nonempty text. Area scales with the square root of lines.</small>
       </div>
     </aside>

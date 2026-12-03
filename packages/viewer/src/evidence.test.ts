@@ -3,6 +3,7 @@ import files from "../../../tests/contract/f1/files.json";
 import manifest from "../../../tests/contract/f1/manifest.json";
 import timeline from "../../../tests/contract/f1/timeline.json";
 import { type Bundle, isTimeline } from "./bundle/data";
+import { calendarMonths } from "./calendar";
 import { atMonth, evidence, fileEvidence, playback, priorities } from "./evidence";
 
 const now = 1_800_000_000;
@@ -62,6 +63,14 @@ describe("evidence at the scanned revision", () => {
     const disabled = { ...data.manifest, options: { ...data.manifest.options, history: "none" } };
     expect(fileEvidence({ ...data, manifest: disabled }, current, 0)).toBeNull();
     expect(priorities(data, { ...current, commits: [0] }, new Uint32Array(1)).order).toEqual([]);
+  });
+  it("shows empty calendar months with the previous cumulative evidence", () => {
+    const c = calendarMonths({ t: ["2026-01", "2026-02", "2026-08"], commits: [4, 2, 1] });
+    expect(c.dates).toHaveLength(8);
+    expect(c.dates[6]).toBe("2026-07");
+    expect(c.commits).toEqual([4, 2, 0, 0, 0, 0, 0, 1]);
+    expect(c.buckets).toEqual([0, 1, 1, 1, 1, 1, 1, 2]);
+    expect(calendarMonths({ t: ["1900-01", "2026-01"], commits: [1, 1] }).sparse).toBe(true);
   });
   it("seeks either direction over observed file changes without leaking later months", () => {
     const sums = playback([{ ...base, months: [1, 10, 0, 3, 5, 5] }])?.[0];

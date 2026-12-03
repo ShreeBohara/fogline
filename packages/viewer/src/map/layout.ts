@@ -54,11 +54,12 @@ export interface Cell extends Rect {
   parent: Cell | null;
   header: number;
 }
-/** Group a wide, flat directory into disjoint slices of its sorted filenames.
- * Groups only exist in the renderer. A camera link can revisit one without
- * inventing paths or changing the repository tree used by search. */
+const groupedChildren = new WeakMap<Node, Node[]>();
+/** Group wide directories into disjoint territories shared by the map, list and guide. */
 export function groupFiles(parent: Node): Node[] {
   if (parent.children.length <= 48) return parent.children;
+  const cached = groupedChildren.get(parent);
+  if (cached) return cached;
   const groups: Node[] = [];
   for (const folders of [true, false]) {
     let siblings = parent.children.filter((n) => (n.index === null) === folders);
@@ -127,6 +128,7 @@ export function groupFiles(parent: Node): Node[] {
     const width = Math.ceil(rest.length / 10);
     for (let i = 0; i < rest.length; i += width) add(rest.slice(i, i + width));
   }
+  groupedChildren.set(parent, groups);
   return groups;
 }
 function rangeName(first: string, last: string, folders: boolean) {

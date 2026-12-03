@@ -6,7 +6,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
+import { checkConnectionEndpoints, endpointScenario } from "./connection-endpoints.mjs";
+import { checkConnectionPaths, longImporter } from "./connection-paths.mjs";
 import { checkDenseAtlas, denseScenario } from "./dense.mjs";
+import { checkStructureSearch, manyImportsScenario } from "./structure-search.mjs";
 import { checkTouchTargets } from "./touch-targets.mjs";
 
 const fixture = process.argv[2];
@@ -84,10 +87,14 @@ const structure = {
 // Enrich the small golden scan with two navigable source blobs and three
 // distinct history buckets. Keep the older bundle untouched for compatibility.
 function scenario(name) {
+  if (name === "endpoint-connection") return endpointScenario(scenario("atlas"));
+  if (name === "many-imports") return manyImportsScenario(denseScenario(canonical[0]));
   if (name === "dense") return denseScenario(canonical[0]);
   const modern = [
     "atlas",
     "live-guide",
+    "long-connection",
+    "sparse",
     "long",
     "omitted",
     "source-error",
@@ -106,7 +113,11 @@ function scenario(name) {
   delete manifest.options.structure;
   delete manifest.options.source;
   const sourceFiles =
-    name === "long" ? [...sources, { path: "src/report.ts", text: longSource }] : sources;
+    name === "long"
+      ? [...sources, { path: "src/report.ts", text: longSource }]
+      : name === "long-connection"
+        ? [{ ...sources[0], path: longImporter }, sources[1]]
+        : sources;
   const sourceRanges =
     name === "long"
       ? [
@@ -118,7 +129,8 @@ function scenario(name) {
         ]
       : ranges;
   if (modern) {
-    const dates = name === "long" ? longMonths : months;
+    const dates =
+      name === "long" ? longMonths : name === "sparse" ? ["2026-01", "2026-02", "2026-08"] : months;
     manifest.repo.name = "sample";
     manifest.options.structure = true;
     manifest.options.source = name !== "omitted";
@@ -467,7 +479,10 @@ async function run(engine) {
       );
       return;
     }
+    await checkStructureSearch({ page, open, desktop, fitsViewport });
     await checkTouchTargets({ page, open, desktop, fitsViewport });
+    await checkConnectionPaths({ page, open, desktop, fitsViewport });
+    await checkConnectionEndpoints({ page, open, desktop, fitsViewport });
     await open("atlas");
     assert((await page.evaluate(() => window.__fogline.cells)) > 0);
     await verifyLayer("fog");
@@ -673,6 +688,13 @@ async function run(engine) {
     const next = button("Next"),
       previous = button("Previous");
     const filter = page.getByRole("searchbox", { name: "Filter files" });
+    await filter.fill("a-path-that-does-not-exist");
+    await page.getByText("0 matching files", { exact: true }).waitFor();
+    await filter.fill("");
+    await page
+      .locator(".list-head")
+      .getByText(/included files/)
+      .waitFor();
     const generatedPath = canonical[1].path.at(-1);
     await filter.fill(generatedPath);
     assert.equal(
@@ -787,6 +809,23 @@ async function run(engine) {
     await physicalLine.waitFor();
     assert(await wrap.isChecked());
     await snapshot(page, browserName, "phone-wrapped-source");
+    for (const wrapped of [true, false]) {
+      await wrap.setChecked(wrapped);
+      for (const size of [{ width: 760, height: 350 }, phone]) {
+        await page.setViewportSize(size);
+        await frame(page);
+        await page.waitForFunction(() => {
+          const selected = document
+            .querySelector('.code-row[data-active="true"]')
+            ?.getBoundingClientRect();
+          const pane = document.querySelector(".code-scroll")?.getBoundingClientRect();
+          return (
+            selected && pane && selected.top >= pane.top - 1 && selected.bottom <= pane.bottom + 1
+          );
+        });
+        assert.equal(hash().get("line"), "1081", "rotation preserves the visible selected line");
+      }
+    }
     await button("Close file details").click();
     const picker = page.getByRole("combobox", { name: "Choose history month" });
     assert.equal(await picker.locator("option").count(), 258);
@@ -817,6 +856,27 @@ async function run(engine) {
     await lines.waitFor();
     await button("Structure").click();
     await reader.getByRole("button", { name: /formatSize/ }).waitFor();
+    for (const [requested, expected] of [
+      ["999999", 4],
+      ["-5", 1],
+      ["no-line", 1],
+    ]) {
+      await open("atlas", `#file=src%2Flabel.ts&line=${requested}`);
+      await lines.getByRole("button", { name: new RegExp(`^Line ${expected},`) }).waitFor();
+      assert.equal(
+        hash().get("line") ?? "1",
+        String(expected),
+        "the link names the displayed line",
+      );
+    }
+    for (const fragment of ["#file=src%2Fremoved.py&line=10", "#folder=removed-dir"]) {
+      await open("atlas", fragment);
+      await page.getByRole("status").filter({ hasText: "is absent at revision" }).waitFor();
+      await button("Clear missing path").click();
+      assert.equal(hash().get("file"), null);
+      assert.equal(hash().get("folder"), null);
+      assert.equal(hash().get("line"), null);
+    }
     await open("structure-error", "#file=src%2Flabel.ts");
     await page.getByText(/Structure index unavailable/).waitFor();
     await lines.waitFor();
@@ -886,6 +946,21 @@ async function run(engine) {
     await open("atlas", "#view=files&layer=churn", false);
     await table.getByRole("columnheader", { name: "Changing commits" }).waitFor();
     assert.equal(await table.getByRole("columnheader", { name: "Surviving share" }).count(), 0);
+    await open("sparse", "#month=2026-07");
+    assert.equal(await picker.locator("option").count(), 9, "January through August and Present");
+    await page.getByText("0 commits", { exact: true }).waitFor();
+    assert.equal(await slider.inputValue(), "6");
+    await button("Files").click();
+    const july = await table
+      .locator('td[data-label="Added share through 2026-07"]')
+      .allTextContents();
+    assert(july.length > 0);
+    await picker.selectOption("2026-02");
+    assert.deepEqual(
+      await table.locator('td[data-label="Added share through 2026-02"]').allTextContents(),
+      july,
+      "the cumulative share holds steady in each empty month",
+    );
     await open("exported");
     await verifyLayer("surviving");
     await open("no-history");

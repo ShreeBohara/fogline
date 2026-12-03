@@ -37,7 +37,7 @@ commit, Chromium version, platform, each sample and the medians. The browser
 is already running for every sample, with a fresh context. Startup is measured
 from spawn to the viewer's first `fogline:ready` event. Paint is measured from
 the last bundle response to the frame after the renderer reports ready. The
-15 s startup ceiling applies to every timed Django sample. The 500 ms first-frame ceiling applies to every Django sample. The run also checks that surviving-line colours and an attributed physical source row at `django/db/models/base.py:382` each paint within 10 seconds of starting the CLI. The report retains the earlier 8 s startup target.
+15 s startup ceiling applies to every timed Django sample. The 500 ms first-frame ceiling applies to every Django sample. The run also checks that surviving-line colours and an attributed physical source row at `django/db/models/base.py:382`, and distinct visible commit-author gutters on the same real file each paint within 10 seconds of starting the CLI. The report retains the earlier 8 s startup target.
 
 For a live Phase 2 bundle, the first map can paint while Fogline traces
 surviving lines. Pass `--measure-origins` to also record

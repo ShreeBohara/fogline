@@ -42,38 +42,45 @@ export function installDrawProbe() {
   }
 }
 
-/** Follow a render-only range entrance, restore its camera from the URL, and
+/** Follow a range entrance, restore its territory from the URL, and
  * navigate back. The grid deliberately uses public pointer hit testing. */
 export async function checkRangeNavigation(page) {
   const canvas = page.locator(".map-interaction");
   const box = await canvas.boundingBox();
   const tip = page.getByRole("tooltip");
   const original = new URL(page.url()).hash;
-  let entered = false;
+  let entered = "";
   for (const y of [0.14, 0.33, 0.53, 0.76, 0.9]) {
     for (const x of [0.12, 0.3, 0.52, 0.71, 0.89]) {
       const px = box.x + box.width * x;
       const py = box.y + box.height * y;
       await page.mouse.move(px, py);
-      if ((await tip.isVisible()) && (await tip.textContent()).includes("Zoom to range")) {
+      if ((await tip.isVisible()) && (await tip.textContent()).includes("Open range")) {
+        entered = await tip.locator("strong").textContent();
         await page.mouse.dblclick(px, py, { delay: 80 });
-        entered = true;
         break;
       }
     }
     if (entered) break;
   }
   if (!entered) throw Error("Could not find an interactive range in the 50,000-file overview.");
-  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).has("camera"));
-  const camera = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("camera");
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).has("range"));
   const route = new URLSearchParams(new URL(page.url()).hash.slice(1));
-  if (route.has("folder") || route.has("file"))
+  const [, first, last] = JSON.parse(route.get("range")).at(-1);
+  if (route.has("file") || entered !== `Range · ${first} … ${last}`)
     throw Error("Double-click drilled past the selected range.");
-  if (!(Number(camera.split(",")[0]) > 1)) throw Error("Range click did not zoom.");
+  const crumb = page.locator('.breadcrumbs [aria-current="location"]');
+  const enteredLabel = await crumb.textContent();
+  const count = await page.locator(".range-focus").textContent();
+  if (!enteredLabel.startsWith("Range ·") || !count.includes("mapped files"))
+    throw Error("Range selection did not open a named territory.");
   await page.reload();
   await page.waitForFunction(() => window.__fogline?.ready);
-  const level = await page.getByLabel("Zoom level").textContent();
-  if (!(parseFloat(level) > 1)) throw Error("Range deep link lost the zoom level.");
+  if (
+    (await crumb.textContent()) !== enteredLabel ||
+    (await page.locator(".range-focus").textContent()) !== count
+  )
+    throw Error("Range deep link lost its territory.");
   await page.goBack();
   await page.waitForFunction((hash) => location.hash === hash, original);
   await page.waitForFunction(

@@ -394,6 +394,7 @@ async function sample(browser, config, repo, screenshot = null) {
           (await page.evaluate(() => performance.timeOrigin + performance.now())) - startedAt;
       }
       let sourceReadyMs;
+      let authorReadyMs;
       if (config.django && manifest?.options.source && config.measureOrigins) {
         // Exercise the real per-line gutter too. Uniform overview counts
         // cannot supply the commit ID of a selected physical source line.
@@ -408,6 +409,23 @@ async function sample(browser, config, repo, screenshot = null) {
         await nextPaint(page);
         sourceReadyMs =
           (await page.evaluate(() => performance.timeOrigin + performance.now())) - startedAt;
+        await page.getByRole("combobox", { name: "Colour source lines by" }).selectOption("author");
+        await page.getByRole("button", { name: /^Line 382, Author [1-9][0-9]*$/ }).waitFor();
+        await nextPaint(page);
+        authorReadyMs =
+          (await page.evaluate(() => performance.timeOrigin + performance.now())) - startedAt;
+        const visibleColours = await page.locator(".code-scroll").evaluate((pane) => {
+          const viewport = pane.getBoundingClientRect();
+          return new Set(
+            [...pane.querySelectorAll(".code-row")]
+              .filter((row) => {
+                const bounds = row.getBoundingClientRect();
+                return bounds.bottom > viewport.top && bounds.top < viewport.bottom;
+              })
+              .map((row) => getComputedStyle(row).borderLeftColor),
+          ).size;
+        });
+        assert(visibleColours > 1, "the real Django reader painted distinct commit-author colours");
         if (screenshot) {
           await page.screenshot({
             path: join(config.artifacts, "source.png"),
@@ -450,7 +468,7 @@ async function sample(browser, config, repo, screenshot = null) {
         inputFiles: manifest.totals.files,
         jsGzipBytes,
         ...(survivingReadyMs === undefined ? {} : { survivingReadyMs }),
-        ...(sourceReadyMs === undefined ? {} : { sourceReadyMs }),
+        ...(sourceReadyMs === undefined ? {} : { sourceReadyMs, authorReadyMs }),
         ...(motion ? { motion } : {}),
       };
     });
@@ -537,6 +555,7 @@ async function run(config) {
       }
       if (samples.every((sample) => sample.sourceReadyMs !== undefined)) {
         result.medianSourceReadyMs = median(samples.map((sample) => sample.sourceReadyMs));
+        result.medianAuthorReadyMs = median(samples.map((sample) => sample.authorReadyMs));
       }
       await writeFile(
         join(config.artifacts, "measurements.json"),
@@ -598,6 +617,10 @@ async function run(config) {
           assert(
             samples.every(({ sourceReadyMs }) => sourceReadyMs <= 10_000),
             "Django exceeded 10 s to the code reader's first attributed frame",
+          );
+          assert(
+            samples.every(({ authorReadyMs }) => authorReadyMs <= 10_000),
+            "Django exceeded 10 s to the code reader's commit-author frame",
           );
         }
       }

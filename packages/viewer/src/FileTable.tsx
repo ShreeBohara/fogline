@@ -82,7 +82,7 @@ export function FileTable({
             onQuery(e.target.value);
           }}
         />
-        <span>{quantity(order.length, "tracked file")}</span>
+        <span>{quantity(order.length, query.trim() ? "matching file" : "included file")}</span>
       </div>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The metrics table scrolls in both directions. */}
       <section className="table-wrap" aria-label="File metrics table" tabIndex={0}>

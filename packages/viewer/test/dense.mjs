@@ -167,7 +167,42 @@ export async function checkDenseAtlas({
   assert(range, "wide test directory renders a named file range");
   assert.match(await chooseLabel(range), /^Range · test_/u);
   await page.locator(".range-focus").waitFor();
-  assert(new URLSearchParams(new URL(page.url()).hash.slice(1)).has("camera"));
+  const rangeRoute = new URL(page.url()).hash;
+  assert(new URLSearchParams(rangeRoute.slice(1)).has("range"));
+  const rangeCrumb = page.locator('.breadcrumbs [aria-current="location"]');
+  assert.equal(await rangeCrumb.textContent(), `Range · ${range.slice(2)}`);
+  const prefix = range.slice(2, -1);
+  const inRange = (filename) => filename.startsWith(prefix);
+  const rangeCount = cases.length;
+  assert.equal(await page.locator(".range-focus").textContent(), `${rangeCount} mapped files`);
+  assert.equal(
+    await page.locator(".scope span").textContent(),
+    `${rangeCount} mapped files in this range`,
+  );
+  assert((await page.locator(".guide ol b").allTextContents()).every(inRange));
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.reload();
+  const included = page.locator(".list-head span");
+  await included.waitFor();
+  assert.equal(await included.textContent(), `${rangeCount} included files`);
+  const list = page.locator("tbody button");
+  assert((await list.locator("strong").allTextContents()).every(inRange));
+  await list.first().click();
+  await page.getByRole("heading", { name: "Source was omitted" }).waitFor();
+  await page.goBack();
+  await included.waitFor();
+  assert.equal(await included.textContent(), `${rangeCount} included files`);
+  await page.goBack();
+  await page.locator(".range-focus").waitFor();
+  assert.equal(new URL(page.url()).hash, rangeRoute);
+  await page.reload();
+  await page.locator(".range-focus").waitFor();
+  assert.equal(await rangeCrumb.textContent(), `Range · ${range.slice(2)}`);
+  await page.getByRole("button", { name: "tests", exact: true }).click();
+  assert(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has("range"));
+  await page.goBack();
+  await page.locator(".range-focus").waitFor();
+  await frame(page);
   const filename = (await labelTexts()).find((name) => /^test_\w+_\w+\.py$/u.test(name));
   assert(filename, "entering the range reveals full filenames");
   await snapshot("dense-light-range");

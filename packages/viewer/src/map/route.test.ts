@@ -5,6 +5,7 @@ it("reopens an exact file and line with URL metacharacters and Unicode", () => {
   const r = {
     ...readRoute(""),
     folder: "x#y/",
+    range: JSON.stringify([["x#y/", "?a&你.ts", "z#.ts"]]),
     file: "x#y/?a&b你.ts",
     line: 35,
     month: "2022-04",
@@ -24,6 +25,9 @@ it("links both dependency endpoints while keeping the reader’s scope and camer
     outline: "imports" as const,
     folder: "lib",
     camera: "2,-0.2,-0.3",
+    outlineFilter: "types/é&A",
+    outlinePage: 3,
+    outlineRow: 17,
     connection: "api/units.py",
     connectionCamera: "4,-1.2,-0.8",
   };

@@ -1,4 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { Connection } from "./map/canvas";
+import { Search } from "./Search";
+import { OUTLINE_PAGE } from "./structure";
 
 export function ConnectionBar({
   file,
@@ -6,7 +9,8 @@ export function ConnectionBar({
   incoming,
   paths,
   related,
-  valid,
+  filter,
+  connection,
   loading,
   onBack,
   onChange,
@@ -16,12 +20,17 @@ export function ConnectionBar({
   incoming: boolean;
   paths: string[];
   related: number[];
-  valid: boolean;
+  filter: string;
+  connection: Connection | null;
   loading: boolean;
   onBack: () => void;
-  onChange: (path: string) => void;
+  onChange: (path: string, filter?: string) => void;
 }) {
   const back = useRef<HTMLButtonElement>(null);
+  const fullPathsButton = useRef<HTMLButtonElement>(null);
+  const [fullPaths, setFullPaths] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const detailId = useId();
   useEffect(() => {
     back.current?.focus();
   }, []);
@@ -30,34 +39,112 @@ export function ConnectionBar({
     return slash < 0 ? path : `${path.slice(slash + 1)} · ${path.slice(0, slash)}`;
   }
   const selected = <strong title={file}>{display(file)}</strong>;
-  const choices = (
-    <select
-      aria-label={incoming ? "Importing file" : "Imported file"}
-      title={other}
-      value={other}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {!valid && <option value={other}>{other}</option>}
-      {related.map((id) => (
-        <option key={id} value={paths[id]}>
-          {display(paths[id] ?? "")}
-        </option>
-      ))}
-    </select>
-  );
+  const choices =
+    related.length > OUTLINE_PAGE ? (
+      <button
+        type="button"
+        className="choose-connection"
+        aria-haspopup="dialog"
+        aria-label={incoming ? "Choose importing file" : "Choose imported file"}
+        title={other}
+        onClick={() => setChoosing(true)}
+      >
+        {display(other)} ▾
+      </button>
+    ) : (
+      <select
+        aria-label={incoming ? "Importing file" : "Imported file"}
+        title={other}
+        value={other}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {!connection && <option value={other}>{other}</option>}
+        {related.map((id) => (
+          <option key={id} value={paths[id]}>
+            {display(paths[id] ?? "")}
+          </option>
+        ))}
+      </select>
+    );
   return (
-    <section className="connection-bar" aria-label="Import connection">
+    <section
+      className="connection-bar"
+      aria-label="Import connection"
+      onKeyDown={(event) => {
+        if (choosing) {
+          event.stopPropagation();
+          return;
+        }
+        if (event.key === "Escape" && fullPaths) {
+          event.preventDefault();
+          event.stopPropagation();
+          setFullPaths(false);
+          fullPathsButton.current?.focus();
+        }
+      }}
+    >
       <button type="button" ref={back} onClick={onBack}>
         ← Structure
       </button>
-      <div className="connection-names">
-        {incoming ? choices : selected}
-        <span>
-          imports <b aria-hidden="true">→</b>
-        </span>
-        {incoming ? selected : choices}
-      </div>
-      {!valid && (
+      <button
+        type="button"
+        aria-expanded={fullPaths}
+        aria-controls={detailId}
+        ref={fullPathsButton}
+        onClick={() => setFullPaths(!fullPaths)}
+      >
+        Full paths <span aria-hidden="true">{fullPaths ? "▴" : "▾"}</span>
+      </button>
+      {fullPaths ? (
+        <section
+          id={detailId}
+          className="connection-paths"
+          aria-label="Full connection paths"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: This reading region can scroll when height is limited.
+          tabIndex={0}
+        >
+          <dl>
+            <dt>Importing file</dt>
+            <dd>{incoming ? other : file}</dd>
+            <dt>Imported file</dt>
+            <dd>{incoming ? file : other}</dd>
+          </dl>
+        </section>
+      ) : (
+        <div id={detailId} className="connection-names">
+          {incoming ? choices : selected}
+          <span>
+            imports <b aria-hidden="true">→</b>
+          </span>
+          {incoming ? selected : choices}
+        </div>
+      )}
+      {choosing && (
+        <Search
+          scope={incoming ? "importing files" : "imported files"}
+          initial={filter}
+          items={related.map((id) => {
+            const path = paths[id] ?? "";
+            return { path, name: path.split("/").at(-1) ?? path, kind: "File", folder: false };
+          })}
+          onClose={() => setChoosing(false)}
+          onPick={(d, query) => {
+            setChoosing(false);
+            onChange(d.path, query);
+          }}
+        />
+      )}
+      {connection && (connection.from.noArea || connection.to.noArea) && (
+        <small role="status" className="connection-area-note">
+          {[
+            connection.from.noArea && `Importing file: ${connection.from.noArea}. No map area.`,
+            connection.to.noArea && `Imported file: ${connection.to.noArea}. No map area.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </small>
+      )}
+      {!connection && (
         <small role="status">
           {loading ? "Reading local imports…" : "No resolved import between these files."}
         </small>

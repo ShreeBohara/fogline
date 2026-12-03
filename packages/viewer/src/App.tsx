@@ -5,6 +5,7 @@ import { type LoadState, loadBundle, SUPPORTED_SCHEMA } from "./bundle/load";
 import { useMapIndices } from "./bundle/useMapIndices";
 import { CodeReader } from "./CodeReader";
 import { ConnectionBar } from "./ConnectionBar";
+import { calendarMonths } from "./calendar";
 import { atMonth, playback, priorities } from "./evidence";
 import { FileTable } from "./FileTable";
 import { survivingShare } from "./facts";
@@ -12,9 +13,11 @@ import { HistoryBar } from "./HistoryBar";
 import { MapView } from "./MapView";
 import { type Layer, ramps } from "./map/colors";
 import { type Node, tree } from "./map/layout";
+import { enteredRanges, rangeFiles, rangeKey, readRanges } from "./map/ranges";
 import { useRoute } from "./map/route";
 import { ReadingGuide } from "./ReadingGuide";
 import { destinations, Search } from "./Search";
+import { filterPaths, OUTLINE_PAGE, relatedFiles } from "./structure";
 
 function Brand() {
   return (
@@ -97,6 +100,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   const firstFocus = useRef<HTMLElement | null>(null);
   const aboutButton = useRef<HTMLButtonElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
+  const searchFromReader = useRef<HTMLElement | null>(null);
   const guideButton = useRef<HTMLButtonElement>(null);
   const dismissGuide = useCallback(() => {
     setGuide(false);
@@ -119,7 +123,10 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       : m.totals.commits_agent
         ? "share"
         : "churn";
-  const month = timeline.regions ? timeline.t.indexOf(route.month) : -1;
+  const calendar = useMemo(() => calendarMonths(timeline), [timeline]);
+  const month = timeline.regions
+    ? (calendar.buckets[calendar.dates.indexOf(route.month)] ?? -1)
+    : -1;
   const layer =
     month >= 0 && timeline.regions
       ? "share"
@@ -155,8 +162,32 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       } satisfies Node;
     return root;
   }, [root, folders, route.folder, data.files.path]);
+  const ranges = useMemo(
+    () => readRanges(route.range, folder.path, folders),
+    [route.range, folder.path, folders],
+  );
+  const lastRange = ranges.at(-1);
+  const range = lastRange?.path === folder.path ? lastRange : undefined;
+  const members = useMemo(() => (range ? rangeFiles(range) : null), [range]);
+  const trail = useMemo(() => {
+    const crumbs: { label: string; folder: string; range: string }[] = [];
+    const parts = folder.path.split("/").filter(Boolean);
+    const parents: Node[] = [];
+    for (let i = 0; i <= parts.length; i++) {
+      const dir = parts.slice(0, i).join("/");
+      crumbs.push({ label: parts[i - 1] ?? m.repo.name, folder: dir, range: rangeKey(parents) });
+      for (const n of ranges.filter((r) => r.path === dir)) {
+        parents.push(n);
+        crumbs.push({ label: `Range · ${n.name}`, folder: dir, range: rangeKey(parents) });
+      }
+    }
+    return crumbs;
+  }, [folder.path, ranges, m.repo.name]);
   const pathIds = useMemo(() => new Map(data.files.path.map((p, i) => [p, i])), [data.files.path]);
   const id = pathIds.get(route.file) ?? null;
+  const missingFile = id === null && route.file;
+  const missingFolder = route.folder !== folder.path && route.folder;
+  const missingRange = !!route.range && !ranges.length;
   const blankIncoming = useMemo(() => new Uint32Array(files.n), [files.n]);
   const counts = structure?.counts ?? blankIncoming;
   const model = useMemo(() => priorities(data, files, counts), [data, files, counts]);
@@ -190,28 +221,34 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   const incoming = route.outline === "incoming";
   const related = useMemo(() => {
     if (!connectionsOpen || id === null || !structure) return [];
-    return incoming
-      ? (structure.incoming.get(id) ?? [])
-      : [...new Set(structure.byFile.get(id)?.imports.flatMap((v) => v.targets) ?? [])].filter(
-          (i) => i !== id,
-        );
+    return relatedFiles(structure, id, incoming);
   }, [connectionsOpen, id, incoming, structure]);
   const target = pathIds.get(route.connection) ?? -1;
   const connection = useMemo(() => {
     if (!connectionsOpen || id === null || !related.includes(target)) return null;
-    const selected = { id, path: route.file };
-    const other = { id: target, path: route.connection };
+    function endpoint(i: number) {
+      const flags = files.flags[i] ?? 0;
+      let noArea = "";
+      if (flags & 1) noArea = "Binary file";
+      else if (flags & 8) noArea = "Symbolic link";
+      else if (!files.lines[i]) noArea = "0 lines";
+      else if (!route.generated && flags & 6) noArea = "Hidden by the generated/vendor filter";
+      return { id: i, path: files.path[i] ?? "", noArea };
+    }
+    const selected = endpoint(id);
+    const other = endpoint(target);
     return incoming ? { from: other, to: selected } : { from: selected, to: other };
-  }, [connectionsOpen, id, related, target, route.file, route.connection, incoming]);
+  }, [connectionsOpen, id, related, target, files, route.generated, incoming]);
+  const visibleView = connectionsOpen ? "map" : route.view;
   const mapFolder = useMemo(() => {
-    if (!connectionsOpen) return folder;
+    if (!connectionsOpen) return range ?? folder;
     if (!connection) return root;
     const a = connection.from.path.split("/").slice(0, -1);
     const b = connection.to.path.split("/").slice(0, -1);
     let same = 0;
     while (same < a.length && a[same] === b[same]) same++;
     return folders.get(a.slice(0, same).join("/")) ?? root;
-  }, [connection, connectionsOpen, folder, folders, root]);
+  }, [connection, connectionsOpen, folder, folders, root, range]);
   const returnToStructure = useCallback(() => go({ connection: "", connectionCamera: "" }), [go]);
   const index = useMemo(
     () => (search ? destinations(files.path, structure) : []),
@@ -223,7 +260,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       hidden = 0;
     const ids: number[] = [];
     for (const [i, p] of files.path.entries()) {
-      if (!p.startsWith(prefix)) continue;
+      if (members ? !members.has(i) : !p.startsWith(prefix)) continue;
       total++;
       if ((files.flags[i] ?? 0) & 6) {
         hidden++;
@@ -235,11 +272,12 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       ids,
       hidden,
       total,
-      mapped: folder.files,
+      members,
+      mapped: range?.files ?? folder.files,
       generated: route.generated,
       folder: folder.path,
     };
-  }, [files.path, files.flags, folder.path, folder.files, route.generated]);
+  }, [files.path, files.flags, folder.path, folder.files, route.generated, members, range]);
   const hasMetric = useMemo(() => values.some((v) => v !== null), [values]);
   const pickFile = (i: number, line = 1, opener?: HTMLElement) => {
     if (id === null) {
@@ -249,7 +287,15 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           ? active
           : searchButton.current;
     }
-    go({ file: files.path[i] ?? "", line, panel: "code", outline: "symbols", outlinePage: 0 });
+    go({
+      file: files.path[i] ?? "",
+      line,
+      panel: "code",
+      outline: "symbols",
+      outlinePage: 0,
+      outlineFilter: "",
+      outlineRow: 0,
+    });
   };
   const previousFile = useRef(id);
   useLayoutEffect(() => {
@@ -261,8 +307,11 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     previousFile.current = id;
   }, [id]);
   const close = useCallback(() => go({ file: "", line: 1, panel: "code" }), [go]);
-  const changeFolder = (path: string) =>
-    go({ folder: path, file: "", line: 1, camera: "", filter: "", page: 0 });
+  const changeFolder = useCallback(
+    (path: string, range = "") =>
+      go({ folder: path, range, file: "", line: 1, camera: "", filter: "", page: 0 }),
+    [go],
+  );
   const setMonth = useCallback(
     (value: string, replace: boolean) => go({ month: value }, replace),
     [go],
@@ -280,6 +329,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         (e.key === "/" && !(e.target instanceof HTMLInputElement))
       ) {
         e.preventDefault();
+        searchFromReader.current =
+          e.target instanceof HTMLElement && e.target.closest(".reader") ? e.target : null;
         setSearch(true);
         return;
       }
@@ -296,11 +347,12 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         if (connectionsOpen) returnToStructure();
         else if (id !== null) close();
         else if (phone && guide) dismissGuide();
-        else if (folder.path)
-          go({ folder: folder.path.split("/").slice(0, -1).join("/"), camera: "" });
-        else if (guide) dismissGuide();
+        else if (trail.length > 1) {
+          const parent = trail[trail.length - 2];
+          if (parent) changeFolder(parent.folder, parent.range);
+        } else if (guide) dismissGuide();
       }
-      if (e.key === "0") go({ camera: "", folder: "", file: "", line: 1 });
+      if (e.key === "0") changeFolder("");
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -308,7 +360,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     search,
     about,
     id,
-    folder.path,
+    trail,
+    changeFolder,
     available,
     go,
     close,
@@ -318,7 +371,19 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     connectionsOpen,
     returnToStructure,
   ]);
-  const parts = mapFolder.path.split("/").filter(Boolean);
+  const crumbs = connectionsOpen
+    ? [
+        { label: m.repo.name, folder: "", range: "" },
+        ...mapFolder.path
+          .split("/")
+          .filter(Boolean)
+          .map((label, i, parts) => ({
+            label,
+            folder: parts.slice(0, i + 1).join("/"),
+            range: "",
+          })),
+      ]
+    : trail;
   const [low, high, description] = legends[layer];
   return (
     <main className="atlas">
@@ -337,7 +402,10 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             className="search-trigger"
             ref={searchButton}
             aria-label="Search"
-            onClick={() => setSearch(true)}
+            onClick={() => {
+              searchFromReader.current = null;
+              setSearch(true);
+            }}
           >
             <span className="magnifier" aria-hidden="true" />
             <span>Search repository</span>
@@ -358,20 +426,27 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       <div className="map-heading">
         <div>
           <nav className="breadcrumbs" aria-label="Folder path">
-            <button type="button" onClick={() => changeFolder("")}>
-              {m.repo.name}
-            </button>
-            {parts.map((p, i) => (
-              <span key={parts.slice(0, i + 1).join("/")}>
-                <em>/</em>
-                <button type="button" onClick={() => changeFolder(parts.slice(0, i + 1).join("/"))}>
-                  {p}
+            {crumbs.map((crumb, i) => (
+              <span key={JSON.stringify([crumb.folder, crumb.range])}>
+                {i > 0 && <em>/</em>}
+                <button
+                  type="button"
+                  aria-current={i === crumbs.length - 1 ? "location" : undefined}
+                  onClick={() => changeFolder(crumb.folder, crumb.range)}
+                >
+                  {crumb.label}
                 </button>
               </span>
             ))}
           </nav>
           <h1>
-            {connectionsOpen ? "Local imports" : folder === root ? "Repository atlas" : folder.name}
+            {connectionsOpen
+              ? "Local imports"
+              : range
+                ? range.name
+                : folder === root
+                  ? "Repository atlas"
+                  : folder.name}
           </h1>
         </div>
         <div className="map-settings">
@@ -398,7 +473,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               <button
                 type="button"
                 key={v}
-                aria-pressed={route.view === v}
+                aria-pressed={visibleView === v}
                 onClick={(e) => {
                   if (id !== null) firstFocus.current = e.currentTarget;
                   if (phone) setGuide(false);
@@ -443,13 +518,26 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               incoming={incoming}
               paths={files.path}
               related={related}
-              valid={connection !== null}
+              filter={route.outlineFilter}
+              connection={connection}
               loading={indexing}
               onBack={returnToStructure}
-              onChange={(connection) => go({ connection, connectionCamera: "" })}
+              onChange={(connection, outlineFilter = route.outlineFilter) => {
+                const target = pathIds.get(connection);
+                const matches = filterPaths(related, files.path, outlineFilter);
+                const index = target === undefined ? -1 : matches.indexOf(target);
+                if (index < 0) return;
+                go({
+                  connection,
+                  connectionCamera: "",
+                  outlineFilter,
+                  outlinePage: Math.floor(index / OUTLINE_PAGE),
+                  outlineRow: (index % OUTLINE_PAGE) + 1,
+                });
+              }}
             />
           )}
-          {route.view === "map" || connectionsOpen ? (
+          {visibleView === "map" ? (
             <MapView
               root={mapFolder}
               files={files}
@@ -459,11 +547,15 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               layer={layer}
               camera={connectionsOpen ? route.connectionCamera : route.camera}
               onCamera={setCamera}
-              onPick={(n) => (n.index === null ? changeFolder(n.path) : pickFile(n.index))}
+              onPick={(cell) => {
+                const n = cell.node;
+                if (n.index !== null) pickFile(n.index);
+                else changeFolder(n.path, rangeKey([...ranges, ...enteredRanges(cell)]));
+              }}
             />
           ) : (
             <FileTable
-              key={folder.path}
+              key={JSON.stringify([folder.path, route.range])}
               data={data}
               files={files}
               scope={scope.ids}
@@ -477,7 +569,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               onPick={pickFile}
             />
           )}
-          {(route.view === "map" || connectionsOpen) && (
+          {visibleView === "map" && (
             <div className="map-caption">
               <div className="legend">
                 <span className="metric-title">
@@ -503,7 +595,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         </section>
         {guide && !connectionsOpen && (
           <ReadingGuide
-            key={`${folder.path}:${route.generated}`}
+            key={JSON.stringify([folder.path, route.range, route.generated])}
             files={files}
             order={model.order}
             counts={counts}
@@ -516,7 +608,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             scope={scope}
             onClose={dismissGuide}
             onPick={pickFile}
-            onScopeChange={(generated) => go({ generated, camera: "", page: 0 })}
+            onScopeChange={(generated) => go({ generated, range: "", camera: "", page: 0 })}
           />
         )}
         {id !== null && !connectionsOpen && (
@@ -534,9 +626,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             panel={route.panel}
             setPanel={(panel) => go({ panel })}
             historyMonth={month >= 0 ? route.month : ""}
-            outline={route.outline}
-            outlinePage={route.outlinePage}
-            onOutline={(outline, outlinePage) => go({ outline, outlinePage })}
+            outline={route}
+            onOutline={go}
             onMap={(outline, target) =>
               go({
                 outline,
@@ -555,21 +646,68 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           />
         )}
       </div>
-      {(originsError || structureError || m.options.history === "none") && (
+      {(missingFile ||
+        missingFolder ||
+        missingRange ||
+        originsError ||
+        structureError ||
+        m.options.history === "none") && (
         <div className="data-status" role="status">
+          {(missingFile || missingFolder) && (
+            <span>
+              {missingFile ? "File" : "Folder"} <code>{missingFile || missingFolder}</code> is
+              absent at revision <code>{m.repo.head.sha.slice(0, 8)}</code>.{" "}
+              <button
+                type="button"
+                onClick={() =>
+                  go(
+                    {
+                      ...(missingFile && {
+                        file: "",
+                        line: 1,
+                        panel: "code" as const,
+                        connection: "",
+                      }),
+                      ...(missingFolder && { folder: "", range: "", camera: "", page: 0 }),
+                    },
+                    true,
+                  )
+                }
+              >
+                Clear missing path
+              </button>{" "}
+            </span>
+          )}
+          {missingRange && !missingFolder && (
+            <span>
+              This range is unavailable at this revision.{" "}
+              <button type="button" onClick={() => changeFolder(folder.path)}>
+                Clear range
+              </button>{" "}
+            </span>
+          )}
           {originsError ? "Surviving-line counts could not be loaded. " : ""}
           {structureError ? "Structure index unavailable. " : ""}
           {m.options.history === "none" ? "History was skipped." : ""}
         </div>
       )}
-      <HistoryBar timeline={timeline} month={route.month} onMonth={setMonth} />
+      <HistoryBar
+        calendar={calendar}
+        available={!!timeline.regions}
+        month={route.month}
+        onMonth={setMonth}
+      />
       {search && (
         <Search
           items={index}
           initial=""
           onClose={() => {
             setSearch(false);
-            requestAnimationFrame(() => searchButton.current?.focus());
+            requestAnimationFrame(() => {
+              const origin = searchFromReader.current;
+              if (origin?.isConnected) origin.focus({ preventScroll: true });
+              else searchButton.current?.focus();
+            });
           }}
           onPick={(d) => {
             setSearch(false);
