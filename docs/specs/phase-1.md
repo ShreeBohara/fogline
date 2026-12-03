@@ -607,7 +607,7 @@ Fixture repositories are built at test time by `fogline-testkit` with fixed date
 
 The differential checks also run on any repository, for the ones too large to build in a test: `FOGLINE_HISTORY_REPO=<path> cargo test --release -p fogline-core --test history -- --ignored --nocapture`.
 
-Benchmark corpus, to be pinned by SHA in `bench/corpus.toml` (task 3.7). Measured on 2026-11-19 with `fogline scan` and table 2026.11.1. The commit counts are lower bounds, as always:
+The [benchmark corpus](../../bench/corpus.toml) pins these repositories by full commit ID. See the [setup and measurement method](../../bench/README.md). Measured on 2026-11-19 with `fogline scan` and table 2026.11.1. The commit counts are lower bounds, as always:
 
 | Repository | Role | Commits | At least this many agent-attributed | Tools |
 |---|---|---|---|---|

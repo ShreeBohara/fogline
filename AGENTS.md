@@ -27,6 +27,7 @@ If `notes/maintainer.md` exists, it is the maintainer's private log. Git ignores
 ## Commands
 
 - `cargo xtask ci` runs everything CI runs. Run it before pushing. `--skip-viewer` leaves out the Node checks.
+- `cargo xtask bench scan [--corpus-dir DIR] [REPOSITORY]` times a warm release scan against the full local history at a pinned commit. Setup is in `bench/README.md`.
 - `FOGLINE_BLESS=1 cargo test -p fogline --test contract` regenerates golden expectations after a deliberate contract change. Review the resulting diff.
 - `cargo test -p fogline --test contract` runs the black-box contract tests. Set `FOGLINE_BIN` to point them at another binary.
 - `FOGLINE_HISTORY_REPO=<path> cargo test --release -p fogline-core --test history -- --ignored --nocapture` checks the history of any repository against one `git log` process and against other numbers of workers, and each file's history across renames against a second implementation. It prints the totals, the agent-attributed commits among them. Django takes about half a minute.

@@ -1,6 +1,9 @@
 # Rust
 /target/
 
+# Local benchmark corpus
+/bench/repos/
+
 # Node
 node_modules/
 /packages/*/dist/

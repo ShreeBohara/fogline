@@ -26,6 +26,8 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 - `cargo xtask schema` generates JSON schemas from the Rust bundle types and TypeScript types for the viewer. CI checks both outputs for drift.
 
+- `cargo xtask bench scan` reports warm release scan timings on four pinned local repositories. ADR-0005 records the scan semantics and bundle v0 contract.
+
 ### Fixed
 
 - A user's or a machine's git attributes file no longer changes which files a scan counts as binary.

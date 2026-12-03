@@ -3,6 +3,7 @@
 //! They live in Rust, not in shell scripts, so they behave the same on
 //! macOS, Linux and Windows.
 
+mod bench;
 mod schema;
 
 use std::env;
@@ -20,6 +21,7 @@ Commands:
                        --skip-viewer leaves out everything that needs Node.
   schema [--check]    Generate the bundle schemas and viewer types, or check
                        that their committed copies match.
+  bench scan          Measure the release scan on the pinned corpus.
 ";
 
 fn main() -> ExitCode {
@@ -28,6 +30,7 @@ fn main() -> ExitCode {
         None => Err(format!("no command given\n\n{USAGE}")),
         Some((command, rest)) => match command.as_str() {
             "ci" => ci(rest),
+            "bench" => bench::run(rest),
             "schema" => workspace_root().and_then(|root| schema::run(&root, rest)),
             "help" | "--help" | "-h" => {
                 print!("{USAGE}");

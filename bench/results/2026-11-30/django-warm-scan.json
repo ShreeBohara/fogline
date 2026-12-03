@@ -1,0 +1,27 @@
+{
+  "repository": "django",
+  "revision": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+  "checkout": "full bare repository",
+  "platform": "macOS arm64",
+  "cpu": "Apple M3 Pro",
+  "git": "2.52.0",
+  "binarySha256": "47d0c7d405fc8249d41044496c1ab54b72ce5debded8e1e67426b74969b46974",
+  "warmupsPerBatch": 1,
+  "scanJobs": "default",
+  "targetSeconds": 5,
+  "runs": [
+    {
+      "load1mBefore": 84.03,
+      "load1mAfter": 90.4,
+      "medianSeconds": 6.812,
+      "samplesSeconds": [4.387, 6.812, 7.037, 7.346, 5.114]
+    },
+    {
+      "load1mBefore": 13.77,
+      "load1mAfter": 20.23,
+      "medianSeconds": 4.767,
+      "samplesSeconds": [3.199, 4.914, 4.767, 6.208, 4.562]
+    }
+  ],
+  "build": "uncommitted integrated Phase 1 candidate"
+}

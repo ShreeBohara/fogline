@@ -1,0 +1,24 @@
+{
+  "platform": "macOS arm64",
+  "git": "2.52.0",
+  "build": {
+    "baseCommit": "02964ec3ca0e9dd5b0ef8595677c594af8f40268",
+    "source": "uncommitted scan benchmark worktree",
+    "binarySha256": "7849282c81ee6304a8aee201c154d219705775710db207c1bb08b4280a92cbb8"
+  },
+  "warmups": 1,
+  "runs": [
+    {
+      "repository": "codegraph",
+      "revision": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+      "medianSeconds": 2.579,
+      "samplesSeconds": [2.579, 2.649, 2.565, 2.695, 2.544]
+    },
+    {
+      "repository": "graphify",
+      "revision": "f51d46c63d6280a5906277b29b118dc2dd119991",
+      "medianSeconds": 0.615,
+      "samplesSeconds": [0.905, 0.562, 0.585, 0.617, 0.615]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Full commit IDs for the repositories in the Phase 1 spec, section 7.
+codebaseqa = "f857867f16f3cd2ca38a6f2d84b23b328bddae47" # ShreeBohara/codebaseqa
+codegraph = "69bbb389780410f43de7b514b90b2f7ba6b12584" # colbymchenry/codegraph
+graphify = "f51d46c63d6280a5906277b29b118dc2dd119991" # Graphify-Labs/graphify
+django = "f24f38c6b2825f15628c07bf2892f1664eed9361" # django/django
