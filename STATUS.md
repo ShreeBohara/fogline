@@ -6,11 +6,11 @@ Last updated 2026-12-03.
 
 ## Now
 
-The directory atlas in [draft PR 24](https://github.com/ShreeBohara/fogline/pull/24) builds on [draft PR 23](https://github.com/ShreeBohara/fogline/pull/23). It opens on evidence of human engagement, ranks files to read, and connects folder navigation, symbol search, source provenance, imports and historical additions. Tree-sitter supports five language families. Source is opt-in on export. [Map guide](docs/ui.md) · [Design comparison](docs/adr/0007-map-visual-direction.md) · [Django startup](bench/results/2026-12-02/fog-map/README.md) · [Evidence across four repositories](bench/results/2026-12-02/fog-map/evidence.md)
+The directory atlas in [draft PR 24](https://github.com/ShreeBohara/fogline/pull/24) builds on [draft PR 23](https://github.com/ShreeBohara/fogline/pull/23). It opens on evidence of human engagement, ranks files to read, and connects folder navigation, symbol search, source provenance, imports and historical additions. Tree-sitter supports five language families. Source is opt-in on export. The [ten-repository gallery](bench/showcase/README.md) and [two-revision comparison](bench/compare/README.md) both produce source-free sites. [Map guide](docs/ui.md) · [Design comparison](docs/adr/0007-map-visual-direction.md) · [Django startup](bench/results/2026-12-02/fog-map/README.md) · [Evidence across four repositories](bench/results/2026-12-02/fog-map/evidence.md)
 
 ## Next
 
-Finish the independent visits to the four pinned maps, verify the release binary and its hosted CI jobs, then extend the evidence model into the Phase 3 CLI reports.
+Complete the consecutive clean first-time visits on the same frozen release. The evidence-weighted CLI reports and Study 1 follow the map gates. [Field record](bench/results/2026-12-02/fog-map/field-review.md)
 
 ## Later: the ten phases
 

@@ -74,6 +74,15 @@ export function CodeReader({
   const path = files.path[id] ?? "";
   const [source, setSource] = useState<Source | null>(null);
   const [copied, setCopied] = useState("");
+  const [copiedView, setCopiedView] = useState("");
+  const [manualLink, setManualLink] = useState("");
+  const linkField = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (manualLink) {
+      linkField.current?.focus();
+      linkField.current?.select();
+    }
+  }, [manualLink]);
   const content = useRef<HTMLElement>(null);
   const requestedFocus = useRef<number | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -209,7 +218,37 @@ export function CodeReader({
             {k === "code" ? "Source" : k === "structure" ? "Structure" : "Evidence"}
           </button>
         ))}
+        <button
+          type="button"
+          className="reader-copy"
+          title="Copy a link to this file view and selected line"
+          onClick={async () => {
+            const url = location.href;
+            try {
+              await navigator.clipboard.writeText(url);
+              setManualLink("");
+              setCopiedView(url);
+            } catch {
+              setManualLink(url);
+              linkField.current?.focus();
+              linkField.current?.select();
+            }
+          }}
+        >
+          {copiedView === location.href ? "Link copied" : "Copy link"}
+        </button>
       </nav>
+      {manualLink === location.href && (
+        <label className="reader-link-field">
+          Copy this address{" "}
+          <input
+            ref={linkField}
+            readOnly
+            value={manualLink}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+      )}
       {panel === "code" &&
         (code?.lines.length ? (
           <>

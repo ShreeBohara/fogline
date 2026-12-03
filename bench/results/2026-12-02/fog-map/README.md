@@ -16,6 +16,8 @@ The scan found no recognized agent or bot signatures anywhere in the reachable h
 
 An earlier five-process run on the same hardware and corpus measured median 89 ms to paint, 2.830 s to surviving colours and 3.662 s to the commit-author frame. The trials ran at different times with other work on the host. [Earlier raw measurements at `c7d1070`](django-field6.json)
 
+Five fresh launches of `0823958`, which also displays the evidence reference date, measured 89 ms from data arrival to paint at the median and 99 ms at the slowest. Surviving colours painted in 3.234 s at the median and 3.780 s at the slowest. The commit-author gutter painted in 4.067 s and 4.612 s respectively. [Final release confirmation](django-evidence-date.json)
+
 ## Reproduce
 
 From the checkout, with the pinned Django objects in `bench/repos/django` and the project’s toolchains installed, run

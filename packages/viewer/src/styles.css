@@ -692,6 +692,22 @@
   border-radius: 0;
   border-bottom: 2px solid transparent;
 }
+.fogline .reader-tabs .reader-copy {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.fogline .reader-link-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.fogline .reader-link-field input {
+  flex: 1;
+  min-width: 0;
+}
 .fogline .reader-tabs [aria-pressed="true"] {
   color: var(--accent);
   border-bottom-color: var(--accent);

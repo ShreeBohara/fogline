@@ -72,8 +72,40 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
     const lines = page.getByRole("region", { name: "Source lines" });
     await lines.waitFor();
     const reader = page.getByRole("complementary", { name: "File details" });
-    for (const name of ["Close file details", "Source", "Structure", "Evidence"])
+    for (const name of ["Close file details", "Source", "Structure", "Evidence", "Copy link"])
       await target(reader.getByRole("button", { name, exact: true }));
+    if (size.width === 320) {
+      const selectedLine = lines.getByRole("button", { name: /^Line 2,/ });
+      await selectedLine.tap();
+      const address = page.url();
+      const copy = reader.getByRole("button", { name: "Copy link", exact: true });
+      if (page.context().browser().browserType().name() === "chromium") {
+        await copy.tap();
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), address);
+      }
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async () => {
+              throw Error("Clipboard denied");
+            },
+          },
+        });
+      });
+      await reader.getByRole("button", { name: /^(Copy link|Link copied)$/ }).tap();
+      const fallback = reader.getByRole("textbox", { name: "Copy this address" });
+      assert.equal(await fallback.inputValue(), address);
+      assert(
+        await fallback.evaluate(
+          (el) =>
+            el === document.activeElement &&
+            el.selectionEnd - el.selectionStart === el.value.length,
+        ),
+      );
+      await open("atlas", "#file=src%2Flabel.ts&month=2026-02&line=2");
+      await lines.waitFor();
+    }
     const sourceHeight = (await lines.boundingBox()).height;
     if (size.height <= 700) {
       assert(sourceHeight >= size.height * 0.4, "short screens keep space for historical source");
