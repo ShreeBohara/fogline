@@ -120,7 +120,7 @@ const LOG_FIELDS: usize = 6;
 
 /// The command each worker runs. Every option that could change a number
 /// is spelled out, so the user's git configuration cannot.
-const DIFF_TREE: [&str; 13] = [
+pub(crate) const DIFF_TREE: [&str; 13] = [
     "diff-tree",
     // Commit ids arrive on standard input, one on each line.
     "--stdin",
@@ -291,6 +291,13 @@ fn line_statistics(mut git: Child, ids: &[&str]) -> Result<Parsed, git::Error> {
     let output = git::succeeded(&DIFF_TREE, output.map_err(git::Error::Io)?)?;
     written.map_err(git::Error::Io)?;
     numstat::parse(&output.stdout, ids).ok_or_else(|| git::unexpected(&DIFF_TREE, &output.stdout))
+}
+
+/// How many git processes [`read`] starts for a history that has this many
+/// commits that are not merges, when it may use `jobs`: one for each run
+/// that [`cut`] makes, so never more than there are commits to read.
+pub fn processes(commits_to_diff: usize, jobs: usize) -> usize {
+    jobs.clamp(1, MOST_JOBS).min(commits_to_diff)
 }
 
 /// Cuts `items` into at most `parts` runs of neighbours, as equal in length
@@ -590,6 +597,20 @@ mod tests {
     #[test]
     fn the_log_format_prints_the_fields_the_parser_counts() {
         assert_eq!(LOG_FORMAT.matches("%x00").count() + 1, LOG_FIELDS);
+    }
+
+    #[test]
+    fn processes_counts_the_runs_that_cut_makes() {
+        for commits in 0..80 {
+            let items = vec![(); commits];
+            for jobs in 0..80 {
+                assert_eq!(
+                    processes(commits, jobs),
+                    cut(&items, jobs.min(MOST_JOBS)).len(),
+                    "{commits} commits, {jobs} jobs"
+                );
+            }
+        }
     }
 
     #[test]

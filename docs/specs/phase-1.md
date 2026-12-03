@@ -1,6 +1,6 @@
 # Phase 1 spec — reset and tracer bullet
 
-Status: in progress; milestone M1 (the skeleton) is built, M2 (distribution) is built as far as the name lock, task 2.5, and M3 (the scan) as far as task 3.4 · Written 2026-11-15 · Implements the [plan](../plan.md) §8, Phase 1 · Working name: **Fogline**
+Status: in progress; milestone M1 (the skeleton) is built, M2 (distribution) is built as far as the name lock, task 2.5, and M3 (the scan) as far as task 3.5, with the bundle of task 3.6 written by `scan --out` · Written 2026-11-15 · Implements the [plan](../plan.md) §8, Phase 1 · Working name: **Fogline**
 
 How to read this:
 
@@ -114,7 +114,7 @@ STATUS.md              where the work stands and what comes next, updated with e
 
 Toolchain: Rust 1.100.0 (edition 2024), Node 26 LTS, pnpm 12, TypeScript 7, Vite 8, React 19.3, Vitest 5, Playwright 1.65, Biome 2.6.
 
-Rust crates: clap 4.6, axum 0.8 on tokio, rust-embed 8, serde with schemars, thiserror and anyhow, indicatif, open. Tests use insta, assert_cmd and tempfile. Nothing else without a line in the pull request saying why. Three crates of the first draft were not needed: proptest (§7), and regex and toml (§5.4).
+Rust crates: clap 4.6, axum 0.8 on tokio, rust-embed 8, serde with schemars, sha2 0.11 for the bundle's checksums (without its default features), thiserror and anyhow, indicatif, open. Tests use insta, assert_cmd and tempfile. Nothing else without a line in the pull request saying why. Three crates of the first draft were not needed: proptest (§7), and regex and toml (§5.4).
 
 Building without Node works: the binary then embeds the stub page, which says the viewer was not built.
 
@@ -146,6 +146,7 @@ Rules:
 4. The scan never writes inside the repository, writes nowhere at all unless `--out` is given, and makes no network requests. Tests enforce all three (§7).
 5. `open` prints the URL, opens the default browser unless `--no-browser` or the `CI` variable is set, and serves until Ctrl-C.
 6. An error says what happened and what to do next. Example: `fogline: /tmp/x is not inside a git repository. Run it from a project folder, or pass a path.`
+7. `--out <dir>` writes the bundle (§5.5) to a new or empty folder outside the scanned work tree, Git directory and shared Git directory. Symbolic links and case-insensitive names are resolved before the containment check. For a non-bare repository, pass a path in the work tree with `--out` so the scan knows which work tree to protect. An invalid destination or a scan started in a non-bare Git directory exits with 2 before reading the files and history. The scan stages the four files in a temporary folder beside the destination and publishes them together. A completed bundle stays intact if you give its folder to a later scan. Use a new folder for that scan. The summary ends with `bundle    written to <folder>`.
 
 Illustrative output of `fogline` on a large repository with no agent signatures:
 
@@ -236,7 +237,8 @@ All repository access in Phase 1 goes through the `git` executable, version 2.25
 |---|---|
 | Repository facts | `git rev-parse --is-bare-repository --is-inside-git-dir --is-shallow-repository --show-object-format`, run in `PATH` |
 | Repository root | `git rev-parse --show-toplevel`, or `git rev-parse --absolute-git-dir` for a bare repository or a path inside `.git`, where there is no work tree. Every later command runs at the root. |
-| HEAD | `git rev-parse --verify --quiet HEAD^{commit}` (exit 1 means no commits yet) and `git symbolic-ref --quiet --short HEAD` (exit 1 means HEAD is detached) |
+| HEAD | `git rev-parse --verify --quiet HEAD^{commit}` (exit 1 means no commits yet), `git symbolic-ref --quiet --short HEAD` (exit 1 means HEAD is detached), and `git log -1 --no-show-signature --format=%ct <head>` for the date it was committed |
+| The repository's folders, with `--out` only | `git rev-parse --absolute-git-dir` and `git rev-parse --git-common-dir`, which can print a path relative to the root |
 | Files and sizes | `git ls-tree -r -l -z <head>` |
 | Line counts | `git diff --numstat -z --no-renames --no-textconv --no-ext-diff <empty-tree> <head>`, with `GIT_ATTR_SOURCE=<head>` |
 | Commit metadata | `git log --topo-order -z --no-show-signature --format=%H%x00%P%x00%at%x00%an%x00%ae%x00%B <head>` |
@@ -364,7 +366,7 @@ Known limits:
 
 | File | Content | Deterministic |
 |---|---|---|
-| `manifest.json` | Identity, options, totals, caveat ids, checksums of the other files | yes |
+| `manifest.json` | Identity, options, totals, caveat ids, checksums of `files.json` and `timeline.json` | yes |
 | `files.json` | One column per attribute, one entry per file, sorted by path | yes |
 | `timeline.json` | Monthly totals for the header sparkline (SHOULD) | yes |
 | `run.json` | Timings, host, git version | no; the only file allowed to differ between runs |
@@ -387,7 +389,7 @@ Known limits:
     "files": 412, "binary_files": 9, "lines": 58211,
     "commits": 1853, "merge_commits": 40,
     "commits_agent": 1423, "commits_automation": 30,
-    "added": 240112, "added_agent": 201845, "added_automation": 512,
+    "added": 240112, "added_agent": 201845, "added_automation": 512, "deleted": 98450,
     "by_signature": [{ "id": "claude-code", "commits": 1411, "added": 200903 }]
   },
   "caveats": ["head_only", "commit_level_attribution", "signatures_undercount", "added_not_surviving", "merges_have_no_stats", "renames_by_similarity"],
@@ -414,7 +416,12 @@ Known limits:
 
 Rules:
 
-- Integers only. Key order and number formatting are fixed, so equal inputs give equal bytes.
+- Integers only. Key order and number formatting are fixed, so equal inputs give equal bytes. Each file is compact JSON with a line break at the end, and its keys come in the order shown here, which is the order of the fields of the types in `crates/fogline-core/src/bundle.rs`. Every list has one order: files by path, `langs` by name, months oldest first, signatures and caveats in the order of their tables.
+- `committed_at` is the committer's date of the commit that was scanned. `ref` is null when HEAD is detached.
+- The checksums in the manifest are SHA-256 of the exact bytes of each file.
+- With `--history none` every number about history is 0, in the totals and in the history columns of `files.json`, `timeline.json` has no months, and `options.history` is `none`, which the caveat `history_off` explains. `first_at` and `last_at` are 0 for any file without history, such as one that only a merge commit added.
+- `timeline.json` lists only the months that have a commit. A month without one is left out, so a commit with a wild date cannot make the file huge.
+- `run.json` holds `started_at` (seconds since 1970), `host` (`os`, `arch` and `cores`, as Rust names them), `git` (its version), `jobs` (the setting), `processes` (the git processes that read the history, never more than the commits to read, and 0 without history), and `timings_ms` for `discover`, `files`, `history`, `bundle` and `total` (until the bundle was made; writing it is not included). It names no person and no machine.
 - No remote URL (it can hold credentials) and no author names or emails (bundles get published).
 - The JSON Schema is generated from the Rust types with schemars, and the TypeScript types are generated from the schema. CI fails when either is stale.
 - The viewer checks the `schema` string and the column lengths and shows a clear error on mismatch.
@@ -578,7 +585,7 @@ The riskiest part goes first, while the binary is still trivial.
 |---|---|
 | Unit | Parsers for `ls-tree`, numstat (rename records included) and log records; trailer extraction; signature matching; the file classifier; rename resolution |
 | Seeded, in place of property tests | The parser of the workers' output reads its real input damaged in 20,000 fixed ways and never crashes; cutting the work loses no commit and keeps the order for every count of commits and of runs up to 40; the history is the same for 1 to 1,000 jobs. A fixed sequence of numbers makes a failure repeat. This avoids the proptest dependency; it comes back if these stop finding bugs. |
-| Contract (black box) | Runs the binary named by `FOGLINE_BIN` on each fixture and compares the bundle with a golden file. Also: exit codes, stdout and stderr discipline, determinism, and "the repository is byte-for-byte unchanged after a scan". |
+| Contract (black box) | Runs the binary named by `FOGLINE_BIN` on each fixture and compares the bundle with a golden file. Also: exit codes, stdout and stderr discipline, determinism, and "the repository is byte-for-byte unchanged after a scan". The golden bundles of F1, F2 and F3 are in `tests/contract/`, and `FOGLINE_BLESS=1 cargo test -p fogline --test contract` writes them again. Only the engine's version, and the caveat that a git older than 2.41 adds, may differ from them. |
 | Differential | The parallel workers against one `git log --numstat` process; the line counts against a counter that reads the blobs; the line statistics against the smallest possible change, computed from both versions of each changed file: git may count more, by the same number of lines on both sides (§5.2), and on the fixtures it counts not one more, except on the large file; each file's history across its renames against a second implementation that reads the commits oldest first, and on fixtures F1 and F3 against `git log --follow` for that file. Git follows a file into a copy too, which the scan does not detect, so that comparison holds only where no file starts as a copy. |
 | Viewer unit (Vitest) | Bundle decoding, hierarchy building, color scales, formatters |
 | Viewer end-to-end (Playwright, Chromium on Linux) | A fixture bundle served by the real binary: the ready event, cells drawn, tooltip, layer switch, caveats listed, no outside requests, one screenshot baseline |

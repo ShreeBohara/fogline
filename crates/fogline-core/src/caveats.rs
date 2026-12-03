@@ -161,10 +161,12 @@ mod tests {
             root: PathBuf::from("/work/demo"),
             name: "demo".to_owned(),
             bare: false,
+            inside_git_dir: false,
             shallow: false,
             object_format: ObjectFormat::Sha1,
             head: "822e3536cbae5f3404efab40519ba1de1102e6a0".to_owned(),
             branch: Some("main".to_owned()),
+            committed_at: 1_770_000_000,
             git: Version::ATTRIBUTES_FROM_COMMIT,
             partial_clone: false,
         }

@@ -31,6 +31,9 @@ pub const LINES: u64 = 30;
 pub const ADDED: u64 = 31;
 pub const DELETED: u64 = 1;
 
+/// When HEAD was committed, in seconds since 1970: 2026-01-09 09:00 UTC.
+pub const COMMITTED_AT: i64 = START + 4 * DAY;
+
 const ADA: Identity = Identity {
     name: "Ada Example",
     email: "ada@example.com",
@@ -101,7 +104,7 @@ pub fn build() -> io::Result<Fixture> {
         "docs/guide.md",
         "# Guide\n\nRun `python src/app.py`.\n\nRun the tests with `pytest`.\n",
     )?;
-    repo.commit(ADA, START + 4 * DAY, "Add notes and mention the tests\n")?;
+    repo.commit(ADA, COMMITTED_AT, "Add notes and mention the tests\n")?;
 
     repo.finish()
 }

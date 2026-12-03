@@ -12,10 +12,11 @@ clap.workspace = true
 fogline-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 
 [dev-dependencies]
 fogline-testkit.workspace = true
-tempfile.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

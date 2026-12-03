@@ -11,10 +11,12 @@
 //! deleted from each file. It also reads the marks that coding agents leave
 //! on commits, and says which commits are agent-attributed. A file's
 //! history follows it through its renames, and every scan knows the caveats
-//! that its numbers come with.
+//! that its numbers come with. All of it can be written as a bundle, the
+//! files the viewer reads.
 
 pub mod aggregate;
 pub mod attribution;
+pub mod bundle;
 pub mod caveats;
 pub mod classify;
 pub mod files;
