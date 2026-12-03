@@ -28,9 +28,11 @@ Fogline scans the repository and opens its map in your default browser. Choose *
 | npm launcher | Finds the binary for the machine and runs it. It is tested, and nothing is published to npm yet. |
 | Test kit | Builds small git repositories that have the same commit ids on every machine. |
 
+Explore the [ten-repository atlas gallery](bench/showcase/README.md), or [compare the maps at two revisions](bench/compare/README.md). Both tools build local, source-free sites.
+
 ## Build and test
 
-You need git, a C compiler for the native language parsers, [rustup](https://rustup.rs) (it installs the Rust version pinned in `rust-toolchain.toml`), and, for the viewer and the npm packaging, Node 26 with pnpm.
+You need git, a C compiler for the native language parsers, [rustup](https://rustup.rs) (it installs the Rust version pinned in `rust-toolchain.toml`), and, for the viewer and the npm packaging, Node 26 with pnpm. The Unix CI checks for revision comparisons also use Python 3.
 
 Run the local CI checks, including a native package install:
 

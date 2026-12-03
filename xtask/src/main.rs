@@ -184,6 +184,21 @@ fn ci(args: &[String]) -> Result<(), String> {
         "viewer: serve and export",
         node(&["scripts/map-smoke.mjs", binary]),
     )?;
+    if cfg!(unix) {
+        step(
+            "gallery: protected repositories and concurrent output",
+            node(&["--test", "bench/showcase/output.test.mjs"]),
+        )?;
+        let mut comparison = Command::new("python3");
+        comparison
+            .arg("bench/compare/test.py")
+            .env("FOGLINE_BIN", binary)
+            .current_dir(&root);
+        step(
+            "comparison: pinned trees and source-free export",
+            comparison,
+        )?;
+    }
     step(
         "packaging: smoke",
         node(&["scripts/pack-smoke.mjs", binary]),

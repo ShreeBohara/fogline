@@ -151,6 +151,10 @@ jobs:
         env:
           FOGLINE_REQUIRE_VIEWER: 1
         run: cargo build --locked --release --package fogline
+      - name: Check gallery output boundaries and source-free revision comparisons
+        run: |
+          node --test bench/showcase/output.test.mjs
+          python3 bench/compare/test.py
       - name: Verify the viewer through the release binary
         run: |
           pnpm --filter @fogline/viewer exec playwright install --with-deps chromium

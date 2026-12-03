@@ -1,0 +1,68 @@
+[
+  {
+    "slug": "django",
+    "name": "Django",
+    "upstream": "django/django",
+    "description": "A Python web framework, from the SQL compiler to the admin interface."
+  },
+  {
+    "slug": "codegraph",
+    "name": "codegraph",
+    "upstream": "colbymchenry/codegraph",
+    "description": "A code graph index for navigating symbols and their connections."
+  },
+  {
+    "slug": "graphify",
+    "name": "Graphify",
+    "upstream": "Graphify-Labs/graphify",
+    "description": "A knowledge graph built from code, documents and other project files."
+  },
+  {
+    "slug": "codebaseqa",
+    "name": "CodebaseQA",
+    "upstream": "ShreeBohara/codebaseqa",
+    "description": "A question-answering application for code repositories."
+  },
+  {
+    "slug": "chi",
+    "name": "chi",
+    "upstream": "go-chi/chi",
+    "head": "c64ed7d6635f33a8b2feaff7dcfa55677023ac7d",
+    "description": "A composable HTTP router and middleware collection for Go."
+  },
+  {
+    "slug": "itoa",
+    "name": "itoa",
+    "upstream": "dtolnay/itoa",
+    "head": "9339ca99a43c550b5ee36e2afe524d1c90413461",
+    "description": "Integer-to-string conversion in a small Rust crate."
+  },
+  {
+    "slug": "clsx",
+    "name": "clsx",
+    "upstream": "lukeed/clsx",
+    "head": "925494cf31bcd97d3337aacd34e659e80cae7fe2",
+    "description": "A JavaScript utility for building conditional class names."
+  },
+  {
+    "slug": "itsdangerous",
+    "name": "ItsDangerous",
+    "upstream": "pallets/itsdangerous",
+    "head": "672971d66a2ef9f85151e53283113f33d642dabd",
+    "description": "Signing and verification of serialized data in Python."
+  },
+  {
+    "slug": "opentest4j",
+    "name": "OpenTest4J",
+    "upstream": "ota4j-team/opentest4j",
+    "head": "81bf9ccadc066dc8c15be4c2969dd630734c85ba",
+    "description": "A common set of exception types for Java testing libraries."
+  },
+  {
+    "slug": "type-fest",
+    "name": "Type-Fest",
+    "upstream": "sindresorhus/type-fest",
+    "head": "50dae0b4fd17fadf8ce5fbd5a2cea5d1f09deef6",
+    "description": "A collection of TypeScript types with tests for their inferred behavior."
+  }
+]

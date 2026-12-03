@@ -9,6 +9,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - The repository atlas opens on evidence of human engagement. Enter a folder, follow a ranked file, or press / to find a symbol and read its pinned source. Copying the URL preserves the folder, camera, layer, file, line and historical month. [Map guide](docs/ui.md)
 - The map hides generated and vendored files initially, including generated tree-sitter parsers. The guide can include them. Structural search and import links cover TypeScript/JavaScript, Python, Go, Rust and Java. [Structure](docs/specs/structure.md)
 - Monthly playback shows how the share of agent-attributed additions changed on the paths present at the pinned revision. The evidence and risk layers share a documented model. [Model card](docs/evidence-model.md)
+- Build a ten-repository static [gallery](bench/showcase/README.md) or a [comparison](bench/compare/README.md) of two revisions, with source-free maps at both endpoints.
 - `fogline export --include-source` opts into shipping source and per-line attribution. Default exports contain map facts, symbol names and import references. [Phase 4 spec](docs/specs/phase-4.md)
 
 - `fogline who FILE --repo DIR` reports a text file’s line origins and local attribution records, aggregate ownership, co-change and age. Pass `--agent-trace FILE.json` to include a trace for HEAD or an origin commit. [File report semantics](docs/specs/phase-2.md#follow-on--explain-one-file)

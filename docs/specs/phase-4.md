@@ -22,6 +22,12 @@ Links use a URL fragment so a static server needs no routing rules. The state in
 
 `fogline open` serves source to the local reader on demand. `fogline export` omits source text and per-line source files by default. An export with `--include-source` contains the pinned source for supported text files. Each source response names its file index and revision. Switching to the commit-author gutter uses numbers assigned by first appearance within that file. Explicitly sharing such an export shares those files. Structure metadata includes identifiers and paths. The bundle omits commit author names and addresses.
 
+## Gallery and revision comparison
+
+The [local gallery](../../bench/showcase/README.md) offers ten source-free maps. Each fingerprint is a capture of the evidence layer at a fixed viewport. The build also emits a social card and a tracked-file-count badge for each revision.
+
+A [two-revision comparison](../../bench/compare/README.md) measures additions and removals alongside the change in surviving agent-attributed lines. Selecting a path shows its base and head facts and opens either pinned atlas. A pull-request branch can be compared from its unique merge base. Generated and vendored paths start excluded.
+
 ## Verification
 
 Three working prototypes were built against all four pinned repositories. The geometry decision records the independent reviewers' journeys and preferences. Subsequent first-time reviewers tried the integrated map on the same four live repositories. [Findings and fixes](../../bench/results/2026-12-02/fog-map/field-review.md)
