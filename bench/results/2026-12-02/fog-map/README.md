@@ -18,6 +18,8 @@ An earlier five-process run on the same hardware and corpus measured median 89 m
 
 Five fresh launches of `0823958`, which also displays the evidence reference date, measured 89 ms from data arrival to paint at the median and 99 ms at the slowest. Surviving colours painted in 3.234 s at the median and 3.780 s at the slowest. The commit-author gutter painted in 4.067 s and 4.612 s respectively. [Final release confirmation](django-evidence-date.json)
 
+The [reader-link release at `54398a2`](django-reader-link.json) repeated all five launches, including direct navigation to Django line 382, with the same budgets enforced.
+
 ## Reproduce
 
 From the checkout, with the pinned Django objects in `bench/repos/django` and the project’s toolchains installed, run

@@ -26,15 +26,33 @@ export function destinations(paths: string[], structure: Structure | null) {
     items.push({ path, name: path.split("/").at(-1) ?? path, folder: true, kind: "Folder" });
   return items;
 }
-/** Prefer a matching basename, then a substring in the full path. Keep the list bounded. */
+/** A pasted path or a trailing group of path components should resolve to a path before its symbols. */
 export function matches(items: Destination[], query: string) {
   const exact = query.trim();
   const q = exact.toLowerCase();
+  const exactPaths: Destination[] = [];
+  const suffix = q.includes("/") ? `/${q}` : null;
+  const suffixes = new Map<number, Destination[]>();
   const groups: Destination[][] = [[], [], [], [], []];
   for (const item of items) {
     const name = item.name.toLowerCase();
+    const path = item.path.toLowerCase();
+    if (item.line === undefined && item.path === exact) {
+      if (exactPaths.length < 40) exactPaths.push(item);
+      continue;
+    }
+    if (item.line === undefined && suffix && (path === q || path.endsWith(suffix))) {
+      const depth = path.split("/").length;
+      let bucket = suffixes.get(depth);
+      if (!bucket) {
+        bucket = [];
+        suffixes.set(depth, bucket);
+      }
+      if (bucket.length < 40) bucket.push(item);
+      continue;
+    }
     const rank =
-      item.name === exact || item.path === exact
+      item.name === exact
         ? 0
         : name === q
           ? 1
@@ -42,14 +60,19 @@ export function matches(items: Destination[], query: string) {
             ? 2
             : name.includes(q)
               ? 3
-              : item.path.toLowerCase().includes(q)
+              : path.includes(q)
                 ? 4
                 : -1;
     if (rank < 0) continue;
     const g = groups[rank];
     if (g && g.length < 40) g.push(item);
   }
-  return groups.flat().slice(0, 40);
+  const shortestFirst = [...suffixes.keys()].sort((a, b) => a - b);
+  return [
+    ...exactPaths,
+    ...shortestFirst.flatMap((depth) => suffixes.get(depth) ?? []),
+    ...groups.flat(),
+  ].slice(0, 40);
 }
 export function Search({
   items,
