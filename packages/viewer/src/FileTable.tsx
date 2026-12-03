@@ -7,13 +7,20 @@ const column: Record<Layer, string> = {
   fog: "Evidence score",
   surviving: "Surviving share",
   risk: "Relative risk",
-  churn: "Surviving share",
+  churn: "Changing commits",
   ownership: "Ownership share",
   share: "Attributed additions",
 };
 
-function metric(layer: Layer, value: number | null | undefined, surviving: string) {
-  if (layer === "churn" || layer === "surviving") return surviving;
+function metric(
+  layer: Layer,
+  value: number | null | undefined,
+  facts: ReturnType<typeof fileFacts>,
+  month: string,
+) {
+  if (layer === "churn") return facts.commits;
+  if (layer === "surviving") return facts.surviving;
+  if (month && value == null) return "No additions yet";
   if (value == null) return "No data";
   if (layer === "fog") return `${evidencePoints(value)} / 100`;
   if (layer === "risk") return `${Math.round(value * 100)} / 100`;
@@ -24,6 +31,7 @@ export function FileTable({
   files,
   scope,
   layer,
+  month,
   values,
   query,
   requestedPage,
@@ -35,6 +43,7 @@ export function FileTable({
   files: Files;
   scope: number[];
   layer: Layer;
+  month: string;
   values: (number | null)[];
   query: string;
   requestedPage: number;
@@ -42,6 +51,11 @@ export function FileTable({
   onPage: (v: number) => void;
   onPick: (i: number, line: number, opener: HTMLElement) => void;
 }) {
+  const lineLabel = month ? "Lines at revision" : "Lines";
+  const commitLabel = month ? "Commits at revision" : "Commits";
+  const metricLabel = month ? `Added share through ${month}` : column[layer];
+  const headers = ["Path", "Language", lineLabel, metricLabel];
+  if (layer !== "churn") headers.push(commitLabel);
   const first = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<number | null>(null);
   const order = useMemo(() => {
@@ -75,7 +89,7 @@ export function FileTable({
         <table>
           <thead>
             <tr>
-              {["Path", "Language", "Lines", column[layer], "Commits"].map((h) => (
+              {headers.map((h) => (
                 <th key={h} scope="col">
                   {h}
                 </th>
@@ -103,9 +117,9 @@ export function FileTable({
                     </button>
                   </td>
                   <td data-label="Language">{f.lang}</td>
-                  <td data-label="Lines">{f.lines}</td>
-                  <td data-label={column[layer]}>{metric(layer, values[i], f.surviving)}</td>
-                  <td data-label="Commits">{f.commits}</td>
+                  <td data-label={lineLabel}>{f.lines}</td>
+                  <td data-label={metricLabel}>{metric(layer, values[i], f, month)}</td>
+                  {layer !== "churn" && <td data-label={commitLabel}>{f.commits}</td>}
                 </tr>
               );
             })}

@@ -144,9 +144,7 @@ jobs:
       - name: Verify seeded renderer bundles
         run: node --test scripts/synth.test.mjs
       - name: Check the built map in Chromium, Firefox and WebKit
-        run: |
-          pnpm --filter @fogline/viewer exec playwright install --with-deps chromium firefox webkit
-          node packages/viewer/test/browser.mjs tests/contract/f2 target/bench/e2e/screenshots
+        run: sh scripts/viewer-browser-ci.sh
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
       - name: Build the release binary with the viewer
@@ -154,7 +152,9 @@ jobs:
           FOGLINE_REQUIRE_VIEWER: 1
         run: cargo build --locked --release --package fogline
       - name: Verify the viewer through the release binary
-        run: cargo run --locked --quiet --package xtask -- bench e2e --runs 2
+        run: |
+          pnpm --filter @fogline/viewer exec playwright install --with-deps chromium
+          cargo run --locked --quiet --package xtask -- bench e2e --runs 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -7,6 +7,7 @@ import { basename, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
 import { checkDenseAtlas, denseScenario } from "./dense.mjs";
+import { checkTouchTargets } from "./touch-targets.mjs";
 
 const fixture = process.argv[2];
 const images = process.argv[3];
@@ -86,6 +87,7 @@ function scenario(name) {
   if (name === "dense") return denseScenario(canonical[0]);
   const modern = [
     "atlas",
+    "live-guide",
     "long",
     "omitted",
     "source-error",
@@ -150,6 +152,21 @@ function scenario(name) {
   if (name.startsWith("live")) {
     manifest.options.history = "all";
     manifest.options.live_origins = true;
+  }
+  if (name === "live-guide") {
+    // These two files deliberately swap places when their surviving classes arrive.
+    manifest.options.source = false;
+    delete files.surviving_agent;
+    delete files.surviving_automation;
+    files.flags.fill(2);
+    for (const i of [2, 3]) {
+      files.flags[i] = 0;
+      timeline.regions[i].edit_at = manifest.repo.head.committed_at;
+      timeline.regions[i].review_at = null;
+    }
+    origins.surviving_agent.fill(0);
+    origins.surviving_automation.fill(0);
+    origins.surviving_agent[2] = files.lines[2];
   }
   if (name === "no-history") {
     manifest.options.history = "none";
@@ -450,6 +467,7 @@ async function run(engine) {
       );
       return;
     }
+    await checkTouchTargets({ page, open, desktop, fitsViewport });
     await open("atlas");
     assert((await page.evaluate(() => window.__fogline.cells)) > 0);
     await verifyLayer("fog");
@@ -782,6 +800,11 @@ async function run(engine) {
     assert.equal(await slider.inputValue(), "137");
     await page.getByText(/Gray means no additions yet/).waitFor();
     await snapshot(page, browserName, "phone-history");
+    await button("Files").click();
+    await page.locator(`td[data-label="Added share through ${targetMonth}"]`).first().waitFor();
+    await page.locator('td[data-label="Lines at revision"]').first().waitFor();
+    await page.locator('td[data-label="Commits at revision"]').first().waitFor();
+    await button("Map").click();
     await picker.selectOption("");
     assert.equal(hash().get("month"), null);
     await page.goBack();
@@ -842,6 +865,27 @@ async function run(engine) {
       }
       assert.equal(await page.evaluate(() => window.readyEvents), 1);
     }
+    for (const interaction of ["hover", "focus"]) {
+      await Promise.all([page.waitForRequest("**/surviving.json"), open("live-guide")]);
+      await page.mouse.move(0, 0);
+      const choice = page.locator(".guide li button").first();
+      const label = choice.locator("b");
+      await label.waitFor();
+      assert.equal(await label.textContent(), "amp-thread.txt");
+      if (interaction === "hover") await choice.hover();
+      else await choice.focus();
+      release.resolve();
+      await page.waitForFunction(() => window.__fogline?.origins);
+      assert.equal(await label.textContent(), "amp-thread.txt", "the active target stays put");
+      if (interaction === "hover") await page.mouse.move(0, 0);
+      else await button("Map").focus();
+      await page.waitForFunction(
+        () => document.querySelector(".guide li b")?.textContent === "almost-an-address.txt",
+      );
+    }
+    await open("atlas", "#view=files&layer=churn", false);
+    await table.getByRole("columnheader", { name: "Changing commits" }).waitFor();
+    assert.equal(await table.getByRole("columnheader", { name: "Surviving share" }).count(), 0);
     await open("exported");
     await verifyLayer("surviving");
     await open("no-history");

@@ -32,3 +32,11 @@ The history bar shows monthly commit counts. Choose a month or press Play to col
 The first map frame has a 500 ms budget from the last core bundle response. On the pinned Django checkout the end-to-end budget for surviving-line colours is 10 seconds from starting the CLI. The renderer targets 60 frames per second while panning or zooming at 50,000 files and 30 on integrated graphics. The JavaScript budget is 700 kB gzipped. Reproduction commands and machine details accompany the [benchmark results](../bench/README.md).
 
 `cargo xtask ci` runs the browser suite in Chromium, Firefox and WebKit. It exercises keyboard focus and links, phone layouts, light and dark themes, reduced motion, missing data, context loss and source-free exports. Screenshot checks cover an overview, a zoomed view and a phone reader. The viewer serves its own assets and makes no third-party requests. [Browser checks](../packages/viewer/test/browser.mjs) · [Design decision](adr/0007-map-visual-direction.md)
+
+To reproduce the hosted screenshot checks, run these commands from the checkout root with Docker running. The pinned Linux image supplies the same browsers and system fonts on each run. Full-size screenshots from all three engines go to `target/bench/e2e/screenshots/`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @fogline/viewer run build
+sh scripts/viewer-browser-ci.sh
+```

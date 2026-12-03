@@ -119,7 +119,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       : m.totals.commits_agent
         ? "share"
         : "churn";
-  const month = timeline.t.indexOf(route.month);
+  const month = timeline.regions ? timeline.t.indexOf(route.month) : -1;
   const layer =
     month >= 0 && timeline.regions
       ? "share"
@@ -467,6 +467,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               data={data}
               files={files}
               scope={scope.ids}
+              month={month >= 0 ? route.month : ""}
               layer={layer}
               values={values}
               query={route.filter}
