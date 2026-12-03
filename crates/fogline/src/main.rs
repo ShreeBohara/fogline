@@ -61,6 +61,14 @@ fn run(cli: Cli) -> Result<(), Failure> {
             history,
             jobs,
             out,
-        } => scan::run(&path, history, jobs.map(usize::from), out.as_deref()),
+            json,
+        } => scan::run(
+            &path,
+            history,
+            jobs.map(usize::from),
+            out.as_deref(),
+            json,
+            cli.timings,
+        ),
     }
 }

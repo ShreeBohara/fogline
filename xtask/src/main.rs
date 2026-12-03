@@ -3,6 +3,8 @@
 //! They live in Rust, not in shell scripts, so they behave the same on
 //! macOS, Linux and Windows.
 
+mod schema;
+
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -16,6 +18,8 @@ Commands:
                        the Rust workspace, then the checks that need Node:
                        the viewer, the npm launcher and the npm packaging.
                        --skip-viewer leaves out everything that needs Node.
+  schema [--check]    Generate the bundle schemas and viewer types, or check
+                       that their committed copies match.
 ";
 
 fn main() -> ExitCode {
@@ -24,6 +28,7 @@ fn main() -> ExitCode {
         None => Err(format!("no command given\n\n{USAGE}")),
         Some((command, rest)) => match command.as_str() {
             "ci" => ci(rest),
+            "schema" => workspace_root().and_then(|root| schema::run(&root, rest)),
             "help" | "--help" | "-h" => {
                 print!("{USAGE}");
                 Ok(())
@@ -78,6 +83,9 @@ fn ci(args: &[String]) -> Result<(), String> {
     } else {
         step("test", cargo(&["test", "--workspace", "--locked"]))?;
     }
+
+    println!("\n==> bundle schemas and viewer types");
+    schema::check(&root)?;
 
     if skip_viewer {
         println!("\n==> checks that need Node skipped");

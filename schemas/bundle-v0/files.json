@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`files.json`: one entry for each file at HEAD, as columns of equal\nlength, sorted by path. Columns keep the file small and are what the\nviewer works with.",
+  "properties": {
+    "added": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "added_agent": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "added_automation": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "authors": {
+      "description": "How many different author emails, as a count only.",
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "bytes": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "commits": {
+      "description": "What history says about the file, under every name it had. All 0\nfor a file with no history, and for every file when history was not\nread.",
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "commits_agent": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "deleted": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "first_at": {
+      "description": "The earliest and the latest author date, in seconds since 1970.",
+      "items": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "flags": {
+      "description": "Bit 0 binary, 1 generated, 2 vendored, 3 symbolic link.",
+      "items": {
+        "format": "uint8",
+        "maximum": 255,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "lang": {
+      "description": "An index into `langs`, or −1 when the language is unknown.",
+      "items": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "langs": {
+      "description": "The languages found, by name. `lang` points into this list.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "last_at": {
+      "items": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "lines": {
+      "description": "−1 for a binary file.",
+      "items": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "n": {
+      "description": "The number of files, which is the length of every column.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "path": {
+      "description": "Paths relative to the repository, with `/` between folders, in byte\norder.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "n",
+    "langs",
+    "path",
+    "bytes",
+    "lines",
+    "lang",
+    "flags",
+    "commits",
+    "commits_agent",
+    "added",
+    "added_agent",
+    "added_automation",
+    "deleted",
+    "authors",
+    "first_at",
+    "last_at"
+  ],
+  "title": "FileColumns",
+  "type": "object"
+}

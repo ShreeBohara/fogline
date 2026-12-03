@@ -10,11 +10,14 @@ use clap::{Parser, Subcommand, ValueEnum};
     name = "fogline",
     version,
     about = "Maps which parts of a codebase arrived in agent-attributed commits.",
-    after_help = "Pre-alpha: `scan` counts a repository's files, lines and commits, says how many commits are agent-attributed, and prints a summary. With --out it also writes the bundle that the viewer will read. It does not draw a map yet.",
+    after_help = "Pre-alpha: `scan` counts a repository's files, lines and commits, says how many commits are agent-attributed, and prints a summary. Use --json for the manifest, --out to write the bundle and --timings to see scan timings. It does not draw a map yet.",
     arg_required_else_help = true,
     disable_help_subcommand = true
 )]
 pub struct Cli {
+    /// Include scan timings in the summary
+    #[arg(long, global = true)]
+    pub timings: bool,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -34,10 +37,12 @@ pub enum Command {
         #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=64))]
         jobs: Option<u8>,
         /// Also write the bundle, the files the viewer reads, into this
-        /// folder. It has to be outside the repository, and new, empty, or
-        /// holding an earlier bundle
+        /// new or empty folder outside the repository
         #[arg(long, value_name = "DIR")]
         out: Option<PathBuf>,
+        /// Print the bundle manifest to stdout
+        #[arg(long)]
+        json: bool,
     },
     /// Print the version
     Version {

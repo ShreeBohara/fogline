@@ -1,6 +1,6 @@
 # Phase 1 spec — reset and tracer bullet
 
-Status: in progress; milestone M1 (the skeleton) is built, M2 (distribution) is built as far as the name lock, task 2.5, and M3 (the scan) as far as task 3.5, with the bundle of task 3.6 written by `scan --out` · Written 2026-11-15 · Implements the [plan](../plan.md) §8, Phase 1 · Working name: **Fogline**
+Status: in progress; milestone M1 (the skeleton) is built, M2 (distribution) has reached the name lock, task 2.5, and M3 (the scan) is built through task 3.6, including bundle output and the generated schema · Written 2026-11-15 · Implements the [plan](../plan.md) §8, Phase 1 · Working name: **Fogline**
 
 How to read this:
 
@@ -102,7 +102,7 @@ packages/viewer/       React package and standalone shell; spike/ holds the rend
 npm/fogline/           launcher package; its lib/platforms.js is the one table of platforms
 scripts/npm-pack.mjs   turns release binaries into publishable npm folders
 scripts/pack-smoke.mjs installs those folders into an empty project and runs the result
-schemas/bundle-v0.schema.json
+schemas/bundle-v0/     one generated schema per bundle file
 tests/contract/        golden bundles the contract tests compare against (from M3)
 bench/corpus.toml      pinned benchmark repositories
 docs/                  plan.md, ui.md (the viewer's bar), specs/, adr/, reports/
@@ -114,7 +114,7 @@ STATUS.md              where the work stands and what comes next, updated with e
 
 Toolchain: Rust 1.100.0 (edition 2024), Node 26 LTS, pnpm 12, TypeScript 7, Vite 8, React 19.3, Vitest 5, Playwright 1.65, Biome 2.6.
 
-Rust crates: clap 4.6, axum 0.8 on tokio, rust-embed 8, serde with schemars, sha2 0.11 for the bundle's checksums (without its default features), thiserror and anyhow, indicatif, open. Tests use insta, assert_cmd and tempfile. Nothing else without a line in the pull request saying why. Three crates of the first draft were not needed: proptest (§7), and regex and toml (§5.4).
+The scan uses clap for its CLI, serde and serde_json for the bundle encoding, sha2 for its checksums and thiserror for typed errors. The developer-only schema command enables the optional schemars feature. Rust dependencies are pinned in `Cargo.lock`.
 
 Building without Node works: the binary then embeds the stub page, which says the viewer was not built.
 
@@ -169,7 +169,7 @@ fogline 0.0.1 · codebaseqa @ f857867 (detached)
 
 The `agents` line names each tool with the commits that carry its mark. Its wording follows §5.2: the commit count reads "at least" and the share of lines reads "estimated". With no agent-attributed commit it reads `no agent signatures found`; "showing churn instead" is added by `open`, which has a map to show. A line `bots      30 commits by bots` follows when bots made commits. With `--history none` there is no `agents` line, because attribution comes from the history.
 
-The summary does not depend on `--jobs`: a contract test compares it for 1, 4, 11 and 64. `--timings` adds how long each line took and how many git processes read the history.
+The summary does not depend on `--jobs` unless timings are requested. `scan --json` writes the exact bytes of `manifest.json` to stdout, including its final line break, and leaves the summary on stderr. It creates a bundle on disk only with `--out`. `--timings` adds discovery, files, history, bundle and total milliseconds, and the history worker count, to the summary on stderr. It uses the same figures as `run.json` when writing a bundle. The history timing is zero when history is skipped, and the bundle timing is zero when neither `--json` nor `--out` is present. Total includes preparing the summary and excludes writing output.
 
 ### 5.2 What the scan computes
 
@@ -423,7 +423,7 @@ Rules:
 - `timeline.json` lists only the months that have a commit. A month without one is left out, so a commit with a wild date cannot make the file huge.
 - `run.json` holds `started_at` (seconds since 1970), `host` (`os`, `arch` and `cores`, as Rust names them), `git` (its version), `jobs` (the setting), `processes` (the git processes that read the history, never more than the commits to read, and 0 without history), and `timings_ms` for `discover`, `files`, `history`, `bundle` and `total` (until the bundle was made; writing it is not included). It names no person and no machine.
 - No remote URL (it can hold credentials) and no author names or emails (bundles get published).
-- The JSON Schema is generated from the Rust types with schemars, and the TypeScript types are generated from the schema. CI fails when either is stale.
+- `cargo xtask schema` derives one JSON Schema 2020-12 document per bundle file from the Rust types through the `bundle-schema` feature, and writes them under `schemas/bundle-v0/`. It translates those schemas into the viewer's `packages/viewer/src/bundle/generated.ts`. The release binary builds without the feature. `cargo xtask schema --check`, `cargo xtask ci` and the `schema-drift` job fail when the schemas or TypeScript types are stale.
 - The viewer checks the `schema` string and the column lengths and shows a clear error on mismatch.
 
 ### 5.6 Local server
@@ -538,7 +538,7 @@ The riskiest part goes first, while the binary is still trivial.
 | 3.3 ✓ | History: metadata walk, K parallel workers, stream parsers including rename records, aggregation | Identical output for `--jobs 1`, `4` and `11` on the fixtures and on Django |
 | 3.4 ✓ | Attribution: signature table, matcher, classification, per-signature totals; verify the pending signatures | Every mark has a fixture commit; v1 at `f857867` gives 17 of 51 |
 | 3.5 ✓ | Carry history across renames to the current path; caveat registry | The rename cases in fixture F3: both renamed files have the history that `git log --follow` finds for them |
-| 3.6 | Bundle writer, schema export, TypeScript types, drift check, `scan --out`, `--json`, `--timings` | Two scans give identical bytes in every file but `run.json` |
+| 3.6 ✓ | Bundle writer, schema export, TypeScript types, drift check, `scan --out`, `--json`, `--timings` | Two scans give identical bytes in every file but `run.json` |
 | 3.7 | `cargo xtask bench scan` over `bench/corpus.toml` | Django scans in 5 s or less (target) |
 | 3.8 | ADR-0005: scan semantics and bundle v0 | Merged |
 

@@ -7,5 +7,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[dependencies]
+fogline-core = { workspace = true, features = ["bundle-schema"] }
+serde_json.workspace = true
+
 [lints]
 workspace = true

@@ -49,6 +49,43 @@ const DIFF: &str = "myers";
 /// file. A test checks both of these against the command that runs.
 const RENAMES: &str = "M50";
 
+/// The schemas describe each file as the writer serializes it.
+#[cfg(feature = "bundle-schema")]
+pub fn schemas() -> [(&'static str, schemars::Schema); 4] {
+    use schemars::generate::SchemaSettings;
+
+    let settings = SchemaSettings::draft2020_12().for_serialize();
+    [
+        (
+            MANIFEST,
+            settings
+                .clone()
+                .into_generator()
+                .into_root_schema_for::<Manifest>(),
+        ),
+        (
+            FILES,
+            settings
+                .clone()
+                .into_generator()
+                .into_root_schema_for::<FileColumns>(),
+        ),
+        (
+            TIMELINE,
+            settings
+                .clone()
+                .into_generator()
+                .into_root_schema_for::<Timeline>(),
+        ),
+        (RUN, settings.into_generator().into_root_schema_for::<Run>()),
+    ]
+}
+
+#[cfg(feature = "bundle-schema")]
+fn schema_id(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({ "const": SCHEMA })
+}
+
 /// The bytes of the three files derived from the scan inputs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bundle {
@@ -116,8 +153,10 @@ pub fn build(found: &Repository, files: &Files, history: Option<&History>) -> Bu
 /// checksum of each, so a reader can tell when files from two scans were
 /// mixed up.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Manifest {
     /// [`SCHEMA`].
+    #[cfg_attr(feature = "bundle-schema", schemars(schema_with = "schema_id"))]
     pub schema: &'static str,
     pub engine: Engine,
     pub repo: Repo,
@@ -131,6 +170,7 @@ pub struct Manifest {
 
 /// The engine that made the bundle.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Engine {
     pub name: &'static str,
     pub version: &'static str,
@@ -140,6 +180,7 @@ pub struct Engine {
 
 /// The repository and the commit that was scanned.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Repo {
     /// The name of the repository's folder.
     pub name: String,
@@ -153,6 +194,7 @@ pub struct Repo {
 
 /// The commit that was scanned.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Head {
     /// Its full id.
     pub sha: String,
@@ -165,6 +207,7 @@ pub struct Head {
 
 /// How the numbers were made.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Options {
     /// `all`, or `none` when history was not read.
     pub history: &'static str,
@@ -178,6 +221,7 @@ pub struct Options {
 /// What the repository adds up to. With history not read, every number
 /// about history is 0, and `options.history` says why.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Totals {
     pub files: u64,
     pub binary_files: u64,
@@ -231,6 +275,7 @@ impl Totals {
 
 /// What the commits that carry one signature add up to.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct SignatureTotals {
     /// The signature's id in the table of spec section 5.4.
     pub id: &'static str,
@@ -241,6 +286,7 @@ pub struct SignatureTotals {
 
 /// Another file of the bundle.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Link {
     /// Its name, relative to the manifest.
     pub href: &'static str,
@@ -252,6 +298,7 @@ pub struct Link {
 /// length, sorted by path. Columns keep the file small and are what the
 /// viewer works with.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct FileColumns {
     /// The number of files, which is the length of every column.
     pub n: u64,
@@ -352,6 +399,7 @@ impl FileColumns {
 /// `timeline.json`: what each month added up to, for the sparkline in the
 /// viewer's header. Columns of equal length again.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Timeline {
     /// Always `month`.
     pub bucket: &'static str,
@@ -442,6 +490,7 @@ fn month_of(seconds: i64) -> (i64, u32) {
 /// allowed to differ from one scan to the next. It names no person and no
 /// machine: the system, the processor and the number of cores only.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Run {
     /// When the scan started, in seconds since 1970.
     pub started_at: i64,
@@ -459,6 +508,7 @@ pub struct Run {
 
 /// The machine, as Rust names it.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Host {
     /// Such as `linux`, `macos` or `windows`.
     pub os: &'static str,
@@ -469,6 +519,7 @@ pub struct Host {
 
 /// How long each step of the run took, in milliseconds.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Timings {
     /// Finding the repository and the commit.
     pub discover: u64,

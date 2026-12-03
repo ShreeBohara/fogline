@@ -1,10 +1,9 @@
-/** The bundle format this viewer reads (spec section 5.5). */
-export const SUPPORTED_SCHEMA = "fogline.bundle/0";
+import { type Manifest as BundleManifest, SUPPORTED_SCHEMA } from "./generated";
+
+export { SUPPORTED_SCHEMA };
 
 /** The part of `manifest.json` the viewer relies on so far. */
-export interface Manifest {
-  schema: string;
-}
+export type Manifest = Pick<BundleManifest, "schema">;
 
 /** What loading a bundle can end in. */
 export type LoadResult =

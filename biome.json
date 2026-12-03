@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!tests/contract"]
+    "includes": ["**", "!**/*.md", "!tests/contract", "!schemas/bundle-v0"]
   },
   "formatter": {
     "enabled": true,
