@@ -154,7 +154,7 @@ Not a productivity or performance-monitoring tool. Not an anti-cheat gate: any q
 |---|---|
 | **Keep (as ideas)** | Trust-nothing validation, deterministic structure, tree-sitter node tables and import-resolution logic (port), CodeTour export, the public-demo rate-limit design |
 | **Cut** | RAG chat as the product, Chroma, Neo4j, GraphQL, the Go indexer and gRPC, Kubernetes manifests, the DigitalOcean Terraform, the FastAPI backend, XP and achievements, LLM-written quizzes and bug hunts, the 127 settings and 20 flags |
-| **Integrate** | git-ai / Agent Trace · Graphify and codegraph adapters · SCIP indexes for precise references · tree-sitter (grammar pack pinned) · gitoxide · `fsrs-rs` · MapLibre + deck.gl · CodeMirror 6 + Shiki · AI SDK 7 + shadcn AI Elements · MCP SDK + MCP Apps · SWE-bench Lite, Loc-Bench, SWE-QA · cargo-dist (from Phase 3) |
+| **Integrate** | git-ai / Agent Trace · Graphify and codegraph adapters · SCIP indexes for precise references · tree-sitter (grammar pack pinned) · gitoxide · `fsrs-rs` · CodeMirror 6 + Shiki · AI SDK 7 + shadcn AI Elements · MCP SDK + MCP Apps · SWE-bench Lite, Loc-Bench, SWE-QA · cargo-dist (from Phase 3) |
 | **Borrow** | Avelino truck-factor algorithm and the degree-of-expertise model · git-of-theseus survival curves · SWE-bench FAIL_TO_PASS validation and SWE-smith bug synthesis · DocAgent's existence ratio · CodeCharta's delta mode · Nx graph's "click an edge to see why" · GitHub Next's README fingerprint |
 | **Build (the original part)** | Line-level provenance through history · the evidence model · the comprehension map · the execution-graded exercise engine · verified tours · contributor-readiness paths |
 | **Skip** | Own call graph, blast radius, health scores, wiki (adapters cover them) · vector database · LiteLLM (2026 supply-chain incident) · Serena app and repowise as linked dependencies (GPL, AGPL) · Kuzu, stack-graphs, hercules (dead) · Remotion, deepscatter, Cosmograph (licences) · sync engines · off-the-shelf rerankers |
@@ -200,7 +200,7 @@ Hosted: static site and showcase bundles on Cloudflare (Workers static assets + 
 |---|---|---|---|
 | Engine | Rust (git plumbing first, gitoxide where it measures faster; tree-sitter, rusqlite, axum, rmcp) | One self-contained binary through npm, Homebrew and cargo; fast startup for editor hooks; headroom for line-level history | TypeScript on Node, decided at the Phase 1 gate |
 | Store | SQLite, with FTS5 for search | Zero-config, portable, queryable by users | DuckDB for analytics only |
-| Map | MapLibre GL JS 6 with a deck.gl 9.4 overlay, on WebGL2 | Label decluttering, zoom-banded styling and fly-to for free; WebGPU is not yet universal | deck.gl `OrthographicView` alone, decided by a two-day spike |
+| Map | WebGL2 instanced rectangles with Canvas 2D labels (proposed) | The 50k comparison favored label quality, redraw cost and download size. [ADR-0003](adr/0003-map-renderer.md) | Canvas 2D fills when WebGL2 is unavailable. Revisit deck.gl when Phase 4 adds edges. |
 | Viewer | React 19, CodeMirror 6, Shiki 4, Motion, cmdk, nuqs | Read-mostly code at scale; every view is a URL | — |
 | Design system | shadcn/ui on Base UI, Tailwind 4.3, tokens in OKLCH, a typeface other than Inter | Avoids the template look the current site has | — |
 | Site | Next.js 16 static export on Cloudflare | Free, unlimited static requests survive a traffic spike; Vercel Hobby can pause a project for up to 30 days on overage | TanStack Start |
@@ -245,7 +245,7 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 - Viewer v0: treemap colored by agent-attributed share.
 - `npx fogline` scans and opens the map.
 - CI and release pipeline for macOS, Linux and Windows.
-- Two-day renderer spike on a synthetic 50k-file repo, recorded as an ADR.
+- Compare renderers on the same synthetic 50k-file map. The spike recommends WebGL2 rectangles and Canvas 2D labels for the first map. [ADR-0003](adr/0003-map-renderer.md)
 
 **Hard part.** Shipping a Rust binary through npm on three platforms.
 
@@ -429,7 +429,7 @@ If dynamic quotas ever bind, Workers Paid is $5 per month. Nothing in the design
 | The evidence model reads as surveillance or pseudo-science | Model card, sensitivity analysis, local personal data, aggregate team views, stated non-goals |
 | Running arbitrary test suites is messy | Python and TypeScript first; container by default; showcase missions pre-validated in CI |
 | Rust slows the build | Phase 1 gate with a TypeScript fallback |
-| The MapLibre coordinate approach fails | Two-day spike; deck.gl alone is the fallback |
+| Drawing edges and decluttering labels become expensive to maintain | Run the renderer comparison with a representative Phase 4 edge overlay before adding a rendering dependency |
 | Learning tools have weak pull | Measure is useful with zero effort; exercises live inside the agent; launch early and follow usage |
 | Name or trademark conflict | Check before Phase 1 ends |
 

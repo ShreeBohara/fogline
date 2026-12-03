@@ -462,6 +462,7 @@ LATER: code view, search, time slider, dependency edges, the design system.
 Engineering rules:
 
 - The renderer sits behind one interface (`mount`, `setData`, `setColors`, `flyTo`, `pick`, `destroy`), so the spike candidates and the final choice are interchangeable.
+- [ADR-0003](../adr/0003-map-renderer.md) proposes WebGL2 instanced fills and browser-shaped Canvas 2D labels. The production viewer owns camera, selection and file facts and can fall back to Canvas 2D fills if WebGL2 is unavailable or lost.
 - Camera state lives outside React.
 - The page requests nothing except its own assets and the bundle. A Playwright assertion checks it.
 - Styling is one hand-written stylesheet with tokens as custom properties under a `.fogline` root. The styling system for an embeddable viewer is a Phase 4 decision.
@@ -720,7 +721,7 @@ Facts this section relies on, checked today:
 
 **Timebox.** Two days in total. If candidate A's coordinate mapping does not render correctly within three hours, record that and drop it.
 
-**Output.** `packages/viewer/spike/` (kept, excluded from the production build), raw metrics as JSON, screenshots, ADR-0003.
+**Output.** The [private comparison](../../packages/viewer/spike/README.md) includes raw Chrome timings, screenshots and a [historical Django spike comparison](../../packages/viewer/spike/results/2026-11-30/django.json). [ADR-0003](../adr/0003-map-renderer.md) records the renderer recommendation.
 
 ---
 

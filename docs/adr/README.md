@@ -5,6 +5,7 @@ One page per decision that would be expensive to reverse: what was decided, what
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-repository-name-versions-conventions.md) | Repository, name, versions and conventions | Accepted |
+| [0003](0003-map-renderer.md) | Renderer for the first map | Proposed |
 | [0005](0005-scan-semantics-bundle-v0.md) | Scan semantics and bundle v0 | Accepted |
 
 Still to be written in Phase 1 (section numbers refer to the [Phase 1 spec](../specs/phase-1.md)):
@@ -12,7 +13,6 @@ Still to be written in Phase 1 (section numbers refer to the [Phase 1 spec](../s
 | # | Decision | Decided by |
 |---|---|---|
 | 0002 | Engine language | The gate in section 10 |
-| 0003 | Map renderer | The spike in section 9 |
 | 0004 | Distribution through npm | Milestone M2, section 5.8 |
 
 ## Template
