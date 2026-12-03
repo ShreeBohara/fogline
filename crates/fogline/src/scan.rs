@@ -17,6 +17,7 @@ use fogline_core::git::{self, Version};
 use fogline_core::history::{self, History};
 use fogline_core::repo::{self, Error, Repository};
 use fogline_core::signatures::{self, Kind};
+use fogline_core::surviving;
 
 use crate::cli::HistoryChoice;
 use crate::out;
@@ -86,8 +87,21 @@ pub fn run(
     );
     let build_start = clock.elapsed();
     let json = matches!(mode, Mode::Scan { json: true, .. });
-    let bundle =
-        (viewer || out.is_some() || json).then(|| bundle::build(&found, &files, history.as_ref()));
+    let live = matches!(mode, Mode::Open { .. }) && history.is_some();
+    let bundle = if viewer || out.is_some() || json {
+        let layer = match &history {
+            None => bundle::LineLayer::Unavailable,
+            Some(_) if live => bundle::LineLayer::Live,
+            Some(history) => {
+                bundle::LineLayer::Ready(surviving::count(&found, &files, history).map_err(
+                    |err| Failure::new(EXIT_FAILURE, format!("could not trace lines: {err}")),
+                )?)
+            }
+        };
+        Some(bundle::build(&found, &files, history.as_ref(), layer))
+    } else {
+        None
+    };
     let finished = clock.elapsed();
 
     let mut run_json = Vec::new();
@@ -153,7 +167,14 @@ pub fn run(
                 json,
             } => {
                 let _ = io::stderr().lock().write_all(text.as_bytes());
-                return crate::viewer::serve(bundle, run_json, port, no_browser, json);
+                let trace: Option<crate::viewer::Trace> = history.map(|history| {
+                    Box::new(move || {
+                        surviving::count(&found, &files, &history)
+                            .map(|counts| serde_json::to_vec(&counts).expect("two integer columns"))
+                            .map_err(|err| err.to_string())
+                    }) as crate::viewer::Trace
+                });
+                return crate::viewer::serve(bundle, run_json, trace, port, no_browser, json);
             }
             Mode::Export { .. } => {
                 let dir = out.as_deref().expect("export has an output folder");
@@ -190,7 +211,7 @@ fn milliseconds(span: Duration) -> u64 {
 
 /// How many git processes read history when `--jobs` is not given. A system
 /// that cannot say how many cores it has gets one.
-fn default_jobs() -> usize {
+pub(crate) fn default_jobs() -> usize {
     thread::available_parallelism()
         .map_or(1, NonZero::get)
         .min(MOST_JOBS_BY_DEFAULT)
@@ -281,6 +302,7 @@ fn note(caveat: Caveat, found: &Repository) -> Option<String> {
         Caveat::HeadOnly
         | Caveat::CommitLevelAttribution
         | Caveat::SignaturesUndercount
+        | Caveat::SurvivingLines
         | Caveat::AddedNotSurviving
         | Caveat::MergesHaveNoStats
         | Caveat::RenamesBySimilarity => None,
@@ -298,7 +320,7 @@ fn agents(totals: &Totals, by_signature: &[SignatureTotals], opening_map: bool) 
     if totals.commits_agent == 0 {
         text.push_str("  agents    no agent signatures found");
         if opening_map {
-            text.push_str("; showing churn instead");
+            text.push_str("; showing churn while current lines are traced");
         }
         text.push('\n');
     } else {
@@ -373,7 +395,7 @@ fn count(number: u64, noun: &str) -> String {
 }
 
 /// The same for an error from listing the files.
-fn explain_listing(error: files::Error, found: &Repository) -> Failure {
+pub(crate) fn explain_listing(error: files::Error, found: &Repository) -> Failure {
     match error {
         files::Error::MissingObjects { missing } => Failure::new(
             EXIT_NOT_A_REPOSITORY,
@@ -391,7 +413,7 @@ fn explain_listing(error: files::Error, found: &Repository) -> Failure {
 }
 
 /// The same for an error from reading the history.
-fn explain_history(error: history::Error, found: &Repository) -> Failure {
+pub(crate) fn explain_history(error: history::Error, found: &Repository) -> Failure {
     match error {
         history::Error::MissingObjects { missing } => Failure::new(
             EXIT_NOT_A_REPOSITORY,
@@ -410,7 +432,7 @@ fn explain_history(error: history::Error, found: &Repository) -> Failure {
 
 /// Turns an error into its exit code and a message that says what to do
 /// next (spec section 5.1, rules 3 and 6).
-fn explain(error: Error) -> Failure {
+pub(crate) fn explain(error: Error) -> Failure {
     let minimum = Version::MINIMUM;
     match error {
         Error::NoSuchPath(path) => Failure::new(
@@ -505,6 +527,7 @@ mod tests {
 
     fn file(path: &str, lines: i64, flags: Flags) -> FileEntry {
         FileEntry {
+            raw_path: None,
             path: path.to_owned(),
             bytes: 10,
             lines,
@@ -816,7 +839,7 @@ mod tests {
         assert!(!text.contains("  note      "), "{text}");
     }
 
-    /// A history with a merge carries six caveats, and none of them is
+    /// A history with a merge carries seven caveats, and none of them is
     /// about this clone or this machine's git. They hold for every such
     /// scan, so the summary leaves them to the viewer.
     #[test]
@@ -825,7 +848,7 @@ mod tests {
         let history = history(vec![commit(2, 0, 0), commit(1, 1, 0), commit(0, 1, 0)]);
         assert_eq!(
             caveats::that_apply(&repository(), &files, Some(&history)).len(),
-            6
+            7
         );
         let text = summary(&repository(), &files, Some(&history), false);
         assert!(!text.contains("  note      "), "{text}");

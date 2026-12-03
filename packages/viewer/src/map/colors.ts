@@ -1,7 +1,10 @@
-export type Layer = "share" | "churn";
+export type Layer = "surviving" | "share" | "churn";
+
+const shareRamp = ["#e7edcf", "#c3dca9", "#8dbb91", "#589a85", "#327779", "#195a69", "#123c51"];
 
 export const ramps = {
-  share: ["#e7edcf", "#c3dca9", "#8dbb91", "#589a85", "#327779", "#195a69", "#123c51"],
+  surviving: shareRamp,
+  share: shareRamp,
   churn: ["#fbebcd", "#f4d69f", "#e9b977", "#d8945f", "#b86f53", "#944c4e", "#63384b"],
 };
 export const missingColor = "#969ba5";

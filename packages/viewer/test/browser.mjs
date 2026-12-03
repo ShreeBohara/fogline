@@ -27,9 +27,42 @@ try {
   const unexpected = [],
     errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  let scenario = "normal";
+  let scenario = "legacy";
+  let releaseOrigins;
+  let finishOrigins;
+  let originsRequested;
+  let requestOrigins;
+  function holdOrigins() {
+    finishOrigins = new Promise((resolve) => {
+      releaseOrigins = resolve;
+    });
+    originsRequested = new Promise((resolve) => {
+      requestOrigins = resolve;
+    });
+  }
   const source = JSON.parse(await readFile(join(bundle, "manifest.json")));
   const originalFiles = JSON.parse(await readFile(join(bundle, "files.json")));
+  const legacyFiles = { ...originalFiles };
+  delete legacyFiles.surviving_agent;
+  delete legacyFiles.surviving_automation;
+  const originsIndex = originalFiles.lines.findIndex((count) => count >= 3);
+  assert(originsIndex >= 0, "fixture includes a text file with at least three lines");
+  const origins = {
+    surviving_agent: originalFiles.lines.map((_, i) => Number(i === originsIndex)),
+    surviving_automation: originalFiles.lines.map((_, i) => Number(i === originsIndex)),
+  };
+  function bundleResponse(files, live) {
+    const bytes = Buffer.from(JSON.stringify(files));
+    const manifest = structuredClone(source);
+    if (live) manifest.options.history = "all";
+    if (live) manifest.options.live_origins = true;
+    else delete manifest.options.live_origins;
+    manifest.files.sha256 = createHash("sha256").update(bytes).digest("hex");
+    return [bytes, Buffer.from(JSON.stringify(manifest))];
+  }
+  const legacy = bundleResponse(legacyFiles, false);
+  const live = bundleResponse(legacyFiles, true);
+  const exported = bundleResponse({ ...legacyFiles, ...origins }, false);
   const empty = Object.fromEntries(Object.keys(originalFiles).map((k) => [k, k === "n" ? 0 : []]));
   const emptyBytes = Buffer.from(JSON.stringify(empty));
   const emptyManifest = structuredClone(source);
@@ -52,16 +85,36 @@ try {
     if (
       rel &&
       !/^assets\/[\w.-]+$/.test(rel) &&
-      !/^bundle\/(manifest|timeline|files)\.json$/.test(rel)
+      !/^bundle\/(manifest|timeline|files|surviving)\.json$/.test(rel)
     ) {
       unexpected.push(url);
       await route.abort();
+      return;
+    }
+    if (rel === "bundle/surviving.json") {
+      assert(scenario.startsWith("live"), "only a live bundle asks for surviving.json");
+      const ready = await page.evaluate(() => window.readyEvents);
+      requestOrigins(ready);
+      await finishOrigins;
+      await route.fulfill({
+        status: scenario === "live-error" ? 500 : 200,
+        json: scenario === "live-invalid" ? { ...origins, surviving_agent: [] } : origins,
+      });
       return;
     }
     const path = rel.startsWith("bundle/")
       ? join(resolve(bundle), rel.slice(7))
       : join(dist, rel || "index.html");
     let body = await readFile(path);
+    const fixture = scenario.startsWith("live")
+      ? live
+      : scenario === "exported"
+        ? exported
+        : scenario === "legacy"
+          ? legacy
+          : null;
+    if (fixture && rel === "bundle/files.json") body = fixture[0];
+    if (fixture && rel === "bundle/manifest.json") body = fixture[1];
     if (scenario === "empty" && rel === "bundle/files.json") body = emptyBytes;
     if (scenario === "empty" && rel === "bundle/manifest.json")
       body = Buffer.from(JSON.stringify(emptyManifest));
@@ -104,6 +157,7 @@ try {
     );
   }
   const original = await bitmap();
+  assert.equal(await page.getByRole("button", { name: "3 Surviving-line share" }).count(), 0);
   if (!source.totals.commits_agent)
     assert.equal(
       await page.getByRole("button", { name: /2 Churn/ }).getAttribute("aria-pressed"),
@@ -283,10 +337,104 @@ try {
   await page.getByText("No files with drawable area").waitFor();
   assert.deepEqual(await page.evaluate(() => [window.__fogline.cells, window.readyEvents]), [0, 1]);
   await snap("no-files");
+
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const survivingButton = page.getByRole("button", { name: "3 Surviving-line share" });
+  const churnButton = page.getByRole("button", { name: "2 Churn" });
+  const additionsButton = page.getByRole("button", {
+    name: "1 Estimated added-line share",
+  });
+  for (const mode of ["live", "live-picked", "live-error", "live-invalid"]) {
+    holdOrigins();
+    scenario = mode;
+    await page.reload();
+    assert.equal(await originsRequested, 1, "the provenance request starts after first map ready");
+    await page.getByText("Tracing surviving lines…").waitFor();
+    assert.equal(await survivingButton.count(), 0);
+    if (mode === "live-picked") {
+      await churnButton.click();
+      await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+      await frame();
+    }
+    releaseOrigins();
+    if (mode === "live-error" || mode === "live-invalid") {
+      await page.getByText("Surviving-line counts could not be loaded.").waitFor();
+      await churnButton.click();
+      assert.equal(await churnButton.getAttribute("aria-pressed"), "true");
+      continue;
+    }
+    await survivingButton.waitFor();
+    assert.equal(
+      await (mode === "live-picked" ? churnButton : survivingButton).getAttribute("aria-pressed"),
+      "true",
+    );
+    if (mode === "live-picked") {
+      const zoomControl = page.getByRole("button", { name: "Zoom in", exact: true });
+      assert(
+        await zoomControl.evaluate((el) => document.activeElement === el),
+        "live provenance keeps focus",
+      );
+      await frame();
+      const zoomed = await bitmap();
+      await page.keyboard.press("0");
+      await frame();
+      assert.notEqual(await bitmap(), zoomed, "live provenance keeps the zoomed camera");
+    }
+    await page.keyboard.press("1");
+    assert.equal(await additionsButton.getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("3");
+    assert.equal(await survivingButton.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.evaluate(() => window.readyEvents), 1);
+  }
+  scenario = "exported";
+  await page.reload();
+  await page.waitForFunction(() => window.readyEvents === 1);
+  assert.equal(await survivingButton.getAttribute("aria-pressed"), "true");
+  await filesView.click();
+  const trackedPath = originalFiles.path[originsIndex];
+  const originFile = page.getByRole("button", { name: trackedPath, exact: true });
+  while (!(await originFile.count()) && (await nextPage.isEnabled())) await nextPage.click();
+  await originFile.click();
+  const details = page.locator(".details dl");
+  const entries = Object.fromEntries(
+    await details
+      .locator("div")
+      .evaluateAll((rows) =>
+        rows.map((row) => [
+          row.querySelector("dt").textContent,
+          row.querySelector("dd").textContent,
+        ]),
+      ),
+  );
+  const lineCount = originalFiles.lines[originsIndex];
+  assert.equal(
+    entries["Agent-attributed share of surviving lines"],
+    `${Math.round(100 / lineCount)}%`,
+  );
+  assert.equal(entries["Agent-attributed lines"], "1");
+  assert.equal(entries["Bot lines"], "1");
+  assert.equal(entries["Unsigned lines"], (lineCount - 2).toLocaleString("en-US"));
+
+  if (images && originalFiles.surviving_agent) {
+    // Capture the checked-in fixture's actual counts, in both themes.
+    scenario = "actual";
+    await page.reload();
+    await survivingButton.waitFor();
+    assert.equal(await survivingButton.getAttribute("aria-pressed"), "true");
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.keyboard.press("0");
+      await frame();
+      await snap(`surviving-${colorScheme}-overview`);
+      await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+      await frame();
+      await snap(`surviving-${colorScheme}-detail`);
+    }
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log(
-    `Passed map, hover, selection, copy, table, keyboard, theme, responsive, caveat, error, checksum and request checks (${cells} drawable cells).`,
+    `Passed map, hover, selection, copy, table, keyboard, theme, responsive, caveat, error, checksum, live and exported origins, and request checks (${cells} drawable cells).`,
   );
 } finally {
   await browser.close();

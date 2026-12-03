@@ -48,12 +48,14 @@ pub enum Caveat {
     AttributesFromWorkTree,
     /// The scan was told not to read history.
     HistoryOff,
+    /// The current-line layer inherits the marks of each line's origin commit.
+    SurvivingLines,
 }
 
 impl Caveat {
     /// Every caveat, in the order of the table in spec section 5.2. A
     /// scan's caveats are listed in this order too.
-    pub const ALL: [Caveat; 10] = [
+    pub const ALL: [Caveat; 11] = [
         Caveat::HeadOnly,
         Caveat::CommitLevelAttribution,
         Caveat::SignaturesUndercount,
@@ -64,6 +66,7 @@ impl Caveat {
         Caveat::LossyPaths,
         Caveat::AttributesFromWorkTree,
         Caveat::HistoryOff,
+        Caveat::SurvivingLines,
     ];
 
     /// The name the bundle's manifest lists the caveat under. Bundles that
@@ -80,6 +83,7 @@ impl Caveat {
             Caveat::LossyPaths => "lossy_paths",
             Caveat::AttributesFromWorkTree => "attributes_from_work_tree",
             Caveat::HistoryOff => "history_off",
+            Caveat::SurvivingLines => "surviving_lines",
         }
     }
 
@@ -99,15 +103,13 @@ impl Caveat {
                  \"at least\"."
             }
             Caveat::AddedNotSurviving => {
-                "Shares count lines added over history, not the lines that survive today. \
-                 Line-level tracking comes in a later version."
+                "The additions layer includes lines later deleted or replaced."
             }
             Caveat::MergesHaveNoStats => {
-                "Changes made while resolving merges are not counted. A file that a merge \
-                 commit added has no history."
+                "Historical addition and deletion counts exclude changes made while resolving merges."
             }
             Caveat::RenamesBySimilarity => {
-                "A file keeps its history through a rename that git detects, which it does by \
+                "Historical file statistics follow a rename that git detects, which it does by \
                  similarity. A file that was renamed and heavily edited in one commit counts as \
                  a new file. A change made under a file's old name, on a branch that was merged \
                  after the rename, can be missing from the file's history. \
@@ -118,6 +120,9 @@ impl Caveat {
             Caveat::AttributesFromWorkTree => {
                 "This git is older than 2.41, so which files count as binary follows the \
                  .gitattributes in the work tree, not the one in the commit."
+            }
+            Caveat::SurvivingLines => {
+                "Each surviving line takes the class of its last-changing commit in the available history. Unsigned lines can include unmarked agent work. When a deleted file has several identical successors, the trace follows the rename Git pairs."
             }
             Caveat::HistoryOff => "History was not read (--history none).",
         }
@@ -133,6 +138,7 @@ pub fn that_apply(found: &Repository, files: &Files, history: Option<&History>) 
         Caveat::CommitLevelAttribution
         | Caveat::SignaturesUndercount
         | Caveat::AddedNotSurviving
+        | Caveat::SurvivingLines
         | Caveat::RenamesBySimilarity => history.is_some(),
         Caveat::MergesHaveNoStats => {
             history.is_some_and(|history| history.commits.iter().any(Commit::is_merge))
@@ -222,6 +228,7 @@ mod tests {
                 "lossy_paths",
                 "attributes_from_work_tree",
                 "history_off",
+                "surviving_lines",
             ]
         );
         let distinct: HashSet<&str> = ids(&Caveat::ALL).into_iter().collect();
@@ -296,6 +303,7 @@ mod tests {
                 "signatures_undercount",
                 "added_not_surviving",
                 "renames_by_similarity",
+                "surviving_lines",
             ]
         );
     }
@@ -312,6 +320,7 @@ mod tests {
                 "added_not_surviving",
                 "merges_have_no_stats",
                 "renames_by_similarity",
+                "surviving_lines",
             ]
         );
     }

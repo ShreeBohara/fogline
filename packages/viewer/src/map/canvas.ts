@@ -1,9 +1,11 @@
-import type { Bundle } from "../bundle/data";
+import type { Bundle, Files } from "../bundle/data";
+import { survivingShare } from "../facts";
 import { fileLabelColor, type Layer, missingColor, ramps } from "./colors";
 import { type Cell, layout, type Node, type Rect, tree } from "./layout";
 import { WebGLFills } from "./webgl";
 
 const labelColors = {
+  surviving: ramps.surviving.map(fileLabelColor),
   share: ramps.share.map(fileLabelColor),
   churn: ramps.churn.map(fileLabelColor),
 };
@@ -15,6 +17,7 @@ export interface Renderer {
     surface?: HTMLCanvasElement,
   ): void;
   setData(data: Bundle): void;
+  setSurvivingFiles(files: Files): void;
   setColors(layer: Layer): void;
   flyTo(box: Rect | null): void;
   pick(x: number, y: number): Cell | null;
@@ -33,7 +36,7 @@ export class CanvasMap implements Renderer {
   private media = matchMedia("(prefers-color-scheme: dark)");
   private painted: ((count: number) => void) | undefined;
   private root: Node | undefined;
-  private data: Bundle | undefined;
+  private files: Files | undefined;
   private cells: Cell[] = [];
   private palette: Layer = "share";
   private maxChurn = 1;
@@ -111,21 +114,29 @@ export class CanvasMap implements Renderer {
     this.redraw();
   }
   setData(data: Bundle) {
-    this.data = data;
+    this.files = data.files;
     this.root = tree(data.files);
     this.maxChurn = data.files.commits.reduce((a, b) => Math.max(a, b), 1);
     this.updateColorSteps();
     this.size();
   }
+  setSurvivingFiles(files: Files) {
+    // The new columns do not change cell geometry or the camera.
+    this.files = files;
+    if (this.palette === "surviving") this.refreshColors();
+  }
   setColors(layer: Layer) {
     if (this.palette === layer) return;
     this.palette = layer;
+    this.refreshColors();
+  }
+  private refreshColors() {
     this.updateColorSteps();
-    this.fills?.setColors(this.colorSteps, ramps[layer], missingColor);
+    this.fills?.setColors(this.colorSteps, ramps[this.palette], missingColor);
     this.redraw();
   }
   private updateColorSteps() {
-    const files = this.data?.files;
+    const files = this.files;
     if (!files) return;
     this.colorSteps = new Int8Array(files.n);
     const maxChurn = Math.log1p(this.maxChurn);
@@ -133,13 +144,15 @@ export class CanvasMap implements Renderer {
       const commits = files.commits[index] ?? 0;
       const added = files.added[index] ?? 0;
       const value =
-        this.palette === "share"
-          ? added
-            ? (files.added_agent[index] ?? 0) / added
-            : null
-          : commits
-            ? Math.log1p(commits) / maxChurn
-            : null;
+        this.palette === "surviving"
+          ? survivingShare(files, index)
+          : this.palette === "share"
+            ? added
+              ? (files.added_agent[index] ?? 0) / added
+              : null
+            : commits
+              ? Math.log1p(commits) / maxChurn
+              : null;
       this.colorSteps[index] = value === null ? -1 : Math.round(Math.min(1, value) * 6);
     }
   }
@@ -178,8 +191,8 @@ export class CanvasMap implements Renderer {
     return null;
   }
   private draw() {
-    const { ctx, w, h, data } = this;
-    if (!data || !w || !h) return;
+    const { ctx, w, h, files } = this;
+    if (!files || !w || !h) return;
     const dark = this.media.matches;
     const background = dark ? "#182327" : "#fcfcf7";
     ctx.setTransform(this.canvas.width / w, 0, 0, this.canvas.height / h, 0, 0);

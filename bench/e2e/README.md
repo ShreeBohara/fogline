@@ -41,6 +41,15 @@ the last bundle response to the frame after the renderer reports ready. The
 first-frame target applies to the median. The report also includes the 8 s
 Django startup target.
 
+For a live Phase 2 bundle, the first map can paint while Fogline traces
+surviving lines. Pass `--measure-origins` to also record
+`survivingReadyMs`, the elapsed time from process spawn until the
+surviving-line layer appears and paints. Initial map timing still uses
+`fogline:ready` and excludes the provenance response. Pass
+`--baseline-bin FILE` to compare against another build under the same
+Chromium session and fixture. The benchmark alternates which build runs
+first and reports the baseline samples and medians separately.
+
 ## Production pan and zoom at 7,000 files
 
 ```sh

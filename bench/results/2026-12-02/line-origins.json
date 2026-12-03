@@ -1,0 +1,35 @@
+{
+  "git": "git version 2.52.0",
+  "platform": "Darwin arm64",
+  "results": {
+    "codebaseqa": {
+      "pin": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+      "files": 229,
+      "exact_files": 229,
+      "lines": 53352,
+      "matching_lines": 53352
+    },
+    "codegraph": {
+      "pin": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+      "files": 257,
+      "exact_files": 257,
+      "lines": 100588,
+      "matching_lines": 100588
+    },
+    "graphify": {
+      "pin": "f51d46c63d6280a5906277b29b118dc2dd119991",
+      "files": 257,
+      "exact_files": 257,
+      "lines": 80558,
+      "matching_lines": 80558
+    },
+    "django": {
+      "pin": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+      "files": 257,
+      "exact_files": 257,
+      "lines": 50224,
+      "matching_lines": 50224
+    }
+  },
+  "mismatches": []
+}

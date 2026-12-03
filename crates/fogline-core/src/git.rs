@@ -109,6 +109,8 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
 /// - `LC_ALL=C`: messages and sorting do not depend on the user's locale.
 /// - `core.quotepath=false`, `i18n.logOutputEncoding=UTF-8`: paths and
 ///   messages arrive as raw UTF-8 bytes.
+/// - `GIT_NO_REPLACE_OBJECTS=1`: a local replacement ref must not substitute
+///   different contents under the commit ID recorded in the bundle or notes.
 /// - `GIT_NO_LAZY_FETCH=1`: in a partial clone, fail instead of downloading
 ///   an object that is missing. A download is a network request and a write
 ///   into the repository, and the engine may do neither. Not every git the
@@ -139,6 +141,7 @@ pub fn command() -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_ATTR_NOSYSTEM", "1")
         .env("LC_ALL", "C")
         .args(["-c", "core.quotepath=false"])

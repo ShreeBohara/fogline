@@ -47,6 +47,17 @@ pub enum Command {
         #[arg(long, value_name = "DIR")]
         out: PathBuf,
     },
+    /// Print JSON explaining the origins, attribution records and history of one text file
+    Who {
+        /// Exact Git path from the repository root, with / between directories
+        file: std::ffi::OsString,
+        /// Repository to read
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        repo: PathBuf,
+        /// Local Agent Trace JSON record for HEAD or an origin commit of the file
+        #[arg(long, value_name = "FILE")]
+        agent_trace: Option<PathBuf>,
+    },
     /// Print the version
     Version {
         /// Print one line of JSON with build and environment details

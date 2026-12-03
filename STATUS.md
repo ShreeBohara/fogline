@@ -6,19 +6,18 @@ Last updated 2026-12-02.
 
 ## Now
 
-[PR 19](https://github.com/ShreeBohara/fogline/pull/19) landed the renderer comparison and ADR-0003 at `32ea04e` after all 16 checks passed. The production viewer is ready for review. Fogline scans into memory, opens the embedded map on loopback and exports the same site to disk. The viewer includes both map layers, a keyboard-accessible file table and scan caveats.
+Phase 1's production viewer landed in PR 21. [Draft PR 23](https://github.com/ShreeBohara/fogline/pull/23) adds a surviving-line layer and a beginner’s walkthrough. The follow-on file report resolves local Git AI and Agent Trace records at their recorded revisions and reports ownership, co-change and age. Replay matched Git blame on all 284,722 lines in the 1,000-file sample. On pinned Django the initial map was ready in 6.9 s and the current-line layer painted at 30.5 s in one measured run. [Accuracy](bench/README.md) · [Startup](bench/results/2026-12-02/viewer-startup.md) · [Engine guide](docs/engine-guide.md)
 
 ## Next
 
-1. Review the production viewer, local serving and static export.
-2. Verify the integrated revision on all five native targets.
+Review the Phase 2 draft, including the duplicate-rename limitation and startup measurements. Check the integrated build on the native CI targets.
 
 ## Later: the ten phases
 
 | # | Phase | Release | State |
 |---|---|---|---|
 | 1 | Reset and tracer bullet: scan, bundle, a first map through `npx fogline` | | in progress |
-| 2 | Engine: line-level history, provenance, structure | | |
+| 2 | Engine: line-level history, provenance, structure | | current-line tracking in review |
 | 3 | Evidence model, CLI report, first study | Alpha 1 | |
 | 4 | The map: visual identity, semantic zoom, layers, a gallery | Alpha 2 | |
 | 5 | Prove: exercises graded by the repository's own tests | Beta | |
@@ -32,10 +31,9 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-- Review of the production viewer and the remaining Phase 1 and dependency PRs.
-- The release name is Fogline. npm scope setup, bootstrap, the Fogline release tag and repository settings need the maintainer.
-- The engine gate requires the maintainer’s Rust review and no-notes walkthrough.
+- Review the Phase 2 change and perform the G3 no-notes walkthrough before confirming Rust.
+- Decide on the Phase 1 engine-evidence and release-hardening submissions, dependency PRs, npm bootstrap and release settings.
 
 ## Open questions
 
-Will all five native runners build, install and scan a fixture with the packaged viewer? Can the maintainer verify the M3 effort and complete the engine walkthrough?
+Can a cached incremental rescan meet the Phase 2 latency target? Will the production renderer reach the first-paint budget on the larger scenes? [Performance evidence](bench/results/2026-12-02/viewer-startup.md)

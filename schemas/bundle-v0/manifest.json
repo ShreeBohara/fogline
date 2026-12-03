@@ -77,6 +77,10 @@
           "description": "`all`, or `none` when history was not read.",
           "type": "string"
         },
+        "live_origins": {
+          "description": "The loopback server can supply surviving.json after the map opens.",
+          "type": "boolean"
+        },
         "renames": {
           "description": "How alike a deleted file and an added file have to be to count as\none renamed file.",
           "type": "string"

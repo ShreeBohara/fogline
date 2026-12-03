@@ -2,11 +2,12 @@
   "head_only": "Shows the committed state at this commit. Uncommitted changes are not included.",
   "commit_level_attribution": "A commit with an agent signature counts all of its added lines as agent-attributed, including any a person wrote.",
   "signatures_undercount": "Agents that leave no signature are invisible here. Read commit counts as \"at least\".",
-  "added_not_surviving": "Shares count lines added over history, not the lines that survive today. Line-level tracking comes in a later version.",
-  "merges_have_no_stats": "Changes made while resolving merges are not counted. A file that a merge commit added has no history.",
-  "renames_by_similarity": "A file keeps its history through a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break.",
+  "added_not_surviving": "The additions layer includes lines later deleted or replaced.",
+  "merges_have_no_stats": "Historical addition and deletion counts exclude changes made while resolving merges.",
+  "renames_by_similarity": "Historical file statistics follow a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break.",
   "shallow_clone": "This clone holds only part of the history.",
   "lossy_paths": "Some paths are not valid UTF-8 and were converted.",
   "attributes_from_work_tree": "This git is older than 2.41, so which files count as binary follows the .gitattributes in the work tree, not the one in the commit.",
-  "history_off": "History was not read (--history none)."
+  "history_off": "History was not read (--history none).",
+  "surviving_lines": "Each surviving line takes the class of its last-changing commit in the available history. Unsigned lines can include unmarked agent work. When a deleted file has several identical successors, the trace follows the rename Git pairs."
 }

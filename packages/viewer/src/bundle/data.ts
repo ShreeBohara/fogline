@@ -22,6 +22,11 @@ const numberColumns = [
   "first_at",
   "last_at",
 ] as const;
+export interface SurvivingColumns {
+  surviving_agent: number[];
+  surviving_automation: number[];
+}
+
 export interface Bundle {
   manifest: Manifest;
   files: Files;
@@ -62,6 +67,7 @@ export function isManifest(x: unknown): x is Manifest {
     typeof x.options.diff === "string" &&
     typeof x.options.renames === "string" &&
     (x.options.history === "all" || x.options.history === "none") &&
+    (x.options.live_origins === undefined || typeof x.options.live_origins === "boolean") &&
     record(x.totals) &&
     [
       "added",
@@ -95,6 +101,29 @@ export function isFiles(x: unknown, n: number): x is Files {
     const min = key === "lines" || key === "lang" ? -1 : 0;
     if (col.some((v) => v < min)) return false;
     if (key === "lang" && col.some((v) => v >= (x.langs as string[]).length)) return false;
+  }
+  return (
+    (x.surviving_agent === undefined && x.surviving_automation === undefined) ||
+    isSurvivingColumns(x, x.lines as number[])
+  );
+}
+
+export function isSurvivingColumns(x: unknown, lines: number[]): x is SurvivingColumns {
+  if (!record(x)) return false;
+  const agent = x.surviving_agent;
+  const automation = x.surviving_automation;
+  const n = lines.length;
+  if (
+    !Array.isArray(agent) ||
+    !Array.isArray(automation) ||
+    agent.length !== n ||
+    automation.length !== n
+  )
+    return false;
+  for (let i = 0; i < n; i++) {
+    const a = agent[i];
+    const b = automation[i];
+    if (!count(a) || !count(b) || a + b > Math.max(0, lines[i] ?? 0)) return false;
   }
   return true;
 }

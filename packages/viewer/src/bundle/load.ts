@@ -1,4 +1,11 @@
-import { type Bundle, isFiles, isManifest, isTimeline } from "./data";
+import {
+  type Bundle,
+  isFiles,
+  isManifest,
+  isSurvivingColumns,
+  isTimeline,
+  type SurvivingColumns,
+} from "./data";
 /** The bundle format this viewer reads (spec section 5.5). */
 import { SUPPORTED_SCHEMA } from "./generated";
 
@@ -115,4 +122,19 @@ export async function loadBundle(bundleUrl: URL, signal?: AbortSignal): Promise<
   } catch (error) {
     return { kind: "error", message: describe(error) };
   }
+}
+
+export async function loadSurviving(
+  bundleUrl: URL,
+  lines: number[],
+  signal: AbortSignal,
+): Promise<SurvivingColumns> {
+  const response = await fetch(new URL("surviving.json", bundleUrl), {
+    signal,
+    redirect: "error",
+  });
+  if (!response.ok) throw Error("Surviving-line counts could not be loaded.");
+  const body: unknown = await response.json();
+  if (!isSurvivingColumns(body, lines)) throw Error("Surviving-line counts are invalid.");
+  return { surviving_agent: body.surviving_agent, surviving_automation: body.surviving_automation };
 }

@@ -146,7 +146,7 @@ jobs:
       - name: Check the built map in Chromium
         run: |
           pnpm --filter @fogline/viewer exec playwright install --with-deps chromium
-          node packages/viewer/test/browser.mjs tests/contract/f2
+          node packages/viewer/test/browser.mjs tests/contract/f2 target/bench/e2e/screenshots
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
       - name: Build the release binary with the viewer

@@ -219,13 +219,14 @@ A file's *agent-attributed share* is the added lines from agent-attributed commi
 | `head_only` | Shows the committed state at this commit. Uncommitted changes are not included. | Always |
 | `commit_level_attribution` | A commit with an agent signature counts all of its added lines as agent-attributed, including any a person wrote. | History was read |
 | `signatures_undercount` | Agents that leave no signature are invisible here. Read commit counts as "at least". | History was read |
-| `added_not_surviving` | Shares count lines added over history, not the lines that survive today. Line-level tracking comes in a later version. | History was read |
-| `merges_have_no_stats` | Changes made while resolving merges are not counted. A file that a merge commit added has no history. | The history has a merge commit |
-| `renames_by_similarity` | A file keeps its history through a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break. | History was read |
+| `added_not_surviving` | The additions layer includes lines later deleted or replaced. | History was read |
+| `merges_have_no_stats` | Historical addition and deletion counts exclude changes made while resolving merges. | The history has a merge commit |
+| `renames_by_similarity` | Historical file statistics follow a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break. | History was read |
 | `shallow_clone` | This clone holds only part of the history. | The clone is shallow |
 | `lossy_paths` | Some paths are not valid UTF-8 and were converted. | Such a path is among the files or in the history |
 | `attributes_from_work_tree` | This git is older than 2.41, so which files count as binary follows the `.gitattributes` in the work tree, not the one in the commit. | The git is older than 2.41 |
 | `history_off` | History was not read (`--history none`). | History was not read |
+| `surviving_lines` | Each surviving line takes the class of its last-changing commit in the available history. Unsigned lines can include unmarked agent work. When a deleted file has several identical successors, the trace follows the rename Git pairs. | History was read |
 
 The summary of `fogline scan` prints a note, in its own words, for the three that come from the clone or from the machine's git: `shallow_clone`, `lossy_paths` and `attributes_from_work_tree`. The others hold for every scan of their kind, and the viewer lists them.
 
@@ -448,7 +449,7 @@ MUST:
 
 1. Load the bundle, validate it, and show a readable error screen if it does not match.
 2. Draw a treemap. Area is lines; generated and binary files are left out of the area. Directories are nested groups, labeled on the top two levels. A file's label appears once its cell is large enough.
-3. Two layers, on keys `1` and `2`: agent-attributed share, and churn (commits, log scale). It starts on the first; if the repository has no agent-attributed commits it starts on churn and says why.
+3. The original two layers, on keys `1` and `2`: agent-attributed share, and churn (commits, log scale). It starts on the first; if the repository has no agent-attributed commits it starts on churn and says why. Bundles with current-line counts also support the Phase 2 layer on key `3`; see [the Phase 2 spec](phase-2.md).
 4. Pan, zoom about the cursor, double-click a directory to zoom to it, `0` to reset.
 5. Hover shows path, lines, share, commits and last change. Click pins a side panel with the same facts and a copy-path button. Opening or closing it preserves the map’s zoom and the centered file when the layout permits.
 6. Header: repository name, short SHA, files, lines, commits scanned, and "at least N agent-attributed commits".
