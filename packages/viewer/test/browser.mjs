@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
+import { checkAuthorColours, manyAuthorsScenario } from "./author-colours.mjs";
 import { checkConnectionEndpoints, endpointScenario } from "./connection-endpoints.mjs";
 import { checkConnectionPaths, longImporter } from "./connection-paths.mjs";
 import { checkDenseAtlas, denseScenario } from "./dense.mjs";
@@ -93,6 +94,7 @@ const structure = {
 // Enrich the small golden scan with two navigable source blobs and three
 // distinct history buckets. Keep the older bundle untouched for compatibility.
 function scenario(name) {
+  if (name === "many-authors") return manyAuthorsScenario(scenario("long"));
   if (name === "endpoint-connection") return endpointScenario(scenario("atlas"));
   if (name === "many-imports") return manyImportsScenario(denseScenario(canonical[0]));
   if (name === "dense") return denseScenario(canonical[0]);
@@ -505,6 +507,7 @@ async function run(engine) {
       );
       return;
     }
+    await checkAuthorColours(page, open);
     await checkStructureSearch({ page, open, desktop, fitsViewport });
     await checkTouchTargets({ page, open, desktop, fitsViewport });
     await checkConnectionPaths({ page, open, desktop, fitsViewport });

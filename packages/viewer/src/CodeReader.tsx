@@ -8,11 +8,20 @@ import type { Structure } from "./structure";
 
 const ROW = 24;
 const WRAPPED_PAGE = 120;
+const authorTones = [
+  ["45% 38%", "48% 68%"],
+  ["65% 30%", "65% 76%"],
+  ["55% 43%", "62% 60%"],
+  ["38% 32%", "38% 80%"],
+] as const;
 function authorColour(id: number | null | undefined): CSSProperties {
   if (!id) return { "--origin": "var(--muted)" } as CSSProperties;
-  // Space consecutive authors around the hue circle. Their numbers also identify them without colour.
-  const hue = (id * 137.5 + 34) % 360;
-  return { "--origin": `light-dark(hsl(${hue} 45% 38%), hsl(${hue} 48% 68%))` } as CSSProperties;
+  // The original 137.5-degree palette repeats after 144 authors. Rotate each
+  // subsequent band and vary its tone. The number remains the exact identifier.
+  const band = Math.floor((id - 1) / 144);
+  const hue = (id * 137.5 + 34 + band * 67.29) % 360;
+  const [light, dark] = authorTones[band % authorTones.length] ?? authorTones[0];
+  return { "--origin": `light-dark(hsl(${hue} ${light}), hsl(${hue} ${dark}))` } as CSSProperties;
 }
 
 export function CodeReader({

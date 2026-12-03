@@ -1,0 +1,110 @@
+{
+  "codebaseqa": {
+    "head": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+    "files": 20,
+    "lines": 4503,
+    "multiAuthorFiles": 0,
+    "maxAuthorsInFile": 1,
+    "sourceMismatches": 0,
+    "originMismatches": 0,
+    "authorMismatches": 0,
+    "unknownAuthorLines": 0,
+    "browser": {
+      "light": {
+        "rows": 497,
+        "frames": 36,
+        "labels": 1,
+        "distinctColours": 1,
+        "framesWithColourCollision": 0
+      },
+      "dark": {
+        "rows": 497,
+        "frames": 36,
+        "labels": 1,
+        "distinctColours": 1,
+        "framesWithColourCollision": 0
+      }
+    }
+  },
+  "codegraph": {
+    "head": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+    "files": 20,
+    "lines": 8496,
+    "multiAuthorFiles": 9,
+    "maxAuthorsInFile": 10,
+    "sourceMismatches": 0,
+    "originMismatches": 0,
+    "authorMismatches": 0,
+    "unknownAuthorLines": 0,
+    "browser": {
+      "light": {
+        "rows": 986,
+        "frames": 71,
+        "labels": 10,
+        "distinctColours": 10,
+        "framesWithColourCollision": 0
+      },
+      "dark": {
+        "rows": 986,
+        "frames": 71,
+        "labels": 10,
+        "distinctColours": 10,
+        "framesWithColourCollision": 0
+      }
+    }
+  },
+  "graphify": {
+    "head": "f51d46c63d6280a5906277b29b118dc2dd119991",
+    "files": 20,
+    "lines": 9386,
+    "multiAuthorFiles": 15,
+    "maxAuthorsInFile": 34,
+    "sourceMismatches": 0,
+    "originMismatches": 0,
+    "authorMismatches": 0,
+    "unknownAuthorLines": 0,
+    "browser": {
+      "light": {
+        "rows": 542,
+        "frames": 39,
+        "labels": 34,
+        "distinctColours": 34,
+        "framesWithColourCollision": 0
+      },
+      "dark": {
+        "rows": 542,
+        "frames": 39,
+        "labels": 34,
+        "distinctColours": 34,
+        "framesWithColourCollision": 0
+      }
+    }
+  },
+  "django": {
+    "head": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+    "files": 20,
+    "lines": 10460,
+    "multiAuthorFiles": 19,
+    "maxAuthorsInFile": 477,
+    "sourceMismatches": 0,
+    "originMismatches": 0,
+    "authorMismatches": 0,
+    "unknownAuthorLines": 1,
+    "browser": {
+      "light": {
+        "rows": 1186,
+        "frames": 85,
+        "labels": 477,
+        "distinctColours": 477,
+        "framesWithColourCollision": 0
+      },
+      "dark": {
+        "rows": 1186,
+        "frames": 85,
+        "labels": 477,
+        "distinctColours": 477,
+        "framesWithColourCollision": 0
+      }
+    }
+  }
+}
