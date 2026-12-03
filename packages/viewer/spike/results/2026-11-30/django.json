@@ -1,0 +1,86 @@
+{
+  "repository": "django",
+  "revision": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+  "filesSha256": "c3f328e07944c4ea178b961c57d3a09d8636aacc31b7afdf3f058b806b22c022",
+  "fileCount": 7102,
+  "drawableCells": 4912,
+  "browser": "158.0.8127.37",
+  "cpu": "Apple M3 Pro",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+  "viewportCssPx": [1600, 1000],
+  "devicePixelRatio": 2,
+  "runs": [
+    {
+      "candidate": "A",
+      "cpuThrottle": 1,
+      "firstFrameMs": 328.2999999523163,
+      "frameP95Ms": 9.400000035762787,
+      "worstRecolorMs": 9.799999952316284,
+      "scrubFps": 119.9760047990402,
+      "hitsOf200": 174,
+      "pickP95Ms": 0.6000000238418579,
+      "scriptGzipBytes": 685353,
+      "pageErrors": []
+    },
+    {
+      "candidate": "A",
+      "cpuThrottle": 4,
+      "firstFrameMs": 518.0999999642372,
+      "frameP95Ms": 10,
+      "worstRecolorMs": 20.69999998807907,
+      "scrubFps": 119.94242763387784,
+      "hitsOf200": 174,
+      "pickP95Ms": 2.5,
+      "scriptGzipBytes": 685353,
+      "pageErrors": []
+    },
+    {
+      "candidate": "B",
+      "cpuThrottle": 1,
+      "firstFrameMs": 166.39999997615814,
+      "frameP95Ms": 10.199999988079071,
+      "worstRecolorMs": 11.300000011920929,
+      "scrubFps": 120.15193922431028,
+      "hitsOf200": 174,
+      "pickP95Ms": 0.800000011920929,
+      "scriptGzipBytes": 246378,
+      "pageErrors": []
+    },
+    {
+      "candidate": "B",
+      "cpuThrottle": 4,
+      "firstFrameMs": 327.30000001192093,
+      "frameP95Ms": 11,
+      "worstRecolorMs": 13.899999976158142,
+      "scrubFps": 120.09431700161123,
+      "hitsOf200": 174,
+      "pickP95Ms": 2.800000011920929,
+      "scriptGzipBytes": 246378,
+      "pageErrors": []
+    },
+    {
+      "candidate": "C",
+      "cpuThrottle": 1,
+      "firstFrameMs": 55.89999997615814,
+      "frameP95Ms": 9.200000047683716,
+      "worstRecolorMs": 8.400000035762787,
+      "scrubFps": 120.17887087787125,
+      "hitsOf200": 177,
+      "pickP95Ms": 0.09999996423721313,
+      "scriptGzipBytes": 6553,
+      "pageErrors": []
+    },
+    {
+      "candidate": "C",
+      "cpuThrottle": 4,
+      "firstFrameMs": 129.10000002384186,
+      "frameP95Ms": 9.600000023841858,
+      "worstRecolorMs": 9.5,
+      "scrubFps": 120.21006809298629,
+      "hitsOf200": 177,
+      "pickP95Ms": 0,
+      "scriptGzipBytes": 6553,
+      "pageErrors": []
+    }
+  ]
+}

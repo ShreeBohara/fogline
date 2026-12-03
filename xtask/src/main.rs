@@ -21,6 +21,9 @@ Commands:
                        --skip-viewer leaves out everything that needs Node.
   schema [--check]    Generate the bundle schemas and viewer types, or check
                        that their committed copies match.
+  synth --files N --seed N --out DIR
+                       Generate a deterministic renderer benchmark bundle
+                       with 5000, 50000 or 200000 files (uses Node).
   bench scan          Measure the release scan on the pinned corpus.
 ";
 
@@ -32,6 +35,7 @@ fn main() -> ExitCode {
             "ci" => ci(rest),
             "bench" => bench::run(rest),
             "schema" => workspace_root().and_then(|root| schema::run(&root, rest)),
+            "synth" => synth(rest),
             "help" | "--help" | "-h" => {
                 print!("{USAGE}");
                 Ok(())
@@ -46,6 +50,14 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn synth(args: &[String]) -> Result<(), String> {
+    let mut command = Command::new("node");
+    command
+        .arg(workspace_root()?.join("scripts/synth.mjs"))
+        .args(args);
+    step("synthetic renderer bundle", command)
 }
 
 fn ci(args: &[String]) -> Result<(), String> {
@@ -120,6 +132,10 @@ fn ci(args: &[String]) -> Result<(), String> {
         command.args(args).current_dir(&root);
         command
     };
+    step(
+        "synthetic bundle tests",
+        node(&["--test", "scripts/synth.test.mjs"]),
+    )?;
     step(
         "launcher: test",
         node(&["--test", "npm/fogline/test/launcher.test.js"]),

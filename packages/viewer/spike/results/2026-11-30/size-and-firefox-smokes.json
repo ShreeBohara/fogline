@@ -1,0 +1,83 @@
+[
+  {
+    "files": 200000,
+    "firstFrameMs": 5941.699999988079,
+    "browser": "158.0.8127.37",
+    "sha256": "2a588fad645b28744a08e3bf04a098e3f1fe9fe762195614c9ae0158b2c29b72",
+    "errors": [],
+    "candidate": "A",
+    "engine": "chrome"
+  },
+  {
+    "files": 5000,
+    "firstFrameMs": 318.40000000596046,
+    "browser": "158.0.8127.37",
+    "sha256": "d47dfe60fa791d2215d7ab390a3f5df71db675160d2847e3e4a26aae4e26c238",
+    "errors": [],
+    "candidate": "A",
+    "engine": "chrome"
+  },
+  {
+    "files": 50000,
+    "firstFrameMs": 4288,
+    "browser": "159.0",
+    "sha256": "2d1fadba0ef11a68c8acc80d29ee99e79d0f94407cbe2550258b332ae8ebd413",
+    "errors": [],
+    "candidate": "A",
+    "engine": "firefox"
+  },
+  {
+    "files": 200000,
+    "firstFrameMs": 749,
+    "browser": "158.0.8127.37",
+    "sha256": "2a588fad645b28744a08e3bf04a098e3f1fe9fe762195614c9ae0158b2c29b72",
+    "errors": [],
+    "candidate": "B",
+    "engine": "chrome"
+  },
+  {
+    "files": 5000,
+    "firstFrameMs": 190.40000000596046,
+    "browser": "158.0.8127.37",
+    "sha256": "d47dfe60fa791d2215d7ab390a3f5df71db675160d2847e3e4a26aae4e26c238",
+    "errors": [],
+    "candidate": "B",
+    "engine": "chrome"
+  },
+  {
+    "files": 50000,
+    "firstFrameMs": 1154,
+    "browser": "159.0",
+    "sha256": "2d1fadba0ef11a68c8acc80d29ee99e79d0f94407cbe2550258b332ae8ebd413",
+    "errors": [],
+    "candidate": "B",
+    "engine": "firefox"
+  },
+  {
+    "files": 200000,
+    "firstFrameMs": 484.90000000596046,
+    "browser": "158.0.8127.37",
+    "sha256": "2a588fad645b28744a08e3bf04a098e3f1fe9fe762195614c9ae0158b2c29b72",
+    "errors": [],
+    "candidate": "C",
+    "engine": "chrome"
+  },
+  {
+    "files": 5000,
+    "firstFrameMs": 145.59999999403954,
+    "browser": "158.0.8127.37",
+    "sha256": "d47dfe60fa791d2215d7ab390a3f5df71db675160d2847e3e4a26aae4e26c238",
+    "errors": [],
+    "candidate": "C",
+    "engine": "chrome"
+  },
+  {
+    "files": 50000,
+    "firstFrameMs": 456,
+    "browser": "159.0",
+    "sha256": "2d1fadba0ef11a68c8acc80d29ee99e79d0f94407cbe2550258b332ae8ebd413",
+    "errors": [],
+    "candidate": "C",
+    "engine": "firefox"
+  }
+]

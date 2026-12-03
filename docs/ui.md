@@ -13,7 +13,7 @@ The map is the product's face (plan section 4.5, "the hero screen"). The engine 
 
 ## How it is built: the plan, open to better ideas
 
-- The renderer sits behind one interface (spec section 5.7), and a two-day spike chooses it against criteria fixed in advance (spec section 9). WebGL2 for now. WebGPU when it is the better tool: on 2026-11-29 it shipped in the major browsers, and deck.gl called its own WebGPU support unfinished.
+- The renderer sits behind one interface (spec section 5.7). The [Phase 1 comparison](adr/0003-map-renderer.md) recommends WebGL2 instanced rectangles and Canvas 2D labels. Revisit the choice when Phase 4 has a representative edge overlay.
 - React 19 for the shell, the camera's state outside React, and a URL for every view.
 - The design system of plan section 7 (shadcn/ui on Base UI, Tailwind 4, OKLCH tokens), or the spec's one hand-written stylesheet until Phase 4. That choice is an open question in `STATUS.md`.
 - A visual identity first, in two or three explorations, before any component work (plan Phase 4). The 2026-11-29 handoff recommends doing it before milestone M5 rather than in Phase 4, so that the first map anyone sees already looks designed.

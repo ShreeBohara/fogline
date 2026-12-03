@@ -6,12 +6,14 @@ Last updated 2026-12-02.
 
 ## Now
 
-The bundle writer, JSON output, timings and generated schemas are on main. PR 17 landed at `fc7136c` after all 16 hosted checks passed. This change adds the [pinned scan benchmark](bench/README.md) and records [ADR-0005](docs/adr/0005-scan-semantics-bundle-v0.md). On pinned CodebaseQA the benchmark reproduced at least 17 agent-attributed commits out of 51.
+The writer, CLI output, generated schemas and pinned scan benchmark are on main. PR 18 landed [ADR-0005](docs/adr/0005-scan-semantics-bundle-v0.md) at `18c5de6`.
+
+The [renderer comparison](packages/viewer/spike/README.md) uses the same layout and interactions for all three adapters. WebGL2 fills with Canvas 2D text met the 50,000-file budgets and preserved browser text shaping. [ADR-0003](docs/adr/0003-map-renderer.md)
 
 ## Next
 
-1. Review the scan benchmark, historical samples and scan semantics ADR.
-2. Review the renderer comparison and local viewer.
+1. Review the three adapters and their measurements.
+2. Integrate the production viewer, local serving and static export.
 3. Verify the integrated release candidate on all five native targets.
 
 ## Later: the ten phases
@@ -33,10 +35,10 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-- Review decisions for the remaining Phase 1 changes and the dependency PRs.
-- The final package name, npm bootstrap and trusted publishers, repository settings, and v1 tags.
+- Review decisions for ADR-0003, the remaining Phase 1 changes and the dependency PRs.
+- The release name is Fogline. npm scope setup and bootstrap, repository settings and v1 tags need the maintainer.
 - The engine gate requires the maintainer’s Rust review and no-notes walkthrough.
 
 ## Open questions
 
-Can the integrated release candidate meet the warm Django scan target on a quiet reference machine? Can the maintainer verify the M3 effort and complete the no-notes walkthrough?
+Can the integrated release candidate meet the warm Django scan target on a quiet reference machine? Can the maintainer verify the M3 effort and complete the no-notes walkthrough? Will the selected renderer still meet the interaction targets with a representative Phase 4 edge overlay?
