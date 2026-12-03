@@ -151,21 +151,21 @@ fn ci(args: &[String]) -> Result<(), String> {
         node(&["--test", "scripts/npm-pack.test.mjs"]),
     )?;
 
+    let mut browsers = vec![
+        "--filter",
+        "@fogline/viewer",
+        "exec",
+        "playwright",
+        "install",
+        "firefox",
+        "webkit",
+    ];
     if env::var_os("FOGLINE_CHROME").is_none() {
-        step(
-            "viewer: install Chromium",
-            pnpm(&[
-                "--filter",
-                "@fogline/viewer",
-                "exec",
-                "playwright",
-                "install",
-                "chromium",
-            ]),
-        )?;
+        browsers.push("chromium");
     }
+    step("viewer: install browsers", pnpm(&browsers))?;
     step(
-        "viewer: static Chromium smoke",
+        "viewer: cross-browser interactions and screenshots",
         node(&["packages/viewer/test/browser.mjs", "tests/contract/f2"]),
     )?;
 

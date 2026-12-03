@@ -1,0 +1,116 @@
+{
+  "scenario": "synthetic-7000",
+  "commit": "d719abba88f12bde11685e9cdd1ae2e7e8dc07bd",
+  "platform": "darwin arm64",
+  "chromium": "159.0.8154.6",
+  "target": {
+    "djangoReadyMs": 8000,
+    "djangoCeilingMs": 15000,
+    "djangoSurvivingMs": 10000,
+    "sevenThousandFilesPaintMs": 500,
+    "interactionFps": 60,
+    "jsGzipBytes": 700000
+  },
+  "medianReadyMs": 1028.2757568359375,
+  "medianPaintMs": 80.4500000178814,
+  "samples": [
+    {
+      "listenMs": 1007.508056640625,
+      "readyMs": 1112.751220703125,
+      "paintMs": 78.60000002384186,
+      "cells": 25,
+      "inputFiles": 7000,
+      "jsGzipBytes": 93124,
+      "motion": [
+        {
+          "operation": "pan",
+          "issued": 90,
+          "renderer": "Canvas2D",
+          "gpu": null,
+          "acceleration": "unverified",
+          "draws": 90,
+          "instancesPerDraw": null,
+          "canvasRectsPerDraw": 172.5,
+          "fps": 60.009439688588834,
+          "p95IntervalMs": 16.899999976158142,
+          "p95CpuMs": 0.40000003576278687
+        },
+        {
+          "operation": "zoom",
+          "issued": 90,
+          "renderer": "Canvas2D",
+          "gpu": null,
+          "acceleration": "unverified",
+          "draws": 90,
+          "instancesPerDraw": null,
+          "canvasRectsPerDraw": 209.5,
+          "fps": 60.04182689257439,
+          "p95IntervalMs": 16.900000035762787,
+          "p95CpuMs": 0.40000003576278687
+        },
+        {
+          "operation": "zoom sweep",
+          "issued": 90,
+          "renderer": "Canvas2D",
+          "gpu": null,
+          "acceleration": "unverified",
+          "draws": 90,
+          "instancesPerDraw": null,
+          "canvasRectsPerDraw": 126.0111111111111,
+          "fps": 60.00134834442441,
+          "p95IntervalMs": 17,
+          "p95CpuMs": 0.3999999761581421
+        }
+      ]
+    },
+    {
+      "listenMs": 839.287353515625,
+      "readyMs": 943.80029296875,
+      "paintMs": 82.30000001192093,
+      "cells": 25,
+      "inputFiles": 7000,
+      "jsGzipBytes": 93124,
+      "motion": [
+        {
+          "operation": "pan",
+          "issued": 90,
+          "renderer": "Canvas2D",
+          "gpu": null,
+          "acceleration": "unverified",
+          "draws": 90,
+          "instancesPerDraw": null,
+          "canvasRectsPerDraw": 172.5,
+          "fps": 59.981129531800086,
+          "p95IntervalMs": 17.30000001192093,
+          "p95CpuMs": 0.40000003576278687
+        },
+        {
+          "operation": "zoom",
+          "issued": 90,
+          "renderer": "Canvas2D",
+          "gpu": null,
+          "acceleration": "unverified",
+          "draws": 90,
+          "instancesPerDraw": null,
+          "canvasRectsPerDraw": 209.5,
+          "fps": 60.0094396861771,
+          "p95IntervalMs": 17.30000001192093,
+          "p95CpuMs": 0.40000003576278687
+        },
+        {
+          "operation": "zoom sweep",
+          "issued": 90,
+          "renderer": "Canvas2D",
+          "gpu": null,
+          "acceleration": "unverified",
+          "draws": 90,
+          "instancesPerDraw": null,
+          "canvasRectsPerDraw": 126.0111111111111,
+          "fps": 59.981129531800086,
+          "p95IntervalMs": 17.30000001192093,
+          "p95CpuMs": 0.40000003576278687
+        }
+      ]
+    }
+  ]
+}

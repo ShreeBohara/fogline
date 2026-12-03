@@ -5,21 +5,28 @@ export interface Node {
   index: number | null;
   weight: number;
   children: Node[];
+  /** Number of drawable files in this territory. */
+  files: number;
+  /** A temporary alphabetic group of siblings with no corresponding Git directory. */
+  range?: { first: string; last: string; folders: boolean };
 }
 type Directory = Node & { dirs: Map<string, Directory> };
 function directory(name: string, path: string): Directory {
-  return { name, path, index: null, weight: 0, children: [], dirs: new Map() };
+  return { name, path, index: null, weight: 0, files: 0, children: [], dirs: new Map() };
 }
-export function tree(files: Files): Node {
+export function tree(files: Files, all = false, tempered = false): Node {
   const root = directory("", "");
   for (let i = 0; i < files.n; i++) {
-    const weight = files.lines[i] ?? 0;
-    if (weight <= 0 || ((files.flags[i] ?? 0) & 3) !== 0) continue;
+    const lines = files.lines[i] ?? 0;
+    const flags = files.flags[i] ?? 0;
+    if (lines <= 0 || (flags & (all ? 9 : 15)) !== 0) continue;
+    const weight = tempered ? Math.sqrt(lines) : lines;
     const path = files.path[i] ?? "";
     const parts = path.split("/");
     const name = parts.pop() ?? path;
     let parent = root;
     parent.weight += weight;
+    parent.files++;
     for (const part of parts) {
       let dir = parent.dirs.get(part);
       if (!dir) {
@@ -28,9 +35,10 @@ export function tree(files: Files): Node {
         parent.children.push(dir);
       }
       dir.weight += weight;
+      dir.files++;
       parent = dir;
     }
-    parent.children.push({ name, path, index: i, weight, children: [] });
+    parent.children.push({ name, path, index: i, weight, files: 1, children: [] });
   }
   return root;
 }
@@ -46,54 +54,154 @@ export interface Cell extends Rect {
   parent: Cell | null;
   header: number;
 }
-export function layout(root: Node, w: number, h: number): Cell[] {
-  const result: Cell[] = [];
-  function visit(node: Node, box: Rect, depth: number, parent: Cell | null) {
-    const header =
-      node.index === null && depth < 3 && box.w > 52 && box.h > 32 ? Math.min(23, box.h * 0.16) : 0;
-    const cell = { ...box, node, depth, parent, header };
-    if (depth) result.push(cell);
-    if (!node.children.length) return;
-    const pad = depth ? Math.min(2, box.w * 0.015, box.h * 0.015) : 0;
-    const children = node.children.slice().sort((a, b) => b.weight - a.weight);
-    const sums = [0];
-    for (const child of children) sums.push((sums.at(-1) ?? 0) + child.weight);
-    // Bisect at the nearest half-weight boundary, cutting the longer axis.
-    function split(start: number, end: number, r: Rect) {
-      if (end === start + 1) {
-        const child = children[start];
-        if (child) visit(child, r, depth + 1, depth ? cell : null);
+/** Group a wide, flat directory into disjoint slices of its sorted filenames.
+ * Groups only exist in the renderer. A camera link can revisit one without
+ * inventing paths or changing the repository tree used by search. */
+export function groupFiles(parent: Node): Node[] {
+  if (parent.children.length <= 48) return parent.children;
+  const groups: Node[] = [];
+  for (const folders of [true, false]) {
+    let siblings = parent.children.filter((n) => (n.index === null) === folders);
+    if (siblings.length <= 48) {
+      groups.push(...siblings);
+      continue;
+    }
+    if (folders && !parent.range) {
+      // Preserve the largest real directories as landmarks at every scope.
+      // Only the long tail of equally small siblings needs a range entrance.
+      const landmarks = siblings
+        .slice()
+        .sort((a, b) => b.weight - a.weight)
+        .slice(0, 16);
+      const known = new Set(landmarks);
+      groups.push(...landmarks);
+      siblings = siblings.filter((n) => !known.has(n));
+    }
+    function add(items: Node[], name?: string) {
+      if (items.length === 1) {
+        groups.push(...items);
         return;
       }
-      const base = sums[start] ?? 0;
-      const total = (sums[end] ?? 0) - base;
-      const target = base + total / 2;
-      let lo = start + 1,
-        hi = end - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if ((sums[mid] ?? 0) < target) lo = mid + 1;
-        else hi = mid;
-      }
-      if (lo > start + 1 && target - (sums[lo - 1] ?? 0) < (sums[lo] ?? 0) - target) lo--;
-      const fraction = ((sums[lo] ?? 0) - base) / total;
-      if (r.w >= r.h) {
-        const a = r.w * fraction;
-        split(start, lo, { ...r, w: a });
-        split(lo, end, { ...r, x: r.x + a, w: r.w - a });
-      } else {
-        const a = r.h * fraction;
-        split(start, lo, { ...r, h: a });
-        split(lo, end, { ...r, y: r.y + a, h: r.h - a });
-      }
+      const first = items[0]?.name ?? "",
+        last = items.at(-1)?.name ?? "";
+      groups.push({
+        name: name ?? rangeName(first, last, folders),
+        path: parent.path,
+        index: null,
+        files: items.reduce((n, c) => n + c.files, 0),
+        weight: items.reduce((n, c) => n + c.weight, 0),
+        children: items,
+        range: { first, last, folders },
+      });
     }
-    split(0, children.length, {
-      x: box.x + pad,
-      y: box.y + pad + (depth ? header : 0),
-      w: box.w - 2 * pad,
-      h: box.h - 2 * pad - (depth ? header : 0),
-    });
+    // Repeated filename stems make better landmarks than arbitrary slices:
+    // e.g. cpp-*, rust-* or test_python_*. Ignore the prefix common to every
+    // sibling, since a group that contains all its siblings would recurse.
+    const stem = (name: string) => name.match(/^[^._-]+[._-]/u)?.[0] ?? "";
+    const prefix = stem(siblings[0]?.name ?? "");
+    const shared = prefix && siblings.every((n) => n.name.startsWith(prefix)) ? prefix : "";
+    const buckets = new Map<string, Node[]>();
+    for (const n of siblings) {
+      const key = stem(n.name.slice(shared.length));
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(n);
+      else buckets.set(key, [n]);
+    }
+    const frequent = [...buckets]
+      .filter(
+        ([key, n]) =>
+          key && n.length < siblings.length && n.length >= Math.max(4, siblings.length / 48),
+      )
+      .sort((a, b) => b[1].length - a[1].length)
+      .slice(0, 12);
+    const grouped = new Set<Node>();
+    for (const [key, nodes] of frequent) {
+      for (const n of nodes) grouped.add(n);
+      add(nodes, `${shared}${key}*`);
+    }
+    const rest = siblings.filter((n) => !grouped.has(n));
+    if (rest.length <= 24) {
+      groups.push(...rest);
+      continue;
+    }
+    const width = Math.ceil(rest.length / 10);
+    for (let i = 0; i < rest.length; i += width) add(rest.slice(i, i + width));
   }
-  visit(root, { x: 0, y: 0, w, h }, 0, null);
+  return groups;
+}
+function rangeName(first: string, last: string, folders: boolean) {
+  if (first === last) return first;
+  // A shared "test_" or "graphify-" is already the district name. Surface
+  // the distinguishing words at its ends, keeping language codes readable.
+  const words = (name: string) =>
+    (folders ? name : name.replace(/\.[^.]+$/u, "")).split(/[._-]+/u).filter(Boolean);
+  const a = words(first),
+    b = words(last);
+  let i = 0;
+  while (i + 1 < a.length && i + 1 < b.length && a[i] === b[i]) i++;
+  return `${a[i] || first} – ${b[i] || last}`;
+}
+export function territoryCount(node: Node) {
+  const noun = (n: number, unit: string) =>
+    `${n.toLocaleString("en-US")} ${unit}${n === 1 ? "" : "s"}`;
+  return (
+    (node.range?.folders ? `${noun(node.children.length, "folder")} · ` : "") +
+    noun(node.files, "mapped file")
+  );
+}
+export function rootCell(root: Node, w: number, h: number): Cell {
+  return { x: 0, y: 0, w, h, node: root, depth: 0, parent: null, header: 0 };
+}
+/** A directory's rectangles never depend on camera position or colour. Only
+ * the visible cut is laid out; zooming into a district populates its children. */
+export function divide(parent: Cell, nodes: Node[]): Cell[] {
+  if (!nodes.length) return [];
+  const result: Cell[] = [];
+  const depth = parent.depth + 1;
+  const ordered = nodes.slice().sort((a, b) => b.weight - a.weight);
+  const sums = [0];
+  for (const node of ordered) sums.push((sums.at(-1) ?? 0) + node.weight);
+  function split(start: number, end: number, x: number, y: number, w: number, h: number) {
+    if (end === start + 1) {
+      const node = ordered[start];
+      if (!node) return;
+      const header =
+        node.index === null && !node.range ? Math.min(depth === 1 ? 31 : 25, h * 0.18) : 0;
+      result.push({ x, y, w, h, node, depth, parent: parent.depth ? parent : null, header });
+      return;
+    }
+    const base = sums[start] ?? 0,
+      total = (sums[end] ?? 0) - base,
+      target = base + total / 2;
+    let lo = start + 1,
+      hi = end - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if ((sums[mid] ?? 0) < target) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > start + 1 && target - (sums[lo - 1] ?? 0) < (sums[lo] ?? 0) - target) lo--;
+    const fraction = ((sums[lo] ?? 0) - base) / total;
+    if (w >= h) {
+      const a = w * fraction;
+      split(start, lo, x, y, a, h);
+      split(lo, end, x + a, y, w - a, h);
+    } else {
+      const a = h * fraction;
+      split(start, lo, x, y, w, a);
+      split(lo, end, x, y + a, w, h - a);
+    }
+  }
+  const pad = parent.depth
+    ? Math.min(parent.depth === 1 ? 4 : 2.5, parent.w * 0.035, parent.h * 0.035)
+    : 0;
+  split(
+    0,
+    ordered.length,
+    parent.x + pad,
+    parent.y + pad + parent.header,
+    parent.w - 2 * pad,
+    parent.h - 2 * pad - parent.header,
+  );
   return result;
 }

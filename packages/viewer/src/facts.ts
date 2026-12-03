@@ -2,6 +2,17 @@ import type { Bundle, Files } from "./bundle/data";
 
 const numbers = new Intl.NumberFormat("en-US");
 export const num = (n: number) => numbers.format(n);
+export function quantity(value: number, singular: string) {
+  return `${num(value)} ${singular}${value === 1 ? "" : "s"}`;
+}
+
+/** Keep a weak but positive signal distinct from a measured zero in compact labels. */
+export function evidencePoints(value: number): string {
+  if (value > 0 && value < 0.01) return "<1";
+  if (value > 0.99 && value < 1) return ">99";
+  return String(Math.round(value * 100));
+}
+
 export function survivingShare(files: Files, i: number): number | null {
   const agent = files.surviving_agent?.[i];
   const lines = files.lines[i] ?? 0;

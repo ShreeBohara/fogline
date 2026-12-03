@@ -1,0 +1,257 @@
+{
+  "defaults": {
+    "edit": 0.45,
+    "review": 0.35,
+    "halfLifeDays": 365
+  },
+  "repositories": [
+    {
+      "name": "codebaseqa",
+      "sha": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+      "files": 244,
+      "scored": 229,
+      "median_positive": 0.31462,
+      "max_positive": 0.317693,
+      "zero": 138,
+      "positive_without_human_record": 91,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 91,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 224,
+      "distinct_priorities": 82,
+      "unavailable_with_history_off": 244,
+      "sensitivity": [
+        {
+          "parameter": "edit",
+          "value": 0.25,
+          "rho": 0.898564,
+          "top4": 4,
+          "top10": 8
+        },
+        {
+          "parameter": "edit",
+          "value": 0.65,
+          "rho": 0.820836,
+          "top4": 4,
+          "top10": 8
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 0.898825,
+          "top4": 4,
+          "top10": 8
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 0.935307,
+          "top4": 4,
+          "top10": 9
+        }
+      ]
+    },
+    {
+      "name": "codegraph",
+      "sha": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+      "files": 1942,
+      "scored": 1903,
+      "median_positive": 0.077106,
+      "max_positive": 0.406775,
+      "zero": 1633,
+      "positive_without_human_record": 270,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 272,
+      "dated_edits_without_unsigned_survivors": 2,
+      "with_review_date": 0,
+      "ranked": 1868,
+      "distinct_priorities": 353,
+      "unavailable_with_history_off": 1942,
+      "sensitivity": [
+        {
+          "parameter": "edit",
+          "value": 0.25,
+          "rho": 0.992435,
+          "top4": 3,
+          "top10": 10
+        },
+        {
+          "parameter": "edit",
+          "value": 0.65,
+          "rho": 0.986488,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 0.997342,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 0.995842,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    },
+    {
+      "name": "graphify",
+      "sha": "f51d46c63d6280a5906277b29b118dc2dd119991",
+      "files": 1272,
+      "scored": 1263,
+      "median_positive": 0.310295,
+      "max_positive": 0.449624,
+      "zero": 861,
+      "positive_without_human_record": 402,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 402,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 1255,
+      "distinct_priorities": 310,
+      "unavailable_with_history_off": 1272,
+      "sensitivity": [
+        {
+          "parameter": "edit",
+          "value": 0.25,
+          "rho": 0.937742,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "edit",
+          "value": 0.65,
+          "rho": 0.912924,
+          "top4": 3,
+          "top10": 9
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 0.980027,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 0.993008,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    },
+    {
+      "name": "django",
+      "sha": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+      "files": 7102,
+      "scored": 5086,
+      "median_positive": 0.025515,
+      "max_positive": 0.449712,
+      "zero": 747,
+      "positive_without_human_record": 4339,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 4339,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 5006,
+      "distinct_priorities": 2527,
+      "unavailable_with_history_off": 7102,
+      "sensitivity": [
+        {
+          "parameter": "edit",
+          "value": 0.25,
+          "rho": 0.978963,
+          "top4": 4,
+          "top10": 9
+        },
+        {
+          "parameter": "edit",
+          "value": 0.65,
+          "rho": 0.966284,
+          "top4": 4,
+          "top10": 8
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 0.991173,
+          "top4": 4,
+          "top10": 9
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 0.993307,
+          "top4": 4,
+          "top10": 9
+        }
+      ]
+    }
+  ]
+}

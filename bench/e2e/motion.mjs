@@ -20,6 +20,13 @@ export function installDrawProbe() {
     return value;
   };
 
+  const fill = CanvasRenderingContext2D.prototype.fillRect;
+  CanvasRenderingContext2D.prototype.fillRect = function (...args) {
+    const phase = state.phase;
+    if (phase && this.canvas.classList.contains("map-interaction")) phase.fillRects++;
+    return fill.apply(this, args);
+  };
+
   if (typeof WebGL2RenderingContext !== "undefined") {
     const draw = WebGL2RenderingContext.prototype.drawArraysInstanced;
     WebGL2RenderingContext.prototype.drawArraysInstanced = function (...args) {
@@ -35,8 +42,47 @@ export function installDrawProbe() {
   }
 }
 
-export async function measureMotion(page) {
-  return page.evaluate(async () => {
+/** Follow a render-only range entrance, restore its camera from the URL, and
+ * navigate back. The grid deliberately uses public pointer hit testing. */
+export async function checkRangeNavigation(page) {
+  const canvas = page.locator(".map-interaction");
+  const box = await canvas.boundingBox();
+  const tip = page.getByRole("tooltip");
+  const original = new URL(page.url()).hash;
+  let entered = false;
+  for (const y of [0.14, 0.33, 0.53, 0.76, 0.9]) {
+    for (const x of [0.12, 0.3, 0.52, 0.71, 0.89]) {
+      const px = box.x + box.width * x;
+      const py = box.y + box.height * y;
+      await page.mouse.move(px, py);
+      if ((await tip.isVisible()) && (await tip.textContent()).includes("Zoom to range")) {
+        await page.mouse.dblclick(px, py, { delay: 80 });
+        entered = true;
+        break;
+      }
+    }
+    if (entered) break;
+  }
+  if (!entered) throw Error("Could not find an interactive range in the 50,000-file overview.");
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).has("camera"));
+  const camera = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("camera");
+  const route = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  if (route.has("folder") || route.has("file"))
+    throw Error("Double-click drilled past the selected range.");
+  if (!(Number(camera.split(",")[0]) > 1)) throw Error("Range click did not zoom.");
+  await page.reload();
+  await page.waitForFunction(() => window.__fogline?.ready);
+  const level = await page.getByLabel("Zoom level").textContent();
+  if (!(parseFloat(level) > 1)) throw Error("Range deep link lost the zoom level.");
+  await page.goBack();
+  await page.waitForFunction((hash) => location.hash === hash, original);
+  await page.waitForFunction(
+    () => document.querySelector('output[aria-label="Zoom level"]')?.textContent === "1×",
+  );
+}
+
+export async function measureMotion(page, fileCount) {
+  return page.evaluate(async (fileCount) => {
     const probe = window.foglineDrawProbe;
     const canvas = document.querySelector(".map-interaction");
     const panControl = document.querySelector('.map-controls button[aria-label="Zoom in"]');
@@ -54,12 +100,19 @@ export async function measureMotion(page) {
       const sorted = [...values].sort((a, b) => a - b);
       return sorted[Math.ceil(sorted.length * fraction) - 1];
     };
+    // The first frame can paint in Canvas while hardware WebGL initializes.
+    // Start the motion sample after that asynchronous choice settles.
+    while (!canvas.dataset.renderer) await nextFrame();
     const phases = [];
-    for (const operation of ["pan", "zoom"]) {
+    for (const operation of ["pan", "zoom", "zoom sweep"]) {
       reset.click();
       await nextFrame();
       await nextFrame();
-      const phase = { draws: [], instances: [] };
+      // Zoom in before panning so the bounded camera actually moves.
+      panControl.click();
+      await nextFrame();
+      await nextFrame();
+      const phase = { draws: [], instances: [], fillRects: 0 };
       const start = await nextFrame();
       probe.phase = phase;
       let issued = 0;
@@ -73,11 +126,21 @@ export async function measureMotion(page) {
             }),
           );
         } else {
+          // Traverse multiple semantic levels, then zoom back out. Alternate
+          // small movements separately to isolate steady wheel responsiveness.
+          const delta =
+            operation === "zoom sweep"
+              ? performance.now() - start < 750
+                ? -18
+                : 18
+              : issued % 2
+                ? 20
+                : -20;
           canvas.dispatchEvent(
             new WheelEvent("wheel", {
               ...center,
               cancelable: true,
-              deltaY: issued % 2 ? 20 : -20,
+              deltaY: delta,
             }),
           );
         }
@@ -98,8 +161,14 @@ export async function measureMotion(page) {
       if (instances.length && instances.length !== draws.length) {
         throw Error(`The fill backend changed during ${operation}.`);
       }
-      if (instances.length && instances.some((count) => count !== 7000)) {
-        throw Error(`WebGL submitted a different number of instances during ${operation}.`);
+      if (instances.some((count) => count <= 0 || count >= fileCount)) {
+        throw Error(`The overview submitted absent or unculled geometry during ${operation}.`);
+      }
+      const canvasRectsPerDraw = phase.fillRects / draws.length;
+      if (renderer === "Canvas2D" && (canvasRectsPerDraw < 1 || canvasRectsPerDraw >= fileCount)) {
+        throw Error(
+          `The Canvas overview submitted absent or unculled geometry during ${operation}.`,
+        );
       }
       const gpu = renderer === "WebGL2" ? probe.renderer : null;
       const software = /swiftshader|llvmpipe|software|basic render/i.test(gpu ?? "");
@@ -111,7 +180,8 @@ export async function measureMotion(page) {
         gpu,
         acceleration,
         draws: draws.length,
-        instancesPerDraw: instances[0] ?? null,
+        instancesPerDraw: instances.length ? Math.max(...instances) : null,
+        canvasRectsPerDraw,
         fps,
         p95IntervalMs: percentile(intervals, 0.95),
         p95CpuMs: percentile(
@@ -122,5 +192,5 @@ export async function measureMotion(page) {
     }
     reset.click();
     return phases;
-  });
+  }, fileCount);
 }

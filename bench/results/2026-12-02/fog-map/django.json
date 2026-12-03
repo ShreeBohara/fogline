@@ -1,0 +1,65 @@
+{
+  "scenario": "django",
+  "commit": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+  "platform": "darwin arm64",
+  "chromium": "159.0.8154.6",
+  "target": {
+    "djangoReadyMs": 8000,
+    "djangoCeilingMs": 15000,
+    "djangoSurvivingMs": 10000,
+    "sevenThousandFilesPaintMs": 500,
+    "interactionFps": 60,
+    "jsGzipBytes": 700000
+  },
+  "medianReadyMs": 2768.77587890625,
+  "medianPaintMs": 73.30000001192093,
+  "samples": [
+    {
+      "listenMs": 2859.52783203125,
+      "readyMs": 2952.188720703125,
+      "paintMs": 72.89999997615814,
+      "cells": 325,
+      "jsGzipBytes": 89504,
+      "survivingReadyMs": 3037.48876953125,
+      "sourceReadyMs": 3854.48876953125
+    },
+    {
+      "listenMs": 2683.92431640625,
+      "readyMs": 2768.77587890625,
+      "paintMs": 72.90000003576279,
+      "cells": 325,
+      "jsGzipBytes": 89504,
+      "survivingReadyMs": 2842.17578125,
+      "sourceReadyMs": 3640.875732421875
+    },
+    {
+      "listenMs": 2875.251708984375,
+      "readyMs": 2983.10400390625,
+      "paintMs": 89.60000002384186,
+      "cells": 325,
+      "jsGzipBytes": 89504,
+      "survivingReadyMs": 3067.904052734375,
+      "sourceReadyMs": 3866.904052734375
+    },
+    {
+      "listenMs": 2641.63671875,
+      "readyMs": 2727.094970703125,
+      "paintMs": 73.30000001192093,
+      "cells": 325,
+      "jsGzipBytes": 89504,
+      "survivingReadyMs": 2799.594970703125,
+      "sourceReadyMs": 3598.89501953125
+    },
+    {
+      "listenMs": 2669.890380859375,
+      "readyMs": 2757.4208984375,
+      "paintMs": 74.39999997615814,
+      "cells": 325,
+      "jsGzipBytes": 89504,
+      "survivingReadyMs": 2828.720947265625,
+      "sourceReadyMs": 3628.321044921875
+    }
+  ],
+  "medianSurvivingReadyMs": 2842.17578125,
+  "medianSourceReadyMs": 3640.875732421875
+}

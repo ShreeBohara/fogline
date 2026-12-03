@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { type Files, isFiles } from "../bundle/data";
-import { layout, tree } from "./layout";
+import { divide, groupFiles, rootCell, territoryCount, tree } from "./layout";
 
 const files: Files = {
   n: 4,
@@ -23,7 +23,9 @@ const files: Files = {
 it("keeps positive-area files without history and excludes binary and generated files", () => {
   const root = tree(files);
   expect(root.weight).toBe(40);
-  const cells = layout(root, 900, 500);
+  const district = divide(rootCell(root, 900, 500), root.children)[0];
+  if (!district) throw Error("Expected a district");
+  const cells = [district, ...divide(district, district.node.children)];
   expect(cells.map((c) => c.node.path)).toEqual(["src", "src/b.rs", "src/a.rs"]);
   const leaves = cells.filter((c) => c.node.index !== null);
   const areas = leaves.map((c) => c.w * c.h);
@@ -35,4 +37,51 @@ it("validates column lengths, integer values and language indexes, including pre
   expect(isFiles({ ...files, lang: [1, 0, -1, 0] }, 4)).toBe(false);
   expect(isFiles({ ...files, commits: [0, 1.5, 0, 0] }, 4)).toBe(false);
   expect(isFiles({ ...files, authors: [1] }, 4)).toBe(false);
+});
+
+it("keeps every flat-directory file in exactly one alphabetic range without changing its real path", () => {
+  const n = 50000;
+  const paths = Array.from({ length: n }, (_, i) => `file-${String(i).padStart(5, "0")}.ts`);
+  const root = tree({
+    ...files,
+    n,
+    path: paths,
+    lines: paths.map(() => 2),
+    flags: paths.map(() => 0),
+  });
+  const ids: number[] = [];
+  function visit(node: typeof root) {
+    if (node.index !== null) {
+      ids.push(node.index);
+      return;
+    }
+    const children = groupFiles(node);
+    expect(children.length).toBeLessThanOrEqual(48);
+    for (const child of children) visit(child);
+  }
+  visit(root);
+  expect(ids).toEqual(Array.from({ length: n }, (_, i) => i));
+  expect(root.children.length).toBe(n);
+  expect(groupFiles(root)[0]?.range?.first).toBe("file-00000.ts");
+});
+
+it("preserves major real folders while indexing wide directories by name", () => {
+  const paths = Array.from({ length: 90 }, (_, i) => `part-${String(i).padStart(2, "0")}/entry.ts`);
+  const weights = paths.map((_, i) => (i === 89 ? 180 : 2));
+  const root = tree({
+    ...files,
+    n: paths.length,
+    path: paths,
+    lines: weights,
+    flags: paths.map(() => 0),
+  });
+  const visible = groupFiles(root);
+  expect(visible.some((n) => n.path === "part-89" && !n.range)).toBe(true);
+  const group = visible.find((n) => n.range?.folders);
+  if (!group) throw Error("Expected a folder range");
+  expect(territoryCount(group)).toBe(
+    `${group.children.length} folders · ${group.files} mapped files`,
+  );
+  const names = visible.flatMap((n) => (n.range ? n.children.map((c) => c.path) : [n.path]));
+  expect(names.sort()).toEqual(root.children.map((n) => n.path).sort());
 });

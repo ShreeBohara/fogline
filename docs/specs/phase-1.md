@@ -182,7 +182,7 @@ The summary does not depend on `--jobs` unless timings are requested. `scan --js
 | `bytes` | Blob size |
 | `lines` | Number of line terminators, plus one if the file is not empty and does not end with one. −1 for binary files. Binary means what git means: a NUL byte in the first 8,000 bytes, or marked binary in `.gitattributes`. |
 | `lang` | From a table of file extensions and a few whole file names (`crates/fogline-core/src/classify.rs`); otherwise unknown. One extension has one language. |
-| `flags` | binary · generated (lockfiles by name, `*.min.*`, average line longer than 500 bytes) · vendored (`vendor/`, `third_party/`, `node_modules/` in the path) · symlink |
+| `flags` | binary · generated (lockfiles by name, `*.min.*`, average line longer than 500 bytes, or a `parser.c` beside `tree_sitter/parser.h`) · vendored (`vendor/`, `third_party/`, `node_modules/` in the path) · symlink |
 
 **History.** All commits reachable from HEAD.
 

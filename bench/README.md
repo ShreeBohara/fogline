@@ -97,3 +97,7 @@ one destination at a time. The whole-parent diff reports a rename to
 `alpha.sh` and an addition of `beta.sh`, so replay credits the second
 commit for `beta.sh`.
 [Recorded result](results/2026-12-02/line-origins.json) · [Git's rename lookup](https://github.com/git/git/blob/v2.52.0/blame.c#L1333-L1372)
+
+The Phase 4 map benchmark measures first paint and the surviving-line layer across five fresh process launches on pinned Django. [Measured intervals and reproduction command](results/2026-12-02/fog-map/README.md)
+
+The [evidence sensitivity analysis](results/2026-12-02/fog-map/evidence.md) measures which signals reach the map and how its suggested reading order changes across four pinned repositories.

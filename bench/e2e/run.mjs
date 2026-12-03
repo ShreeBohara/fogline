@@ -9,17 +9,17 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
-import { installDrawProbe, measureMotion } from "./motion.mjs";
+import { checkRangeNavigation, installDrawProbe, measureMotion } from "./motion.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const requireViewer = createRequire(new URL("../../packages/viewer/package.json", import.meta.url));
-const help = `Usage: cargo xtask bench e2e [--bin FILE] [--repo DIR | --django DIR | --synthetic-7000]
+const help = `Usage: cargo xtask bench e2e [--bin FILE] [--repo DIR | --django DIR | --synthetic-7000 | --synthetic-50000]
                            [--runs N] [--artifacts DIR] [--measure-origins] [--baseline-bin FILE]
 
 Uses the release binary in target/release by default. With no repository,
 creates a deterministic Git fixture. --django checks the pinned corpus SHA,
-does one warm-up run, and enforces the 15 s startup and 500 ms paint budgets.
---synthetic-7000 checks first paint and measures production pan and zoom draws.
+checks fresh process startup, the 10 s surviving-line frame and the 500 ms first paint.
+--synthetic-7000 and --synthetic-50000 measure first paint and production pan and zoom draws.
 Artifacts default to target/bench/e2e.`;
 const timeout = 30_000;
 const gzipBudget = 700_000;
@@ -32,6 +32,7 @@ function options() {
       repo: { type: "string" },
       django: { type: "string" },
       "synthetic-7000": { type: "boolean" },
+      "synthetic-50000": { type: "boolean" },
       "measure-origins": { type: "boolean" },
       runs: { type: "string" },
       artifacts: { type: "string" },
@@ -39,9 +40,13 @@ function options() {
     },
   });
   if (values.help) return null;
-  const largeFixture = !!values["synthetic-7000"];
-  if ([values.repo, values.django, largeFixture].filter(Boolean).length > 1) {
-    throw Error("Choose --repo, --django or --synthetic-7000.");
+  const largeFixture = values["synthetic-50000"] ? 50000 : values["synthetic-7000"] ? 7000 : 0;
+  if (
+    [values.repo, values.django, values["synthetic-7000"], values["synthetic-50000"]].filter(
+      Boolean,
+    ).length > 1
+  ) {
+    throw Error("Choose one of --repo, --django, --synthetic-7000 and --synthetic-50000.");
   }
   const runs = Number(values.runs ?? (values.django ? 5 : 3));
   if (!Number.isInteger(runs) || runs < 1 || runs > 25) throw Error("--runs must be 1 to 25.");
@@ -55,7 +60,7 @@ function options() {
     repo: values.django || values.repo ? resolve(relative, values.django ?? values.repo) : null,
     django: !!values.django,
     largeFixture,
-    measureOrigins: !!values["measure-origins"],
+    measureOrigins: !!values["measure-origins"] || !!values.django,
     artifacts: values.artifacts
       ? resolve(relative, values.artifacts)
       : join(target, "bench", "e2e"),
@@ -87,10 +92,10 @@ async function makeFixture(repo, largeFixture) {
   git(repo, ["-c", "init.templateDir=", "init", "-q"], env);
   git(repo, ["symbolic-ref", "HEAD", "refs/heads/main"], env);
   if (largeFixture) {
-    for (let group = 0; group < 70; group++) {
+    for (let group = 0; group < largeFixture / 100; group++) {
       const dir = join(repo, "src", `group-${String(group).padStart(2, "0")}`);
       await mkdir(dir, { recursive: true });
-      const count = group === 69 ? 99 : 100;
+      const count = group === largeFixture / 100 - 1 ? 99 : 100;
       await Promise.all(
         Array.from({ length: count }, (_, index) =>
           writeFile(
@@ -118,7 +123,7 @@ async function makeFixture(repo, largeFixture) {
   git(repo, ["add", "."], env);
   git(repo, ["commit", "-qm", "Create synthetic map fixture"], env);
   const changed = largeFixture ? "src/group-00/file-000.js" : "src/alpha.js";
-  const added = largeFixture ? "src/group-69/file-099.js" : "src/delta.js";
+  const added = largeFixture ? `src/group-${largeFixture / 100 - 1}/file-099.js` : "src/delta.js";
   await writeFile(join(repo, changed), "// Synthetic agent-attributed change\n", { flag: "a" });
   await writeFile(join(repo, added), "// Synthetic added file\n".repeat(29));
   git(repo, ["add", "."], env);
@@ -215,62 +220,62 @@ function allowed(url, base) {
   return (
     path === "" ||
     /^assets\/[\w.-]+$/.test(path) ||
-    /^bundle\/(manifest|files|timeline|run|surviving)\.json$/.test(path)
+    /^bundle\/(manifest|files|timeline|run|surviving|structure)\.json$/.test(path) ||
+    /^bundle\/source\/(0|[1-9]\d*)\.json$/.test(path)
   );
 }
 
 async function testFixture(page, manifest) {
-  const canvas = page.getByLabel(/Repository treemap/);
+  const canvas = page.locator(".map-interaction");
   const painted = page.locator(".map-stage");
-  const live = manifest.options.live_origins;
-  const share = page.getByRole("button", {
-    name: live ? "3 Surviving-line share" : /1 (Agent-attributed|Estimated added-line) share/,
-  });
-  const churn = page.getByRole("button", { name: /Churn/ });
-  assert.equal(await share.getAttribute("aria-pressed"), "true", "fixture opens on agent share");
+  const layers = page.getByRole("combobox", { name: "Map layer" });
+  await layers.selectOption("fog");
+  await layers.blur();
+  await nextPaint(page);
   const baseline = await painted.screenshot();
   await page.keyboard.press("2");
-  await page.getByText("Commits per file · log scale").waitFor();
-  assert.equal(await churn.getAttribute("aria-pressed"), "true", "key 2 selects churn");
+  assert.equal(await layers.inputValue(), "churn");
   await nextPaint(page);
   assert(!(await painted.screenshot()).equals(baseline), "changing layers repaints the map");
-  await page.keyboard.press(live ? "3" : "1");
-  await page
-    .locator(".legend")
-    .getByText(
-      live
-        ? "Agent-attributed share of surviving lines"
-        : /Estimated (agent-attributed )?share of added lines/,
-    )
-    .waitFor();
+  await page.keyboard.press("4");
   await nextPaint(page);
-  assert((await painted.screenshot()).equals(baseline), "the default layer restores the baseline");
+  assert((await painted.screenshot()).equals(baseline), "restoring evidence restores the map");
 
   const box = await canvas.boundingBox();
   assert(box, "map canvas is visible");
   const tooltip = page.getByRole("tooltip");
+  // The top header is a real fixture directory. At this same screen point
+  // the opened folder has different children, so two activations overshoot.
+  const header = { x: box.x + 12, y: box.y + 10 };
+  await page.mouse.move(header.x, header.y);
+  const directory = await tooltip.locator("strong").textContent();
+  assert(directory.endsWith("/"), "fixture exposes a directory header");
+  await page.mouse.dblclick(header.x, header.y, { delay: 80 });
+  const route = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  assert.equal(route.get("folder"), directory.slice(0, -1), "double-click opens one folder");
+  assert.equal(route.get("file"), null, "double-click leaves source closed");
+  await page.goBack();
+  await nextPaint(page);
   let path;
   for (const y of [0.21, 0.36, 0.52, 0.68, 0.83]) {
     for (const x of [0.18, 0.32, 0.48, 0.64, 0.81]) {
       const point = { x: box.x + box.width * x, y: box.y + box.height * y };
       await page.mouse.move(point.x, point.y);
       if (await tooltip.isVisible()) {
-        path = await tooltip.locator("strong").textContent();
-        await page.mouse.click(point.x, point.y);
+        const label = await tooltip.locator("strong").textContent();
+        if (label.endsWith("/")) continue;
+        path = label;
+        await page.mouse.dblclick(point.x, point.y, { delay: 80 });
         break;
       }
     }
     if (path) break;
   }
   assert(path?.startsWith("src/") || path?.startsWith("tests/"), "hover shows a fixture file path");
-  await page.getByRole("heading", { name: "File details" }).waitFor();
-  assert.equal(await page.locator(".filepath").textContent(), path);
-  if (live) {
-    const details = page.locator(".details");
-    for (const label of ["Agent-attributed lines", "Bot lines", "Unsigned lines"]) {
-      assert(await details.getByText(label, { exact: true }).isVisible());
-    }
-  }
+  const details = page.getByRole("complementary", { name: "File details" });
+  await details.getByRole("region", { name: "Source lines" }).waitFor();
+  await details.getByRole("button", { name: "Evidence", exact: true }).click();
+  assert.equal(await details.locator(".filepath").textContent(), path);
   await page.getByRole("button", { name: "Close file details" }).click();
 
   await page.getByRole("button", { name: /About this data/ }).click();
@@ -357,7 +362,7 @@ async function sample(browser, config, repo, screenshot = null) {
         })),
       }));
       assert(timing.cells > 0, "the renderer drew cells");
-      if (config.largeFixture) assert.equal(timing.cells, 7000);
+
       const bundleEnd = Math.max(
         ...["manifest", "files", "timeline"].map((name) => {
           const url = new URL(`bundle/${name}.json`, base).href;
@@ -367,18 +372,49 @@ async function sample(browser, config, repo, screenshot = null) {
         }),
       );
       const manifest = await manifestResponse?.json();
+      if (config.largeFixture) assert.equal(manifest.totals.files, config.largeFixture);
       let survivingReadyMs;
       if (
         manifest?.options.live_origins &&
         (config.measureOrigins || (!config.repo && !config.largeFixture))
       ) {
-        await page
-          .locator(".legend")
-          .getByText("Agent-attributed share of surviving lines")
-          .waitFor();
+        if (manifest.options.structure) {
+          // The fog remains the default. Measure a real provenance frame by
+          // selecting it as soon as its columns arrive, then waiting for paint.
+          await page.waitForFunction(() => window.__fogline?.origins === true);
+          await page.getByRole("combobox", { name: "Map layer" }).selectOption("surviving");
+        } else {
+          await page
+            .locator(".legend")
+            .getByText("Agent-attributed share of surviving lines")
+            .waitFor();
+        }
         await nextPaint(page);
         survivingReadyMs =
           (await page.evaluate(() => performance.timeOrigin + performance.now())) - startedAt;
+      }
+      let sourceReadyMs;
+      if (config.django && manifest?.options.source && config.measureOrigins) {
+        // Exercise the real per-line gutter too. Uniform overview counts
+        // cannot supply the commit ID of a selected physical source line.
+        const fileView = new URL(base);
+        fileView.hash = new URLSearchParams({
+          file: "django/db/models/base.py",
+          line: "382",
+          layer: "surviving",
+        });
+        await page.goto(fileView.href);
+        await page.getByRole("button", { name: "Line 382, Unsigned", exact: true }).waitFor();
+        await nextPaint(page);
+        sourceReadyMs =
+          (await page.evaluate(() => performance.timeOrigin + performance.now())) - startedAt;
+        if (screenshot) {
+          await page.screenshot({
+            path: join(config.artifacts, "source.png"),
+            animations: "disabled",
+          });
+        }
+        await page.getByRole("button", { name: "Close file details" }).click();
       }
       if (screenshot) {
         await page.screenshot({ path: join(config.artifacts, screenshot), animations: "disabled" });
@@ -387,7 +423,14 @@ async function sample(browser, config, repo, screenshot = null) {
           await testFixture(page, manifest);
         }
       }
-      const motion = config.largeFixture ? await measureMotion(page) : null;
+      const motion = config.largeFixture ? await measureMotion(page, config.largeFixture) : null;
+      const jsGzipBytes = (
+        await Promise.all(
+          [...scripts.values()].map(async (response) => gzipSync(await response.body()).length),
+        )
+      ).reduce((sum, bytes) => sum + bytes, 0);
+      assert(jsGzipBytes > 0 && jsGzipBytes <= gzipBudget, `JS gzip budget: ${jsGzipBytes} bytes`);
+      if (config.largeFixture === 50000) await checkRangeNavigation(page);
       assert.equal(
         await page.evaluate(() => window.foglineReadyEvents.length),
         1,
@@ -399,19 +442,15 @@ async function sample(browser, config, repo, screenshot = null) {
         "all viewer requests stay in the served asset and bundle paths",
       );
       assert.equal(errors.length, 0, "no uncaught page errors");
-      const jsGzipBytes = (
-        await Promise.all(
-          [...scripts.values()].map(async (response) => gzipSync(await response.body()).length),
-        )
-      ).reduce((sum, bytes) => sum + bytes, 0);
-      assert(jsGzipBytes > 0 && jsGzipBytes <= gzipBudget, `JS gzip budget: ${jsGzipBytes} bytes`);
       return {
         listenMs,
         readyMs: timing.origin + timing.at - startedAt,
         paintMs: timing.paintedAt - bundleEnd,
         cells: timing.cells,
+        inputFiles: manifest.totals.files,
         jsGzipBytes,
         ...(survivingReadyMs === undefined ? {} : { survivingReadyMs }),
+        ...(sourceReadyMs === undefined ? {} : { sourceReadyMs }),
         ...(motion ? { motion } : {}),
       };
     });
@@ -429,7 +468,8 @@ function median(values) {
 async function run(config) {
   const temp = await mkdtemp(join(tmpdir(), "fogline-e2e-"));
   try {
-    const repo = config.repo ?? join(temp, config.largeFixture ? "fixture-7000" : "fixture");
+    const repo =
+      config.repo ?? join(temp, config.largeFixture ? `fixture-${config.largeFixture}` : "fixture");
     if (!config.repo) await makeFixture(repo, config.largeFixture);
     const commit = git(repo, ["rev-parse", "HEAD"]);
     if (config.django) {
@@ -452,10 +492,6 @@ async function run(config) {
         binary: config.baseline,
         measureOrigins: false,
       };
-      if (config.django) {
-        await sample(browser, { ...config, measureOrigins: false }, repo);
-        if (baselineConfig) await sample(browser, baselineConfig, repo);
-      }
       const screenshot = config.repo ? "repository.png" : "fixture.png";
       const samples = [];
       const baselineSamples = [];
@@ -472,7 +508,7 @@ async function run(config) {
           : config.repo
             ? "repository"
             : config.largeFixture
-              ? "synthetic-7000"
+              ? `synthetic-${config.largeFixture}`
               : "fixture",
         commit,
         platform: `${process.platform} ${process.arch}`,
@@ -480,6 +516,7 @@ async function run(config) {
         target: {
           djangoReadyMs: 8000,
           djangoCeilingMs: 15_000,
+          djangoSurvivingMs: 10_000,
           sevenThousandFilesPaintMs: 500,
           interactionFps: 60,
           jsGzipBytes: gzipBudget,
@@ -497,6 +534,9 @@ async function run(config) {
       }
       if (samples.every((sample) => sample.survivingReadyMs !== undefined)) {
         result.medianSurvivingReadyMs = median(samples.map((sample) => sample.survivingReadyMs));
+      }
+      if (samples.every((sample) => sample.sourceReadyMs !== undefined)) {
+        result.medianSourceReadyMs = median(samples.map((sample) => sample.sourceReadyMs));
       }
       await writeFile(
         join(config.artifacts, "measurements.json"),
@@ -518,10 +558,17 @@ async function run(config) {
         );
       }
       if (config.largeFixture) {
-        for (const operation of ["pan", "zoom"]) {
+        for (const operation of ["pan", "zoom", "zoom sweep"]) {
           const phases = samples.map((sample) =>
             sample.motion.find((phase) => phase.operation === operation),
           );
+          if (config.largeFixture === 50000) {
+            assert(
+              median(phases.map(({ fps }) => fps)) >= 55 &&
+                median(phases.map(({ p95IntervalMs }) => p95IntervalMs)) <= 33.4,
+              `The 50,000-file ${operation} missed the 60 Hz motion budget (55 draws/s, 33.4 ms p95).`,
+            );
+          }
           console.log(
             `${operation}: ${median(phases.map(({ fps }) => fps)).toFixed(1)} actual draws/s median, ` +
               `${phases[0].draws}/${phases[0].issued} draws/inputs in the first sample, ` +
@@ -530,7 +577,7 @@ async function run(config) {
         }
         assert(
           result.medianPaintMs <= 500,
-          "The 7,000-file fixture exceeded the 500 ms first-frame target",
+          "The synthetic fixture exceeded the 500 ms first-frame target",
         );
       }
       console.log(`Artifacts: ${config.artifacts}`);
@@ -539,7 +586,20 @@ async function run(config) {
           samples.every(({ readyMs }) => readyMs <= 15_000),
           "Django exceeded the 15 s startup ceiling",
         );
-        assert(result.medianPaintMs <= 500, "Django exceeded the 500 ms first-frame target");
+        assert(
+          samples.every(({ paintMs }) => paintMs <= 500),
+          "Django exceeded the 500 ms first-frame target",
+        );
+        assert(
+          samples.every(({ survivingReadyMs }) => survivingReadyMs <= 10_000),
+          "Django exceeded the 10 s line-colour target",
+        );
+        if (result.medianSourceReadyMs !== undefined) {
+          assert(
+            samples.every(({ sourceReadyMs }) => sourceReadyMs <= 10_000),
+            "Django exceeded 10 s to the code reader's first attributed frame",
+          );
+        }
       }
     } finally {
       await browser.close();
