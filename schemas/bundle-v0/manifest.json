@@ -1,0 +1,284 @@
+{
+  "$defs": {
+    "Engine": {
+      "description": "The engine that made the bundle.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "signatures": {
+          "description": "The version of the table of agent signatures.",
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "signatures"
+      ],
+      "type": "object"
+    },
+    "Head": {
+      "description": "The commit that was scanned.",
+      "properties": {
+        "committed_at": {
+          "description": "Its committer's date, in seconds since 1970.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "ref": {
+          "description": "The branch HEAD was on, or null when HEAD was detached.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha": {
+          "description": "Its full id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha",
+        "ref",
+        "committed_at"
+      ],
+      "type": "object"
+    },
+    "Link": {
+      "description": "Another file of the bundle.",
+      "properties": {
+        "href": {
+          "description": "Its name, relative to the manifest.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 of its bytes, in lowercase hexadecimal.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "href",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Options": {
+      "description": "How the numbers were made.",
+      "properties": {
+        "diff": {
+          "description": "The diff that counted the lines of history.",
+          "type": "string"
+        },
+        "history": {
+          "description": "`all`, or `none` when history was not read.",
+          "type": "string"
+        },
+        "renames": {
+          "description": "How alike a deleted file and an added file have to be to count as\none renamed file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "history",
+        "diff",
+        "renames"
+      ],
+      "type": "object"
+    },
+    "Repo": {
+      "description": "The repository and the commit that was scanned.",
+      "properties": {
+        "head": {
+          "$ref": "#/$defs/Head"
+        },
+        "name": {
+          "description": "The name of the repository's folder.",
+          "type": "string"
+        },
+        "object_format": {
+          "description": "`sha1` or `sha256`.",
+          "type": "string"
+        },
+        "shallow": {
+          "type": "boolean"
+        },
+        "submodules_skipped": {
+          "description": "Submodule entries at HEAD, which are not files and are left out.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "head",
+        "object_format",
+        "shallow",
+        "submodules_skipped"
+      ],
+      "type": "object"
+    },
+    "SignatureTotals": {
+      "description": "What the commits that carry one signature add up to.",
+      "properties": {
+        "added": {
+          "description": "An estimate, as for [`Totals::added_agent`].",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commits": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "The signature's id in the table of spec section 5.4.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "commits",
+        "added"
+      ],
+      "type": "object"
+    },
+    "Totals": {
+      "description": "What the repository adds up to. With history not read, every number\nabout history is 0, and `options.history` says why.",
+      "properties": {
+        "added": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "added_agent": {
+          "description": "Estimates: all the lines of a commit go to the commit's class.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "added_automation": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "binary_files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "by_signature": {
+          "description": "Each signature that decided a commit's class, in the order of the\ntable. A commit with the marks of two agents counts for both.",
+          "items": {
+            "$ref": "#/$defs/SignatureTotals"
+          },
+          "type": "array"
+        },
+        "commits": {
+          "description": "Every commit HEAD can reach, merges included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commits_agent": {
+          "description": "At least this many commits are agent-attributed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commits_automation": {
+          "description": "Commits made by bots, with no mark of an agent.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deleted": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lines": {
+          "description": "The lines of the files that are not binary.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "merge_commits": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "binary_files",
+        "lines",
+        "commits",
+        "merge_commits",
+        "commits_agent",
+        "commits_automation",
+        "added",
+        "added_agent",
+        "added_automation",
+        "deleted",
+        "by_signature"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`manifest.json`: what was scanned and how, what it adds up to, and the\ncaveats that come with the numbers. It names the other files with a\nchecksum of each, so a reader can tell when files from two scans were\nmixed up.",
+  "properties": {
+    "caveats": {
+      "description": "The ids of the caveats that apply, in the order of spec section 5.2.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "engine": {
+      "$ref": "#/$defs/Engine"
+    },
+    "files": {
+      "$ref": "#/$defs/Link"
+    },
+    "options": {
+      "$ref": "#/$defs/Options"
+    },
+    "repo": {
+      "$ref": "#/$defs/Repo"
+    },
+    "schema": {
+      "const": "fogline.bundle/0",
+      "description": "[`SCHEMA`]."
+    },
+    "timeline": {
+      "$ref": "#/$defs/Link"
+    },
+    "totals": {
+      "$ref": "#/$defs/Totals"
+    }
+  },
+  "required": [
+    "schema",
+    "engine",
+    "repo",
+    "options",
+    "totals",
+    "caveats",
+    "files",
+    "timeline"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

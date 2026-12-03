@@ -103,6 +103,19 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
+  schema-drift:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain pinned in rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Check generated bundle schemas and types
+        run: cargo run --locked --quiet --package xtask -- schema --check
+
   viewer:
     name: viewer
     runs-on: ubuntu-latest

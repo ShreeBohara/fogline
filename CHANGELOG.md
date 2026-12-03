@@ -22,6 +22,10 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - The engine carries a file's history across renames: what happened to a file under an earlier name counts for the name it has at HEAD. It also has one list of the caveats that a scan's numbers come with, and decides which of them apply to a scan. Neither changes what `fogline scan` prints. The bundle will hold both.
 - `fogline scan --out <folder>` writes the bundle that the viewer will read: `manifest.json` (the commit, the options, the totals, the caveats, and checksums for the files and timeline), `files.json` (one column per fact, one entry per file), `timeline.json` (monthly totals) and `run.json` (how long each step took, and on what kind of machine). With the same inputs, the manifest, files and timeline have identical bytes for every `--jobs` setting. The scan publishes the four files together to a new or empty folder outside the repository. For a non-bare repository, pass a work-tree path when writing a bundle. A bundle names no author.
 
+- `fogline scan --json` writes the bundle manifest to stdout. `--timings` adds the scan timings and history worker count to stderr. Both work with `--out`.
+
+- `cargo xtask schema` generates JSON schemas from the Rust bundle types and TypeScript types for the viewer. CI checks both outputs for drift.
+
 ### Fixed
 
 - A user's or a machine's git attributes file no longer changes which files a scan counts as binary.

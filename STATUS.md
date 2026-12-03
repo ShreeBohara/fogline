@@ -2,19 +2,17 @@
 
 Where Fogline stands and what comes next. Whoever finishes a piece of work updates this file in the same pull request. It is written by hand, so check it against git and GitHub (the commands are in `AGENTS.md`). History is not kept here: see the pull requests, `CHANGELOG.md` and `docs/adr/`.
 
-Last updated 2026-11-30.
+Last updated 2026-12-02.
 
 ## Now
 
-Phase 1 has a working Git scan through task 3.5 on main. PR 15 adds the first part of 3.6, writing the four bundle files for a completed scan. The revised writer stages the files beside the destination and accepts a new or empty directory outside the repository. For a non-bare repository, a scan that writes a bundle must start in the work tree.
-
-PR 15 now incorporates the maintainer handoff from main. PRs 12–14 are independent dependency updates. PR 13 resolves clap and clap_builder to 4.6.10; its seven-day dependency window ends December 1 at 1:41 p.m. Pacific.
+PR 15 landed the bundle writer at `c6b34a8` after all 15 hosted checks passed. The task 3.6 follow-up adds `scan --json`, `--timings`, and the schemas and TypeScript types generated from the Rust bundle types. The black-box writer and CLI tests and `cargo xtask schema --check` passed locally.
 
 ## Next
 
-1. Verify all hosted checks on the revised PR 15 head, then seek its squash-merge approval.
-2. Review the separate changes for CLI output, bundle schemas and drift checks.
-3. Record the pinned Django scan and viewer measurements in the phase report.
+1. Review the CLI output, generated schemas and hosted checks for this follow-up.
+2. Review the pinned scan benchmark and scan semantics ADR, then the renderer comparison and local viewer.
+3. Verify the integrated candidate before the first release.
 
 ## Later: the ten phases
 
@@ -35,10 +33,10 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-- PR-specific merge decisions, starting with the corrected writer after its CI completes.
+- Approval to merge the CLI/schema PR after hosted CI passes. Review the dependency PRs separately.
 - The final package name, npm bootstrap and trusted publishers, repository settings, and v1 tags.
 - The engine gate requires the maintainer’s Rust review and no-notes walkthrough.
 
 ## Open questions
 
-Can the M3 effort and release evidence satisfy the mandatory engine gates? The pinned Django timings will inform the performance review.
+Can the maintainer verify the M3 effort and complete the no-notes walkthrough?

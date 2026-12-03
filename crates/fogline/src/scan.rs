@@ -31,6 +31,8 @@ pub fn run(
     history: HistoryChoice,
     jobs: Option<usize>,
     out: Option<&Path>,
+    json: bool,
+    timings: bool,
 ) -> Result<(), Failure> {
     let clock = Instant::now();
     let started_at = SystemTime::now();
@@ -54,38 +56,72 @@ pub fn run(
     let read = clock.elapsed();
 
     let mut text = summary(&found, &files, history.as_ref());
-    if let Some(dir) = out {
-        let bundle = bundle::build(&found, &files, history.as_ref());
-        let built = clock.elapsed();
-        // The commits whose lines were read: none when history was not.
+    let build_start = clock.elapsed();
+    let bundle = (out.is_some() || json).then(|| bundle::build(&found, &files, history.as_ref()));
+    let finished = clock.elapsed();
+
+    if out.is_some() || timings {
+        // Only non-merge commits are sent to the history workers.
         let commits_to_diff = history.as_ref().map_or(0, |read| {
             read.commits
                 .iter()
                 .filter(|commit| !commit.is_merge())
                 .count()
         });
-        let run = bundle::Run {
-            started_at: started_at
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |since| since.as_secs() as i64),
-            host: bundle::Host {
-                os: env::consts::OS,
-                arch: env::consts::ARCH,
-                cores: thread::available_parallelism().map_or(1, NonZero::get) as u64,
-            },
-            git: found.git.to_string(),
-            jobs: jobs as u64,
-            processes: history::processes(commits_to_diff, jobs) as u64,
-            timings_ms: bundle::Timings {
-                discover: milliseconds(discovered),
-                files: milliseconds(listed - discovered),
-                history: history.as_ref().map_or(0, |_| milliseconds(read - listed)),
-                bundle: milliseconds(built - read),
-                total: milliseconds(built),
-            },
+        let processes = history::processes(commits_to_diff, jobs) as u64;
+        let measured = bundle::Timings {
+            discover: milliseconds(discovered),
+            files: milliseconds(listed - discovered),
+            history: history.as_ref().map_or(0, |_| milliseconds(read - listed)),
+            bundle: bundle
+                .as_ref()
+                .map_or(0, |_| milliseconds(finished - build_start)),
+            total: milliseconds(finished),
         };
-        out::write(&dir, &bundle, &run.to_json())?;
-        text.push_str(&format!("  bundle    written to {}\n", shown(&dir)));
+        if timings {
+            let workers = if processes == 1 {
+                "git process"
+            } else {
+                "git processes"
+            };
+            text.push_str(&format!(
+                "  timings   discover {} ms, files {} ms, history {} ms, bundle {} ms, total {} ms \
+                 ({} {workers} for history)\n",
+                measured.discover,
+                measured.files,
+                measured.history,
+                measured.bundle,
+                measured.total,
+                grouped(processes),
+            ));
+        }
+        if let (Some(dir), Some(bundle)) = (out, &bundle) {
+            let run = bundle::Run {
+                started_at: started_at
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |since| since.as_secs() as i64),
+                host: bundle::Host {
+                    os: env::consts::OS,
+                    arch: env::consts::ARCH,
+                    cores: thread::available_parallelism().map_or(1, NonZero::get) as u64,
+                },
+                git: found.git.to_string(),
+                jobs: jobs as u64,
+                processes,
+                timings_ms: measured,
+            };
+            out::write(&dir, bundle, &run.to_json())?;
+            text.push_str(&format!("  bundle    written to {}\n", shown(&dir)));
+        }
+    }
+
+    if json && let Some(bundle) = bundle {
+        io::stdout()
+            .lock()
+            .write_all(&bundle.manifest)
+            .map_err(|err| {
+                Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
+            })?;
     }
 
     // The summary is a message for a person, so it goes to stderr. stdout is

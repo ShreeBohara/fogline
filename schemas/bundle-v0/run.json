@@ -1,0 +1,112 @@
+{
+  "$defs": {
+    "Host": {
+      "description": "The machine, as Rust names it.",
+      "properties": {
+        "arch": {
+          "description": "Such as `x86_64` or `aarch64`.",
+          "type": "string"
+        },
+        "cores": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "os": {
+          "description": "Such as `linux`, `macos` or `windows`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "arch",
+        "cores"
+      ],
+      "type": "object"
+    },
+    "Timings": {
+      "description": "How long each step of the run took, in milliseconds.",
+      "properties": {
+        "bundle": {
+          "description": "Making the other three files of the bundle.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discover": {
+          "description": "Finding the repository and the commit.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Listing the files and counting their lines.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "history": {
+          "description": "Reading the history: 0 when it was not read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "description": "From the start until the bundle was made. Writing it is not\nincluded.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "discover",
+        "files",
+        "history",
+        "bundle",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`run.json`: how one run went. The only file of the bundle that is\nallowed to differ from one scan to the next. It names no person and no\nmachine: the system, the processor and the number of cores only.",
+  "properties": {
+    "git": {
+      "description": "The version of git that read the repository.",
+      "type": "string"
+    },
+    "host": {
+      "$ref": "#/$defs/Host"
+    },
+    "jobs": {
+      "description": "The number of git processes the scan was allowed to use for\nhistory (`--jobs`).",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "processes": {
+      "description": "How many it used, which is fewer when there are fewer commits to\nread. 0 when history was not read.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "started_at": {
+      "description": "When the scan started, in seconds since 1970.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "timings_ms": {
+      "$ref": "#/$defs/Timings"
+    }
+  },
+  "required": [
+    "started_at",
+    "host",
+    "git",
+    "jobs",
+    "processes",
+    "timings_ms"
+  ],
+  "title": "Run",
+  "type": "object"
+}

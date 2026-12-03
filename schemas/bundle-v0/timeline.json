@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "`timeline.json`: what each month added up to, for the sparkline in the\nviewer's header. Columns of equal length again.",
+  "properties": {
+    "added": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "added_agent": {
+      "description": "An estimate, as for [`Totals::added_agent`].",
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "bucket": {
+      "description": "Always `month`.",
+      "type": "string"
+    },
+    "commits": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "commits_agent": {
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "t": {
+      "description": "The months that have at least one commit, as `YYYY-MM`, oldest\nfirst. A commit belongs to the month of its author date, in UTC.\nMonths with no commit are left out, so a commit with a wild date\ncannot make the file huge.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "bucket",
+    "t",
+    "commits",
+    "commits_agent",
+    "added",
+    "added_agent"
+  ],
+  "title": "Timeline",
+  "type": "object"
+}
