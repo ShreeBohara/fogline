@@ -1,15 +1,16 @@
 # Django map startup
 
-Five fresh Fogline processes opened the full pinned Django repository with Chromium 159.0.8154.6 on an Apple M3 Pro. Each sample used a fresh browser context at 1400 × 900 CSS pixels. The run used Git 2.52.0, a release build, and the local checkout of `codex/fog-map` with the four-repository import and tablet/phone navigation fixes, based on `c5293bb`. No Fogline result cache was used. The OS file cache was uncontrolled.
+Five fresh Fogline processes opened the full pinned Django repository with Chromium 159.0.8154.6 on an Apple M3 Pro. Each sample used a fresh browser context at 1400 × 900 CSS pixels. The run used Git 2.52.0, a release build, and the local checkout of `codex/fog-map` at `c7d1070` used for the sixth independent visit. No Fogline result cache was used. The OS file cache was uncontrolled.
 
 | Measured interval | Median | Slowest |
 |---|---:|---:|
-| Command start to map ready event | 2,889 ms | 3,442 ms |
-| Last core bundle response to first painted map | 88 ms | 90 ms |
-| Command start to selected surviving-line layer painted | 2,969 ms | 3,536 ms |
-| Command start to attributed code visible at `django/db/models/base.py:382` | 3,768 ms | 4,351 ms |
+| Command start to map ready event | 2,752 ms | 3,090 ms |
+| Last core bundle response to first painted map | 89 ms | 96 ms |
+| Command start to selected surviving-line layer painted | 2,830 ms | 3,177 ms |
+| Command start to attributed code visible at `django/db/models/base.py:382` | 3,628 ms | 3,993 ms |
+| Command start to distinct commit-author colours visible at that line | 3,662 ms | 4,027 ms |
 
-The initial map shows understanding evidence. The harness selects the surviving-line layer as soon as the columns arrive and waits two animation frames. It then follows a deep link to line 382 and waits for its real source row and class to paint. All measurements use the actual browser running the embedded release. The command fails if any Django trial exceeds 500 ms from data arrival to first paint or 10 s from spawn to either provenance frame. [Per-run values, corpus pin and JS size](django.json)
+The initial map shows understanding evidence. The harness selects the surviving-line layer as soon as the columns arrive and waits two animation frames. It then follows a deep link to line 382 and waits for its real source row and class to paint. It switches to commit-author mode, waits for a painted frame, and checks that visible rows have distinct computed gutter colours. It switches to commit-author mode, waits for a painted frame, and checks that visible rows have distinct computed gutter colours. All measurements use the actual browser running the embedded release. The command fails if any Django trial exceeds 500 ms from data arrival to first paint or 10 s from spawn to any of the three provenance frames. [Per-run values, corpus pin and JS size](django.json)
 
 The scan found no recognized agent or bot signatures anywhere in the reachable history at this Django revision. All surviving lines therefore belong to unsigned commits. Each file’s share can be computed exactly from the inventory and the complete set of commit classes, without enumerating each line’s origin. Opening a text file still traces each line to its actual origin commit. Repositories with mixed signature classes take the full replay for overview counts. The Django numbers measure the uniform-class case.
 
@@ -38,3 +39,16 @@ The other three pinned repositories require the full replay for overview colours
 | [codebaseqa](codebaseqa.json) | 206 ms | 57 ms | 410 ms |
 
 To repeat one row, run `node bench/e2e/run.mjs --repo bench/repos/codegraph --measure-origins --runs 3`, substituting the repository directory.
+
+## Generated parsers in Codegraph
+
+At the pinned Codegraph revision, the four largest generated `parser.c` files account for **81.11%** of the area of a raw line-count treemap. The inventory recognizes five generated parsers in total, with 2,737,985 lines between them. The opening map excludes all five. If the visitor chooses to include generated and vendored files, the five parsers together receive **10.56%** of the layout weight under square-root sizing. Folder headers, padding and borders also use pixels on the rendered map.
+
+| Repository | Tracked entries | Mapped by default | Mapped including generated and vendor |
+|---|---:|---:|---:|
+| CodebaseQA | 244 | 224 | 229 |
+| Codegraph | 1,942 | 1,868 | 1,903 |
+| Django | 7,102 | 5,006 | 5,086 |
+| Graphify | 1,272 | 1,255 | 1,263 |
+
+Run `node bench/map-scope.mjs` after building the release CLI. It reads each pinned inventory and uses the production viewer’s directory weights. Empty, binary and linked entries remain available in the file list or search.
