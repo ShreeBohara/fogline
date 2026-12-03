@@ -9,6 +9,9 @@ use std::ops::Range;
 use super::Error;
 
 pub(super) const ARGS: &[&str] = &[
+    // Git 2.25 predates diff.relative and rejects --no-relative.
+    "-c",
+    "diff.relative=false",
     "diff-tree",
     "--stdin",
     "--always",
@@ -29,7 +32,6 @@ pub(super) const ARGS: &[&str] = &[
     "--no-textconv",
     "--no-color",
     "--text",
-    "--no-relative",
     "--submodule=short",
     "--ignore-submodules=none",
     "--diff-algorithm=myers",
