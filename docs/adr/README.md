@@ -5,7 +5,7 @@ One page per decision that would be expensive to reverse: what was decided, what
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-repository-name-versions-conventions.md) | Repository, name, versions and conventions | Accepted |
-| [0003](0003-map-renderer.md) | Renderer for the first map | Proposed |
+| [0003](0003-map-renderer.md) | Renderer for the first map | Accepted |
 | [0005](0005-scan-semantics-bundle-v0.md) | Scan semantics and bundle v0 | Accepted |
 
 Still to be written in Phase 1 (section numbers refer to the [Phase 1 spec](../specs/phase-1.md)):

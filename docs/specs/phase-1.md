@@ -1,6 +1,6 @@
 # Phase 1 spec — reset and tracer bullet
 
-Status: in progress; milestone M1 (the skeleton) is built, M2 (distribution) has reached the name lock, task 2.5, and M3 (the scan) is built through task 3.6, including bundle output and the generated schema · Written 2026-11-15 · Implements the [plan](../plan.md) §8, Phase 1 · Working name: **Fogline**
+Status: scan-to-map implementation under review · Updated 2026-12-02 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Fogline**
 
 How to read this:
 
@@ -50,7 +50,7 @@ Rows marked ⟲ change something the plan said.
 
 | What | Needed by | Notes |
 |---|---|---|
-| Decide the name | Task 2.5, before anything is published | npm and crates.io names are effectively permanent. Findings in §3.2. |
+| Release name | Decided 2026-12-02 | Fogline. See §3.2. |
 | Create the public GitHub repository | Task 1.1 | |
 | npm: an account with 2FA, the scope, the first publish, the trusted publishers | Task 2.6 | npm sets up a trusted publisher from an existing package's settings page, so the first publish of each package is done by hand. No long-lived token is ever stored. |
 | crates.io first publish | Task 7.3 (SHOULD) | Per the crates.io RFC, a trusted publisher can only be added after one manual publish. |
@@ -67,7 +67,7 @@ Checked on 2026-11-15.
 | Same-name things | A SaaS consultancy called Fogline Group; 27 GitHub repositories, all at zero stars | Nothing found in one search |
 | Fit | Matches the visual: unknown code drawn as fog | Literal: a map of one's "ken", the range of what one knows |
 
-Fogline stays unless a `.dev` domain turns out to matter. The npm scope `@fogline` could not be checked without an account. If it is taken, the platform packages use unscoped names.
+The maintainer chose Fogline as the final name on 2026-12-02. The npm scope `@fogline` could not be checked without an account. If it is taken, the platform packages use unscoped names.
 
 ---
 
@@ -114,9 +114,9 @@ STATUS.md              where the work stands and what comes next, updated with e
 
 Toolchain: Rust 1.100.0 (edition 2024), Node 26 LTS, pnpm 12, TypeScript 7, Vite 8, React 19.3, Vitest 5, Playwright 1.65, Biome 2.6.
 
-The scan uses clap for its CLI, serde and serde_json for the bundle encoding, sha2 for its checksums and thiserror for typed errors. The developer-only schema command enables the optional schemars feature. Rust dependencies are pinned in `Cargo.lock`.
+The scan uses clap for its CLI, serde and serde_json for the bundle encoding, sha2 for its checksums and thiserror for typed errors. The developer-only schema command enables the optional schemars feature. Rust dependencies are pinned in `Cargo.lock`. The loopback server uses Hyper for HTTP/1, hyper-util to adapt Tokio sockets, http-body-util for immutable response bodies, Tokio for loopback I/O and getrandom for a new URL token. Playwright tests the built viewer in Chromium.
 
-Building without Node works: the binary then embeds the stub page, which says the viewer was not built.
+A Rust-only build supports `scan` and `version`. Build the viewer before compiling a binary that supports `open` and `export`.
 
 ---
 
@@ -135,7 +135,7 @@ scan options (accepted by open and export too):
   --history <all|none>    default all
   --jobs <n>              1 to 64; default min(cores, 12)
 global options:
-  --quiet   --verbose   --color <auto|always|never>   --timings
+  --timings               add scan timing details to stderr
 ```
 
 Rules:
@@ -144,9 +144,9 @@ Rules:
 2. Progress and messages go to stderr. stdout carries only data that was asked for (`--json`, `version`).
 3. Exit codes: `0` success · `1` unexpected failure · `2` usage error, including a `PATH` that does not exist or is not a folder · `3` not a git repository, no commits yet, or a partial clone that lacks objects the scan needs · `4` git not found, or older than 2.25.
 4. The scan never writes inside the repository, writes nowhere at all unless `--out` is given, and makes no network requests. Tests enforce all three (§7).
-5. `open` prints the URL, opens the default browser unless `--no-browser` or the `CI` variable is set, and serves until Ctrl-C.
+5. `open` prints the map URL on stderr, opens the default browser unless `--no-browser` or the `CI` variable is set, and serves until Ctrl-C. With `--json`, stdout carries a single object with the string field `url`.
 6. An error says what happened and what to do next. Example: `fogline: /tmp/x is not inside a git repository. Run it from a project folder, or pass a path.`
-7. `--out <dir>` writes the bundle (§5.5) to a new or empty folder outside the scanned work tree, Git directory and shared Git directory. Symbolic links and case-insensitive names are resolved before the containment check. For a non-bare repository, pass a path in the work tree with `--out` so the scan knows which work tree to protect. An invalid destination or a scan started in a non-bare Git directory exits with 2 before reading the files and history. The scan stages the four files in a temporary folder beside the destination and publishes them together. A completed bundle stays intact if you give its folder to a later scan. Use a new folder for that scan. The summary ends with `bundle    written to <folder>`.
+7. `--out <dir>` writes the bundle (§5.5) to a new or empty folder outside the scanned work tree, Git directory and shared Git directory. Symbolic links and case-insensitive names are resolved before the containment check. For a non-bare repository, pass a path in the work tree with `--out` so the scan knows which work tree to protect. An invalid destination or a scan started in a non-bare Git directory exits with 2 before reading the files and history. The scan stages the four files in a temporary folder beside the destination and publishes them together. A completed bundle stays intact if you give its folder to a later scan. Use a new folder for that scan. The summary ends with `bundle    written to <folder>`. Export uses the same destination checks and stages the compiled site and bundle together.
 
 Illustrative output of `fogline` on a large repository with no agent signatures:
 
@@ -221,7 +221,7 @@ A file's *agent-attributed share* is the added lines from agent-attributed commi
 | `signatures_undercount` | Agents that leave no signature are invisible here. Read commit counts as "at least". | History was read |
 | `added_not_surviving` | Shares count lines added over history, not the lines that survive today. Line-level tracking comes in a later version. | History was read |
 | `merges_have_no_stats` | Changes made while resolving merges are not counted. A file that a merge commit added has no history. | The history has a merge commit |
-| `renames_by_similarity` | A file keeps its history through a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. | History was read |
+| `renames_by_similarity` | A file keeps its history through a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break. | History was read |
 | `shallow_clone` | This clone holds only part of the history. | The clone is shallow |
 | `lossy_paths` | Some paths are not valid UTF-8 and were converted. | Such a path is among the files or in the history |
 | `attributes_from_work_tree` | This git is older than 2.41, so which files count as binary follows the `.gitattributes` in the work tree, not the one in the commit. | The git is older than 2.41 |
@@ -424,7 +424,7 @@ Rules:
 - `run.json` holds `started_at` (seconds since 1970), `host` (`os`, `arch` and `cores`, as Rust names them), `git` (its version), `jobs` (the setting), `processes` (the git processes that read the history, never more than the commits to read, and 0 without history), and `timings_ms` for `discover`, `files`, `history`, `bundle` and `total` (until the bundle was made; writing it is not included). It names no person and no machine.
 - No remote URL (it can hold credentials) and no author names or emails (bundles get published).
 - `cargo xtask schema` derives one JSON Schema 2020-12 document per bundle file from the Rust types through the `bundle-schema` feature, and writes them under `schemas/bundle-v0/`. It translates those schemas into the viewer's `packages/viewer/src/bundle/generated.ts`. The release binary builds without the feature. `cargo xtask schema --check`, `cargo xtask ci` and the `schema-drift` job fail when the schemas or TypeScript types are stale.
-- The viewer checks the `schema` string and the column lengths and shows a clear error on mismatch.
+- The viewer checks the format, fixed relative file links, column lengths and referenced data before showing the map. It verifies both SHA-256 digests when Web Crypto is available, including on localhost and HTTPS. Plain HTTP on a non-loopback host supports the structural checks only.
 
 ### 5.6 Local server
 
@@ -440,6 +440,7 @@ Rules:
 - A request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` gets 403. This blocks DNS-rebinding attacks from web pages.
 - GET and HEAD only. No CORS headers. `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and a Content-Security-Policy that allows same-origin resources and `blob:` workers only.
 - The static export uses the same relative URLs, so the viewer has one data path.
+- The CLI uses Hyper’s HTTP/1 server on a current-thread Tokio runtime and `getrandom` for each run’s token. The handler dispatches a fixed set of paths directly. A general-purpose router added a dependency outside the repository’s existing license allowlist. At build time it embeds the compiled viewer’s index and supported assets with `include_bytes!`. Published binaries require a successful viewer build. The desktop launcher calls the platform’s default URL opener. Set `FOGLINE_REQUIRE_VIEWER=1` to make the build fail if the viewer assets are missing.
 
 ### 5.7 Viewer v0
 
@@ -449,20 +450,20 @@ MUST:
 2. Draw a treemap. Area is lines; generated and binary files are left out of the area. Directories are nested groups, labeled on the top two levels. A file's label appears once its cell is large enough.
 3. Two layers, on keys `1` and `2`: agent-attributed share, and churn (commits, log scale). It starts on the first; if the repository has no agent-attributed commits it starts on churn and says why.
 4. Pan, zoom about the cursor, double-click a directory to zoom to it, `0` to reset.
-5. Hover shows path, lines, share, commits and last change. Click pins a side panel with the same facts and a copy-path button.
+5. Hover shows path, lines, share, commits and last change. Click pins a side panel with the same facts and a copy-path button. Opening or closing it preserves the map’s zoom and the centered file when the layout permits.
 6. Header: repository name, short SHA, files, lines, commits scanned, and "at least N agent-attributed commits".
 7. "About this data" lists every caveat in the manifest in plain language, one click away at all times.
 8. A legend with units, a colorblind-safe ramp, a distinct "no data" color, and light or dark from the OS setting.
 9. `window.__fogline.ready` and a `fogline:ready` event, for tests and benchmarks.
+10. Provide a keyboard-accessible file table with the same facts and selection as the map. When a page change disables the focused paging button, move focus to the first file on the new page. The default ordering surfaces the files with the most agent-attributed added lines. When history was skipped, show that state and label history metrics as unavailable.
 
-SHOULD: a table of the 20 files with the most agent-attributed lines, which is also the accessible alternative to the map; the monthly sparkline; layer and focus in the URL.
+SHOULD: the monthly sparkline, included in the current viewer. Persistent layer and focus URLs arrive with the Phase 4 gallery. A fresh local scan creates a new token each time.
 
 LATER: code view, search, time slider, dependency edges, the design system.
 
 Engineering rules:
 
-- The renderer sits behind one interface (`mount`, `setData`, `setColors`, `flyTo`, `pick`, `destroy`), so the spike candidates and the final choice are interchangeable.
-- [ADR-0003](../adr/0003-map-renderer.md) proposes WebGL2 instanced fills and browser-shaped Canvas 2D labels. The production viewer owns camera, selection and file facts and can fall back to Canvas 2D fills if WebGL2 is unavailable or lost.
+- The spike uses a shared adapter interface for setup, data, colors, camera, picking and cleanup. The production map owns its layout, selection and camera. WebGL2 supplies instanced fills and Canvas 2D supplies labels and fallback fills.
 - Camera state lives outside React.
 - The page requests nothing except its own assets and the bundle. A Playwright assertion checks it.
 - Styling is one hand-written stylesheet with tokens as custom properties under a `.fogline` root. The styling system for an embeddable viewer is a Phase 4 decision.
@@ -504,7 +505,7 @@ Each task ends with a check that is a command or an observable fact.
 |---|---|---|
 | 0.1 ✓ | Clone v1 fresh into a folder iCloud does not sync, and start this repository outside iCloud too. | Done 2026-11-15: the clone is clean and at `9b6fdd8` |
 | 0.2 | Toolchain: Node 26, pnpm 12, and rustup's Rust first on PATH | `node -v` → v26; `rustc -V` → 1.100.0 |
-| 0.3 | Close out v1: tag `v1.0.0` at `263ce72` (2026-02-19) and `v1.1.0` at `9b6fdd8` (2026-10-27), and publish a GitHub release. Keep the demo running. | `gh release view v1.1.0 -R ShreeBohara/codebaseqa` |
+| 0.3 ✓ | Close out v1: tag `v1.0.0` at `263ce72` (2026-02-19) and `v1.1.0` at `9b6fdd8` (2026-10-27), and publish a GitHub release. Keep the demo running. | `gh release view v1.1.0 -R ShreeBohara/codebaseqa` |
 
 ### M1 · Skeleton — 1 day
 
@@ -526,7 +527,7 @@ The riskiest part goes first, while the binary is still trivial.
 | 2.2 ✓ | `scripts/npm-pack.mjs`: artifacts in, six publishable folders out. It checks that versions match, sets the executable bit, and runs `version` on the host's binary. | `node scripts/npm-pack.mjs --dry-run`, and `node --test scripts/npm-pack.test.mjs` |
 | 2.3 ✓ | CI job `pack-smoke` on the five runners: build, pack, install the tarballs into an empty project, run `npx fogline version` | Green on all five |
 | 2.4 ✓ | `release.yml` (§8) with a dry-run mode | A dry run yields five binaries, six npm tarballs, and five archives with their checksums |
-| 2.5 | **Name lock** (maintainer). Rename the repository if needed. `repository.url` is written once, in `npm/fogline/package.json`, and the pack script copies it into every package. | — |
+| 2.5 ✓ | **Name lock** (maintainer). Rename the repository if needed. `repository.url` is written once, in `npm/fogline/package.json`, and the pack script copies it into every package. | — |
 | 2.6 | Bootstrap. The maintainer publishes 0.0.1 by hand from the tarballs of a dry run, then adds a trusted publisher to each of the six packages: this repository, the workflow `release.yml`, the environment `npm`. Tag `v0.0.2`; CI publishes with no token. The publisher setting expires unless a publish succeeds within two days. | `npm view fogline@0.0.2 dist.attestations` is present; the release smoke job is green on five runners |
 | 2.7 | ADR-0004: distribution | Merged |
 
@@ -540,17 +541,17 @@ The riskiest part goes first, while the binary is still trivial.
 | 3.4 ✓ | Attribution: signature table, matcher, classification, per-signature totals; verify the pending signatures | Every mark has a fixture commit; v1 at `f857867` gives 17 of 51 |
 | 3.5 ✓ | Carry history across renames to the current path; caveat registry | The rename cases in fixture F3: both renamed files have the history that `git log --follow` finds for them |
 | 3.6 ✓ | Bundle writer, schema export, TypeScript types, drift check, `scan --out`, `--json`, `--timings` | Two scans give identical bytes in every file but `run.json` |
-| 3.7 | `cargo xtask bench scan` over `bench/corpus.toml` | Django scans in 5 s or less (target) |
-| 3.8 | ADR-0005: scan semantics and bundle v0 | Merged |
+| 3.7 ✓ | `cargo xtask bench scan` over `bench/corpus.toml` | Django scans in 5 s or less (target) |
+| 3.8 ✓ | ADR-0005: scan semantics and bundle v0 | Merged |
 
 ### M4 · Renderer spike — 2 days, hard stop
 
 | # | Task | Check |
 |---|---|---|
-| 4.1 | `cargo xtask synth`: seeded synthetic bundles at 5,000, 50,000 and 200,000 files | Same seed, same bytes |
-| 4.2 | Harness: shared loading, scripted camera path, metric capture | Runs headed and headless |
-| 4.3 | Candidates A, B and C behind the renderer interface | Each draws the 50,000-file bundle |
-| 4.4 | Measure, decide, write ADR-0003 | Table, screenshots and decision recorded |
+| 4.1 ✓ | `cargo xtask synth`: seeded synthetic bundles at 5,000, 50,000 and 200,000 files | Same seed, same bytes |
+| 4.2 ✓ | Harness: shared loading, scripted camera path, metric capture | Runs headed and headless |
+| 4.3 ✓ | Candidates A, B and C behind the renderer interface | Each draws the 50,000-file bundle |
+| 4.4 ✓ | Measure, decide, write ADR-0003 | Table, screenshots and decision recorded |
 
 ### M5 · Viewer and serving — 2 days
 
@@ -589,7 +590,7 @@ The riskiest part goes first, while the binary is still trivial.
 | Contract (black box) | Runs the binary named by `FOGLINE_BIN` on each fixture and compares the bundle with a golden file. Also: exit codes, stdout and stderr discipline, determinism, and "the repository is byte-for-byte unchanged after a scan". The golden bundles of F1, F2 and F3 are in `tests/contract/`, and `FOGLINE_BLESS=1 cargo test -p fogline --test contract` writes them again. Only the engine's version, and the caveat that a git older than 2.41 adds, may differ from them. |
 | Differential | The parallel workers against one `git log --numstat` process; the line counts against a counter that reads the blobs; the line statistics against the smallest possible change, computed from both versions of each changed file: git may count more, by the same number of lines on both sides (§5.2), and on the fixtures it counts not one more, except on the large file; each file's history across its renames against a second implementation that reads the commits oldest first, and on fixtures F1 and F3 against `git log --follow` for that file. Git follows a file into a copy too, which the scan does not detect, so that comparison holds only where no file starts as a copy. |
 | Viewer unit (Vitest) | Bundle decoding, hierarchy building, color scales, formatters |
-| Viewer end-to-end (Playwright, Chromium on Linux) | A fixture bundle served by the real binary: the ready event, cells drawn, tooltip, layer switch, caveats listed, no outside requests, one screenshot baseline |
+| Viewer end-to-end (Playwright, Chromium on Linux) | The static golden bundle checks ready, WebGL2 and Canvas 2D, theme and keyboard interaction, camera resize, paging focus, bad bundles and request boundaries. A Git fixture scanned by the release binary checks ready, drawn cells, layer switching, tooltip, caveats and the JavaScript budget. |
 | Launcher (`node:test`) | Platform table, missing package message, exit code and signal pass-through |
 | Pack script (`node:test`) | The version source, the generated manifests, missing binaries, a wrong version or target in the host's binary, the refusal to write into a folder that has files, a checkout reached through a symlink, and the five targets repeated in the workflows and `deny.toml` |
 | Pack smoke, release smoke | §8 |
@@ -650,7 +651,7 @@ The job installs one exact build of git: the package `1:2.25.1-1ubuntu3`, which 
 6. `github-release` — a pre-release with the archives and checksums.
 7. `smoke` ×5 — on clean runners: `npx --yes fogline@<version> version`, then a fixture scan from M3. It retries while the registry catches up, each time with an empty npm cache, so an install made too early is not reused.
 
-The binary does not embed the viewer yet, so there is no viewer build here. Task 5.2 adds it as the first step.
+Native packaging jobs build the viewer before compiling the binary and require the built assets. The npm tarball smoke uses the installed launcher to verify a real scan as well as the version.
 
 If the smoke job fails after publishing, deprecate that version on npm and fix forward.
 
@@ -721,7 +722,7 @@ Facts this section relies on, checked today:
 
 **Timebox.** Two days in total. If candidate A's coordinate mapping does not render correctly within three hours, record that and drop it.
 
-**Output.** The [private comparison](../../packages/viewer/spike/README.md) includes raw Chrome timings, screenshots and a [historical Django spike comparison](../../packages/viewer/spike/results/2026-11-30/django.json). [ADR-0003](../adr/0003-map-renderer.md) records the renderer recommendation.
+**Output.** The [renderer comparison](../../packages/viewer/spike/README.md) includes raw Chrome timings, screenshots and a [historical Django spike comparison](../../packages/viewer/spike/results/2026-11-30/django.json). [ADR-0003](../adr/0003-map-renderer.md) records the choice of WebGL2 rectangles with Canvas 2D labels.
 
 ---
 
@@ -860,7 +861,7 @@ Budgets for this phase (all targets):
 - [ ] The viewer draws the map with both layers, tooltip, side panel and the caveat list; Playwright is green.
 - [ ] ADR-0001 to ADR-0005 are merged: repository and conventions, engine language, renderer, distribution, scan semantics and bundle.
 - [ ] The phase report is written. The plan is updated wherever reality diverged.
-- [ ] v1 is tagged and its demo still works.
+- [x] CodebaseQA v1 is tagged and its demo served the existing chat and indexed README on 2026-12-02. [v1.1.0 release](https://github.com/ShreeBohara/codebaseqa/releases/tag/v1.1.0)
 
 ---
 

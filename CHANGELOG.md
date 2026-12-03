@@ -6,7 +6,10 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
-- `cargo xtask synth` generates deterministic renderer benchmark bundles. The private renderer spike compares three adapters and records its recommendation in ADR-0003.
+- `fogline open` and `fogline [PATH]` scan into memory and serve the embedded map on a private loopback URL. `fogline export` writes the same site and scan bundle to a new or empty folder outside the repository.
+- The viewer shows estimated agent-attributed line share, churn, file details and scan caveats. It includes a keyboard-accessible file table, light and dark themes and a Canvas 2D fallback when WebGL2 is unavailable.
+
+- `cargo xtask synth` generates deterministic renderer benchmark bundles. The comparison measures three adapters, and ADR-0003 records the choice of WebGL2 with Canvas 2D labels.
 
 - Repository skeleton: a Rust workspace (`fogline`, `fogline-core`, `fogline-testkit`, `xtask`) and the viewer package.
 - `fogline version`, with `--json` for the build target, the build commit and the git found on the machine.
@@ -31,6 +34,8 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - `cargo xtask bench scan` reports warm release scan timings on four pinned local repositories. ADR-0005 records the scan semantics and bundle v0 contract.
 
 ### Fixed
+
+- Opening or closing file details preserves the map’s zoom. Keyboard navigation keeps focus in the file table when the focused paging button becomes disabled.
 
 - A user's or a machine's git attributes file no longer changes which files a scan counts as binary.
 - A scan no longer takes minutes on a repository that holds huge generated files. Lines were counted with the smallest possible diff, and nothing bounds the time git needs to find that one: on codegraph, where four commits regenerate parser files of up to 1,200,000 lines, a scan took about four minutes. Lines are now counted with git's default diff, which gives up a search that gets expensive, and the same scan takes 2.5 s. The totals are a little higher for it, by 1.4% of the added lines over Django's history.

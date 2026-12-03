@@ -4,15 +4,26 @@ Fogline maps which parts of a codebase have evidence that a person understands t
 
 Coding agents now write code faster than people can read it. Fogline is meant to make that gap visible, then help close it with tours and exercises whose answers come from the repository's own tests and history, never from a language model. The reasoning and the research behind it are in the [plan](docs/plan.md).
 
-> **Status: pre-alpha.** Nothing here is usable yet. Phase 1, a first map of any git repository, is being built; its scope is in the [Phase 1 spec](docs/specs/phase-1.md). "Fogline" is a working name. Where the work stands and what comes next: [STATUS.md](STATUS.md). Agents working on the code start with [AGENTS.md](AGENTS.md).
+> **Status: pre-alpha.** Phase 1 provides a local map of the files in a git repository. Its scope is in the [Phase 1 spec](docs/specs/phase-1.md).
+
+## v0.1 quickstart
+
+Once v0.1.0 is published, run this from a Git work tree with npm and Git 2.25 or newer installed.
+
+```bash
+npx --yes fogline@0.1.0
+```
+
+Fogline scans the repository and opens its map in your default browser. Choose **About this data** to see the scan’s caveats. Press Ctrl-C in the terminal to stop serving. To try the map before publication, follow the source build below.
 
 ## What exists today
 
 | Piece | State |
 |---|---|
 | `fogline version` | Works. Prints the version, or build and environment details with `--json`. |
-| `fogline scan` | Finds the repository from any folder inside it, bare and shallow repositories included, and prints a summary: how many files, lines and binary files HEAD has, and how many commits, merges and added and deleted lines its history has. The lines are counted the way `git log --numstat` counts them. History is read by several git processes at once (`--jobs`), and the result does not depend on how many; `--history none` skips it. It says how many commits are agent-attributed, as "at least" a number, and which tools left their mark on them. With `--out <folder>` it also writes the bundle, the files the viewer will read: to a new or empty folder outside the repository. For a non-bare repository, pass a work-tree path when writing a bundle. `--json` prints the manifest to stdout. `--timings` adds scan timings and the history worker count to the summary on stderr. It does not draw a map yet. Each thing that can go wrong has its own exit code: 3 for no repository, no commits, or a partial clone that lacks what the scan needs (a scan never downloads), 4 for git missing or older than 2.25. |
-| Viewer | A shell that looks for a bundle and reports what it found. There is no map yet. |
+| `fogline scan` | Finds the repository from any folder inside it, bare and shallow repositories included, and prints a summary: how many files, lines and binary files HEAD has, and how many commits, merges and added and deleted lines its history has. The lines are counted the way `git log --numstat` counts them. History is read by several git processes at once (`--jobs`), and the result does not depend on how many; `--history none` skips it. It says how many commits are agent-attributed, as "at least" a number, and which tools left their mark on them. With `--out <folder>` it also writes the bundle, the files the viewer will read: to a new or empty folder outside the repository. For a non-bare repository, pass a work-tree path when writing a bundle. `--json` prints the manifest to stdout. `--timings` adds scan timings and the history worker count to the summary on stderr. Each thing that can go wrong has its own exit code: 3 for no repository, no commits, or a partial clone that lacks what the scan needs (a scan never downloads), 4 for git missing or older than 2.25. |
+| `fogline [PATH]` or `fogline open [PATH]` | Opens a local treemap with estimated agent-attributed share, churn, file details, an accessible file table and the scan’s caveats. `--no-browser` leaves the URL on stderr. `--json` also prints it on stdout. Ctrl-C stops serving. |
+| `fogline export [PATH] --out <folder>` | Writes the viewer and its bundle together outside the repository. Serve the exported folder with any static HTTP server. |
 | npm launcher | Finds the binary for the machine and runs it. It is tested, and nothing is published to npm yet. |
 | Test kit | Builds small git repositories that have the same commit ids on every machine. |
 
@@ -20,13 +31,13 @@ Coding agents now write code faster than people can read it. Fogline is meant to
 
 You need git, [rustup](https://rustup.rs) (it installs the Rust version pinned in `rust-toolchain.toml`), and, for the viewer and the npm packaging, Node 26 with pnpm.
 
-Run everything CI runs:
+Run the local CI checks, including a native package install:
 
 ```bash
 cargo xtask ci
 ```
 
-Its last step installs the packed binary into an empty project, which needs the npm registry. Use `cargo xtask schema` to regenerate the bundle schemas and viewer types after changing the Rust bundle types.
+The first browser run installs the pinned Chromium build. On Linux, install its system dependencies once with `pnpm --filter @fogline/viewer exec playwright install --with-deps chromium`. CI runs a browser against both the static bundle and the actual CLI. Its final step installs the packed binary into an empty project and scans a fixture, which needs the npm registry.
 
 Leave out everything that needs Node:
 
@@ -34,7 +45,17 @@ Leave out everything that needs Node:
 cargo xtask ci --skip-viewer
 ```
 
-Try the binary:
+Build the viewer before compiling the map-enabled binary from source. The resulting binary embeds the assets and runs without Node. A Rust-only build supports scan and version.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter @fogline/viewer run build
+cargo run -p fogline -- open .
+```
+
+After installing a local tarball in a test project, use `npm exec --no -- fogline open . --no-browser --json` to read the server URL from stdout. The separator sends Fogline’s flags to the installed CLI.
+
+Inspect the binary version:
 
 ```bash
 cargo run -p fogline -- version --json

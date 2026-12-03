@@ -104,6 +104,39 @@ fn check_empty(dir: &Path) -> Result<(), Failure> {
 /// destination keeps the rename on one filesystem. Failed staging leaves
 /// the destination untouched and the temporary directory cleans itself up.
 pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
+    publish(dir, |stage| write_bundle(stage, bundle, run))
+}
+
+pub fn write_export(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
+    publish(dir, |stage| {
+        for &(name, _, bytes) in crate::viewer::ASSETS {
+            let target = stage.join(name);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(target, bytes)?;
+        }
+        let data = stage.join("bundle");
+        fs::create_dir(&data)?;
+        write_bundle(&data, bundle, run)
+    })
+}
+
+fn write_bundle(stage: &Path, bundle: &Bundle, run: &[u8]) -> io::Result<()> {
+    let files: [(&str, &[u8]); 4] = [
+        (bundle::FILES, &bundle.files),
+        (bundle::TIMELINE, &bundle.timeline),
+        (bundle::RUN, run),
+        (bundle::MANIFEST, &bundle.manifest),
+    ];
+    for (name, bytes) in files {
+        fs::File::create_new(stage.join(name)).and_then(|mut file| file.write_all(bytes))?;
+    }
+
+    Ok(())
+}
+
+fn publish(dir: &Path, fill: impl FnOnce(&Path) -> io::Result<()>) -> Result<(), Failure> {
     let failed = |path: &Path, err: io::Error| {
         Failure::new(
             EXIT_FAILURE,
@@ -124,18 +157,7 @@ pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
     let staged = staging
         .tempdir_in(parent)
         .map_err(|err| failed(parent, err))?;
-    let files: [(&str, &[u8]); 4] = [
-        (bundle::FILES, &bundle.files),
-        (bundle::TIMELINE, &bundle.timeline),
-        (bundle::RUN, run),
-        (bundle::MANIFEST, &bundle.manifest),
-    ];
-    for (name, bytes) in files {
-        fs::File::create_new(staged.path().join(name))
-            .and_then(|mut file| file.write_all(bytes))
-            .map_err(|err| failed(&dir.join(name), err))?;
-    }
-
+    fill(staged.path()).map_err(|err| failed(dir, err))?;
     check_empty(dir)?;
     // Unix can rename over an existing empty directory. Windows requires
     // removing it first. remove_dir fails if another scan has populated it.

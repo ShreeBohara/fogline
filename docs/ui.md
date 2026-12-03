@@ -13,10 +13,10 @@ The map is the product's face (plan section 4.5, "the hero screen"). The engine 
 
 ## How it is built: the plan, open to better ideas
 
-- The renderer sits behind one interface (spec section 5.7). The [Phase 1 comparison](adr/0003-map-renderer.md) recommends WebGL2 instanced rectangles and Canvas 2D labels. Revisit the choice when Phase 4 has a representative edge overlay.
-- React 19 for the shell, the camera's state outside React, and a URL for every view.
-- The design system of plan section 7 (shadcn/ui on Base UI, Tailwind 4, OKLCH tokens), or the spec's one hand-written stylesheet until Phase 4. That choice is an open question in `STATUS.md`.
-- A visual identity first, in two or three explorations, before any component work (plan Phase 4). The 2026-11-29 handoff recommends doing it before milestone M5 rather than in Phase 4, so that the first map anyone sees already looks designed.
+- The first map uses WebGL2 instanced rectangles and Canvas 2D labels. [Renderer decision](adr/0003-map-renderer.md) The production map falls back to Canvas 2D fills when WebGL2 is unavailable. Revisit the choice when Phase 4 has a representative edge overlay.
+- React 19 owns the shell. Camera state stays outside React. Stable URLs for layer and focus arrive with the Phase 4 gallery.
+- The scoped stylesheet sets the first map’s type, spacing, focus states, colour ramps and light and dark tokens. The broader component system and command palette arrive in Phase 4.
+- Keep the reader’s zoom and centered file when opening or closing details resizes the map. If paging disables the focused button, move focus to the first file on the new page. Check both behaviors in Playwright.
 
 ## How a change is checked
 

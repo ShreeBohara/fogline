@@ -1,6 +1,6 @@
 # ADR-0003 · Renderer for the first map
 
-Proposed for Phase 1 · 2026-11-30
+Accepted for Phase 1 · 2026-12-02 · [PR 19](https://github.com/ShreeBohara/fogline/pull/19)
 
 Use WebGL2 instanced rectangles for file fills and Canvas 2D for text. Keep keyboard selection, camera and file facts outside the renderer. The production viewer can draw fills on Canvas 2D when WebGL2 is unavailable or the context is lost.
 

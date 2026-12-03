@@ -7,6 +7,7 @@ mod cli;
 mod out;
 mod scan;
 mod version;
+mod viewer;
 
 use std::io;
 use std::process::ExitCode;
@@ -53,22 +54,28 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<(), Failure> {
-    match cli.command {
-        Command::Version { json } => version::write(&mut io::stdout().lock(), json)
-            .map_err(|err| Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))),
-        Command::Scan {
-            path,
-            history,
-            jobs,
-            out,
-            json,
-        } => scan::run(
-            &path,
-            history,
-            jobs.map(usize::from),
-            out.as_deref(),
-            json,
-            cli.timings,
+    let (source, mode) = match cli.command.unwrap_or(Command::Open(cli.default_open)) {
+        Command::Version { json } => {
+            return version::write(&mut io::stdout().lock(), json).map_err(|err| {
+                Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
+            });
+        }
+        Command::Scan { source, out, json } => (source, scan::Mode::Scan { out, json }),
+        Command::Export { source, out } => (source, scan::Mode::Export { out }),
+        Command::Open(args) => (
+            args.source,
+            scan::Mode::Open {
+                port: args.port,
+                no_browser: args.no_browser,
+                json: args.json,
+            },
         ),
-    }
+    };
+    scan::run(
+        &source.path,
+        source.history,
+        source.jobs.map(usize::from),
+        mode,
+        cli.timings,
+    )
 }

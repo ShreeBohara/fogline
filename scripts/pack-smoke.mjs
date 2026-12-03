@@ -14,8 +14,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-
 import { PackError, pack, removeScratch } from "./npm-pack.mjs";
+import { checkScan, makeFixture } from "./scan-smoke.mjs";
 
 /** A check that did not hold, reported as one line. */
 class SmokeFailure extends Error {}
@@ -87,8 +87,10 @@ function smoke(binary) {
         `the installed fogline does not match the binary.\n  binary:    ${direct.trim()}\n  installed: ${installed.trim()}`,
       );
     }
+    makeFixture(path.join(project, "fixture"));
+    checkScan(run("npx", ["--no", "fogline", "scan", "fixture", "--json"], project));
     console.log(
-      `\npack-smoke: ok. Installed from tarballs and run through npx:\n  ${installed.trim()}`,
+      `\npack-smoke: ok. Scanned the two-line fixture from the installed package. Installed from tarballs and run through npx:\n  ${installed.trim()}`,
     );
   } finally {
     removeScratch(work);

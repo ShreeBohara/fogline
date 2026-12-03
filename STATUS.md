@@ -6,15 +6,12 @@ Last updated 2026-12-02.
 
 ## Now
 
-The writer, CLI output, generated schemas and pinned scan benchmark are on main. PR 18 landed [ADR-0005](docs/adr/0005-scan-semantics-bundle-v0.md) at `18c5de6`.
-
-The [renderer comparison](packages/viewer/spike/README.md) uses the same layout and interactions for all three adapters. WebGL2 fills with Canvas 2D text met the 50,000-file budgets and preserved browser text shaping. [ADR-0003](docs/adr/0003-map-renderer.md)
+[PR 19](https://github.com/ShreeBohara/fogline/pull/19) landed the renderer comparison and ADR-0003 at `32ea04e` after all 16 checks passed. The production viewer is ready for review. Fogline scans into memory, opens the embedded map on loopback and exports the same site to disk. The viewer includes both map layers, a keyboard-accessible file table and scan caveats.
 
 ## Next
 
-1. Review the three adapters and their measurements.
-2. Integrate the production viewer, local serving and static export.
-3. Verify the integrated release candidate on all five native targets.
+1. Review the production viewer, local serving and static export.
+2. Verify the integrated revision on all five native targets.
 
 ## Later: the ten phases
 
@@ -35,10 +32,10 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-- Review decisions for ADR-0003, the remaining Phase 1 changes and the dependency PRs.
-- The release name is Fogline. npm scope setup and bootstrap, repository settings and v1 tags need the maintainer.
+- Review of the production viewer and the remaining Phase 1 and dependency PRs.
+- The release name is Fogline. npm scope setup, bootstrap, the Fogline release tag and repository settings need the maintainer.
 - The engine gate requires the maintainer’s Rust review and no-notes walkthrough.
 
 ## Open questions
 
-Can the integrated release candidate meet the warm Django scan target on a quiet reference machine? Can the maintainer verify the M3 effort and complete the no-notes walkthrough? Will the selected renderer still meet the interaction targets with a representative Phase 4 edge overlay?
+Will all five native runners build, install and scan a fixture with the packaged viewer? Can the maintainer verify the M3 effort and complete the engine walkthrough?

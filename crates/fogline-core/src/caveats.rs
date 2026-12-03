@@ -110,7 +110,8 @@ impl Caveat {
                 "A file keeps its history through a rename that git detects, which it does by \
                  similarity. A file that was renamed and heavily edited in one commit counts as \
                  a new file. A change made under a file's old name, on a branch that was merged \
-                 after the rename, can be missing from the file's history."
+                 after the rename, can be missing from the file's history. \
+                 Git versions can pair short files differently when the final line has no line break."
             }
             Caveat::ShallowClone => "This clone holds only part of the history.",
             Caveat::LossyPaths => "Some paths are not valid UTF-8 and were converted.",
