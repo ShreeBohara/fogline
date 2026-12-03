@@ -37,7 +37,7 @@ The clock starts at the last core bundle response. Chrome / Metal exceeded 500 m
 
 ## Recheck after changing focused ranges
 
-The 49-file Graphify range now renders its individual files. Two more 50,000-file trials on the packaged Chromium and on installed Chrome with Metal exercised pan, zoom, the detail sweep and navigation. [Chromium trials](50000-range-chromium.json) · [Metal trials](50000-range-metal.json)
+The 49-file Graphify range now renders its individual files. Two more 50,000-file trials in each browser exercised pan, zoom, the detail sweep and navigation. Across the three operations, Chromium, Chrome on Metal and WebKit submitted 60 draws per second. Firefox submitted 119.8–120.1. [Chromium trials](50000-range-chromium.json) · [Metal trials](50000-range-metal.json) · [Firefox trials](50000-range-firefox.json) · [WebKit trials](50000-range-webkit.json)
 
 ## Reproduce
 

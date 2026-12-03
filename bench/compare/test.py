@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
-from build import build
+from build import build, publish
 
 BINARY = str(Path(os.environ.get("FOGLINE_BIN", "target/release/fogline")).resolve())
 SOURCE = "private_fixture_leaf_d8027e49"
@@ -23,6 +23,17 @@ def inventory(repo):
 
 
 class Comparison(unittest.TestCase):
+    def test_concurrent_destination_claim_preserves_even_an_empty_directory(self):
+        stage = self.root / "stage"
+        stage.mkdir()
+        (stage / "index.html").write_text("complete")
+        output = self.root / "claimed"
+        output.mkdir()
+        with self.assertRaises(FileExistsError):
+            publish(stage, output)
+        self.assertEqual(list(output.iterdir()), [])
+        self.assertTrue((stage / "index.html").is_file())
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

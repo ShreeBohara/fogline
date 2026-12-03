@@ -92,6 +92,22 @@ def snapshot(mirror, sha, binary, out):
     return index
 
 
+def publish(stage, output):
+    # Claim the directory exclusively. POSIX rename can replace an empty
+    # destination created by another process while the two exports are built.
+    output.mkdir()
+    moved = []
+    try:
+        for entry in sorted(stage.iterdir(), key=lambda entry: entry.name == "index.html"):
+            entry.rename(output / entry.name)
+            moved.append(entry.name)
+    except OSError:
+        for name in reversed(moved):
+            (output / name).rename(stage / name)
+        output.rmdir()
+        raise
+
+
 def build(repo, from_ref, to_ref, output, binary, merge_base=False):
     repo = Path(repo).resolve(strict=True)
     # Reject a dangling destination symlink as well as an existing directory.
@@ -152,7 +168,7 @@ def build(repo, from_ref, to_ref, output, binary, merge_base=False):
             shutil.copyfile(HERE / name, stage / name)
         (stage / "comparison.json").write_text(json.dumps(data, ensure_ascii=True,
                                                         separators=(",", ":")) + "\n")
-        stage.rename(output)
+        publish(stage, output)
     return data
 
 
