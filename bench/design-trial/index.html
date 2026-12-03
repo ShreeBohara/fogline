@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Fogline design trial</title>
+    <link rel="stylesheet" href="/design.css">
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/" aria-label="Fogline overview"><span class="mark" aria-hidden="true">≋</span>Fogline</a>
+      <nav aria-label="Design direction">
+        <a data-design="atlas" href="?design=atlas">Atlas</a>
+        <a data-design="orbit" href="?design=orbit">Orbit</a>
+        <a data-design="sections" href="?design=sections">Sections</a>
+      </nav>
+      <label class="repo"><span class="sr">Repository</span>
+        <select id="repo"><option>codegraph</option><option>django</option><option>graphify</option><option>codebaseqa</option></select>
+      </label>
+      <button type="button" id="search-btn" title="Find a path (/)">Find path <kbd>/</kbd></button>
+    </header>
+    <main>
+      <div class="top">
+        <div><div class="eyebrow" id="eyebrow"></div><h1 id="name">Repository map</h1></div>
+        <label class="layer"><span class="sr">Map layer</span>
+          <select id="layer"><option value="evidence">Evidence estimate</option><option value="origins">Line origins</option></select>
+        </label>
+      </div>
+      <div class="crumbs">
+        <button type="button" id="up" aria-label="Parent folder" title="Parent folder">↰</button>
+        <div id="crumb"></div>
+      </div>
+      <div id="workspace">
+        <section id="map" aria-label="Repository map"></section>
+        <aside>
+          <div class="aside-head"><h2>Look here first</h2><p>Files with the least signal, ranked by change frequency.</p></div>
+          <ol id="hot"></ol>
+          <details>
+            <summary>How to read the map</summary>
+            <p id="explain"></p>
+            <p>Files have equal weight. Generated, vendored, and binary files are hidden. The graph groups paths by directory.</p>
+          </details>
+        </aside>
+      </div>
+      <footer><div class="legend" id="legend"></div><span id="status"></span></footer>
+    </main>
+    <dialog id="search" aria-labelledby="query-label">
+      <form method="dialog"><label id="query-label" for="query">Find a file</label><button type="submit" aria-label="Close search">×</button></form>
+      <input id="query" type="search" placeholder="Type part of a path…" autocomplete="off">
+      <ul id="matches"></ul>
+    </dialog>
+    <dialog id="detail" aria-labelledby="file-name">
+      <form method="dialog"><span id="file-context"></span><button type="submit" aria-label="Close file">×</button></form>
+      <h2 id="file-name">File</h2>
+      <p id="file-data"></p><pre id="code"></pre><small id="code-caption"></small>
+    </dialog>
+    <script src="/d3.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
