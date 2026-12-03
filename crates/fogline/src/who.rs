@@ -13,6 +13,7 @@ use evidence::{Attribution, Evidence};
 use fogline_core::{files, history, origins, repo};
 use serde::Serialize;
 
+use crate::cli::ReportFormat;
 use crate::trace::PinnedTrace;
 use crate::{EXIT_FAILURE, EXIT_USAGE, Failure, scan};
 
@@ -35,7 +36,12 @@ struct Report<'a> {
     metrics: file_metrics::FileMetrics,
 }
 
-pub fn run(path: &Path, file: &OsStr, trace: Option<&Path>) -> Result<(), Failure> {
+pub fn run(
+    path: &Path,
+    file: &OsStr,
+    trace: Option<&Path>,
+    format: ReportFormat,
+) -> Result<(), Failure> {
     let repo = repo::discover(path).map_err(scan::explain)?;
     let files = files::list(&repo).map_err(|err| scan::explain_listing(err, &repo))?;
     let entry = files
@@ -87,8 +93,97 @@ pub fn run(path: &Path, file: &OsStr, trace: Option<&Path>) -> Result<(), Failur
         metrics,
     };
     let mut stdout = io::stdout().lock();
-    serde_json::to_writer(&mut stdout, &report).map_err(failed)?;
-    writeln!(stdout).map_err(failed)
+    if format == ReportFormat::Json {
+        serde_json::to_writer(&mut stdout, &report).map_err(failed)?;
+        return writeln!(stdout).map_err(failed);
+    }
+    write_summary(&mut stdout, &report, format == ReportFormat::Markdown).map_err(failed)
+}
+
+fn display_path(path: &str, markdown: bool) -> String {
+    let mut out = String::new();
+    for ch in path.chars() {
+        if ch.is_control() || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+            out.extend(ch.escape_default());
+        } else {
+            if markdown && ch.is_ascii_punctuation() {
+                out.push('\\');
+            }
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn write_summary(mut out: impl Write, r: &Report<'_>, markdown: bool) -> io::Result<()> {
+    let heading = if markdown { "## " } else { "" };
+    writeln!(out, "{heading}{}\n", display_path(r.path, markdown))?;
+    writeln!(out, "{} lines at {}.", r.lines, r.head)?;
+    if r.shallow {
+        writeln!(out, "History is limited to the available shallow clone.")?;
+    }
+    let ownership = &r.metrics.ownership;
+    writeln!(
+        out,
+        "Identified origin authors: {}. Unidentified lines: {}.",
+        ownership.distinct_authors, ownership.unidentified_lines
+    )?;
+    if let Some(share) = &ownership.largest_share {
+        writeln!(
+            out,
+            "Largest surviving share: {}/{} lines.",
+            share.numerator, share.denominator
+        )?;
+    }
+    if let Some(days) = r.metrics.age_days {
+        writeln!(out, "Observed age under this path: {days} days.")?;
+    }
+    if !r.metrics.path_history_available {
+        writeln!(out, "Path history unavailable.")?;
+    }
+    if !r.metrics.co_changes.is_empty() {
+        writeln!(out, "\n{heading}Changes together\n")?;
+        for c in &r.metrics.co_changes {
+            writeln!(
+                out,
+                "- {} ({} commits)",
+                display_path(&c.path, markdown),
+                c.commits
+            )?;
+        }
+    }
+    writeln!(out, "\n{heading}Line origins\n")?;
+    if r.ranges.is_empty() {
+        return writeln!(out, "No lines at this revision.");
+    }
+    if markdown {
+        writeln!(
+            out,
+            "| Lines | Attribution | Evidence | Evidence revision | Origin class | Origin commit |\n|---|---|---|---|---|---|"
+        )?;
+    } else {
+        writeln!(
+            out,
+            "Lines  Attribution  Evidence  Evidence revision  Origin class  Origin commit"
+        )?;
+    }
+    for run in &r.ranges {
+        let a = &run.attribution;
+        let sep = if markdown { " | " } else { "  " };
+        let border = if markdown { "|" } else { "" };
+        writeln!(
+            out,
+            "{border}{}–{}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}{border}",
+            run.first_line,
+            run.last_line,
+            a.class,
+            a.source,
+            a.revision,
+            run.origin_class,
+            run.origin_commit
+        )?;
+    }
+    Ok(())
 }
 
 pub(crate) fn viewer_ranges<'a>(

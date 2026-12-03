@@ -69,16 +69,17 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     });
     std::fs::write(&trace, record.to_string()).unwrap();
     let before = fixture.snapshot().unwrap();
-    let run = || {
+    let run = |format: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_fogline"))
             .args(["who", "latest.txt", "--repo"])
             .arg(fixture.path())
             .arg("--agent-trace")
             .arg(&trace)
+            .args(format)
             .output()
             .unwrap()
     };
-    let output = run();
+    let output = run(&[]);
     assert!(
         output.status.success(),
         "{}",
@@ -86,6 +87,27 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     );
     let bytes = String::from_utf8(output.stdout).unwrap();
     assert!(!bytes.contains("private@example") && !bytes.contains("unused.invalid"));
+    assert_eq!(run(&["--format", "json"]).stdout, bytes.as_bytes());
+    for (format, heading) in [
+        ("terminal", "Line origins"),
+        ("markdown", "## Line origins"),
+    ] {
+        let rendered = run(&["--format", format]);
+        assert!(rendered.status.success());
+        let text = String::from_utf8(rendered.stdout).unwrap();
+        assert!(text.lines().any(|line| line == heading));
+        for expected in [
+            "conflicting-records",
+            "agent-trace",
+            "5/5 lines",
+            "neighbor",
+            &head,
+            &old,
+        ] {
+            assert!(text.contains(expected));
+        }
+        assert!(!text.contains("private@example") && !text.contains("unused.invalid"));
+    }
     let report: Value = serde_json::from_str(&bytes).unwrap();
     assert_eq!(report["head"], head);
     assert_eq!(report["lines"], 5);
@@ -126,7 +148,7 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
         {"start_line":3, "end_line":4, "contributor":{"type":"unknown"}}
     ]);
     std::fs::write(&trace, record.to_string()).unwrap();
-    let current = run();
+    let current = run(&[]);
     assert!(current.status.success());
     let report: Value = serde_json::from_slice(&current.stdout).unwrap();
     assert_eq!(
@@ -143,7 +165,7 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     );
     record["vcs"]["revision"] = json!("f".repeat(40));
     std::fs::write(trace.as_path(), record.to_string()).unwrap();
-    let invalid = run();
+    let invalid = run(&[]);
     assert!(!invalid.status.success());
     assert!(invalid.stdout.is_empty());
     assert_eq!(before, fixture.snapshot().unwrap());

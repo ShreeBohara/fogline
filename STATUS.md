@@ -6,11 +6,11 @@ Last updated 2026-12-03.
 
 ## Now
 
-The directory atlas in [draft PR 24](https://github.com/ShreeBohara/fogline/pull/24) builds on [draft PR 23](https://github.com/ShreeBohara/fogline/pull/23). It opens on evidence of human engagement, ranks files to read, and connects folder navigation, symbol search, source provenance, imports and historical additions. Tree-sitter supports five language families. Source is opt-in on export. The [ten-repository gallery](bench/showcase/README.md) and [two-revision comparison](bench/compare/README.md) both produce source-free sites. [Map guide](docs/ui.md) · [Design comparison](docs/adr/0007-map-visual-direction.md) · [Django startup](bench/results/2026-12-02/fog-map/README.md) · [Evidence across four repositories](bench/results/2026-12-02/fog-map/evidence.md)
+The directory atlas in [draft PR 24](https://github.com/ShreeBohara/fogline/pull/24) builds on [draft PR 23](https://github.com/ShreeBohara/fogline/pull/23). It opens on evidence of human engagement, ranks files to read, and connects folder navigation, symbol search, source provenance, imports and historical additions. Tree-sitter supports five language families. Source is opt-in on export. The [ten-repository gallery](bench/showcase/README.md) and [two-revision comparison](bench/compare/README.md) both produce source-free sites. [Map guide](docs/ui.md) · [Design comparison](docs/adr/0007-map-visual-direction.md) · [Django startup](bench/results/2026-12-02/fog-map/README.md) · [Evidence across four repositories](bench/results/2026-12-02/fog-map/evidence.md) · [Author colours checked against Git](bench/results/2026-12-02/fog-map/author-audit.md)
 
 ## Next
 
-Complete the consecutive clean first-time visits on the same frozen release. The evidence-weighted CLI reports and Study 1 follow the map gates. [Field record](bench/results/2026-12-02/fog-map/field-review.md)
+Two consecutive independent rounds on the same release completed all four desktop and phone journeys with no further repair. Review the stacked PR. Phase 3 now has three output formats for `who` and a local Claude Code skill. Next are comprehension debt, dark hotspots, the [truck factor reproduction](docs/specs/truck-factor.md) and [Study 1](docs/specs/study-1.md). [Field record](bench/results/2026-12-02/fog-map/field-review.md)
 
 ## Later: the ten phases
 
@@ -18,8 +18,8 @@ Complete the consecutive clean first-time visits on the same frozen release. The
 |---|---|---|---|
 | 1 | Reset and tracer bullet: scan, bundle, a first map through `npx fogline` | | in progress |
 | 2 | Engine: line-level history, provenance, structure | | line origins, records and five parser families in review |
-| 3 | Evidence model, CLI report, first study | Alpha 1 | map scoring and sensitivity measured |
-| 4 | The map: visual identity, semantic zoom, layers, a gallery | Alpha 2 | local atlas in review |
+| 3 | Evidence model, CLI report, first study | Alpha 1 | scoring and sensitivity measured, file reports available, study designed |
+| 4 | The map: visual identity, semantic zoom, layers, a gallery | Alpha 2 | local atlas, ten-map gallery and revision comparison verified in draft |
 | 5 | Prove: exercises graded by the repository's own tests | Beta | |
 | 6 | Agent-native depth: hooks, live mode, MCP app, PR action | | |
 | 7 | Retrieval and evals | | |

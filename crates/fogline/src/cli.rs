@@ -53,8 +53,11 @@ pub enum Command {
         #[arg(long, value_name = "FILE")]
         agent_trace: Option<PathBuf>,
     },
-    /// Print JSON explaining the origins, attribution records and history of one text file
+    /// Explain the origins, attribution records and history of one text file
     Who {
+        /// Output format
+        #[arg(long, value_enum, default_value_t = ReportFormat::Json)]
+        format: ReportFormat,
         /// Exact Git path from the repository root, with / between directories
         file: std::ffi::OsString,
         /// Repository to read
@@ -102,6 +105,13 @@ pub struct OpenArgs {
     /// Print the URL as JSON on stdout
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ReportFormat {
+    Json,
+    Terminal,
+    Markdown,
 }
 
 /// What `--history` accepts.

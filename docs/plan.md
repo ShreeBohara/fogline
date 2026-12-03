@@ -272,6 +272,8 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 
 ### Phase 3 — Evidence model, CLI report, first study
 
+The map draft includes the [evidence model](evidence-model.md), file reports in all three formats and a [Claude Code skill](../.claude/skills/fogline/SKILL.md). The [truck factor comparison](specs/truck-factor.md) and [Study 1 protocol](specs/study-1.md) specify the remaining reproduction and collection work.
+
 **Goal.** The central idea in a form people can run in ten seconds.
 
 **Build.**

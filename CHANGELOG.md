@@ -12,7 +12,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - Build a ten-repository static [gallery](bench/showcase/README.md) or a [comparison](bench/compare/README.md) of two revisions, with source-free maps at both endpoints.
 - `fogline export --include-source` opts into shipping source and per-line attribution. Default exports contain map facts, symbol names and import references. [Phase 4 spec](docs/specs/phase-4.md)
 
-- `fogline who FILE --repo DIR` reports a text file’s line origins and local attribution records, aggregate ownership, co-change and age. Pass `--agent-trace FILE.json` to include a trace for HEAD or an origin commit. [File report semantics](docs/specs/phase-2.md#follow-on--explain-one-file)
+- `fogline who FILE --repo DIR` reports a text file’s line origins and local attribution records, aggregate ownership, co-change and age. JSON is the default. Terminal and Markdown formats display the line ranges and file history for reading or sharing. The [Claude Code skill](.claude/skills/fogline/SKILL.md) uses these local CLI commands. Pass `--agent-trace FILE.json` to include a trace for HEAD or an origin commit. [File report semantics](docs/specs/phase-2.md#follow-on--explain-one-file)
 
 - The map traces current text lines to their origin commits. Key 3 shows their agent-attributed share, with bot and unsigned counts in file details. Local maps load these counts after opening. Static exports include the counts in the bundle. [Phase 2 spec](docs/specs/phase-2.md)
 

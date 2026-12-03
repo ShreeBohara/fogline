@@ -62,7 +62,8 @@ fn run(cli: Cli) -> Result<(), Failure> {
             file,
             repo,
             agent_trace,
-        } => return who::run(&repo, &file, agent_trace.as_deref()),
+            format,
+        } => return who::run(&repo, &file, agent_trace.as_deref(), format),
         Command::Version { json } => {
             return version::write(&mut io::stdout().lock(), json).map_err(|err| {
                 Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
