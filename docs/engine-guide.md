@@ -30,7 +30,15 @@ The program walks children before parents so a parent receives outstanding range
 
 Fixed field order, stable file and month order, and integer counts make these files reproducible. Workers may finish in any order. The scanner joins their answers in the order the batches were assigned. The manifest hashes the actual output bytes so the viewer can detect mixed files. `run.json` separately records the machine and elapsed time, which change between runs.
 
-For an export, `out.rs` checks the destination, stages the complete output beside it, then publishes the folder. For a live map, `viewer.rs` serves the initial data from memory on a private loopback URL. The browser can draw while it waits for a separate request for the current-line counts. The server starts a single trace when those counts are requested and shares the result across readers of that snapshot.
+For an export, `out.rs` checks the destination, stages the complete output beside it, then publishes the folder. For a live map, `viewer.rs` serves the initial data from memory on a private loopback URL. The browser can draw while it waits for a separate request for the current-line counts. The server computes the counts once and shares them across readers of the same snapshot. If every reachable commit has the same class, it can count current lines directly from the inventory. Otherwise it runs the shared history trace. Either way, a request for source resolves each line to its individual origin commit.
+
+## From evidence to fog
+
+Follow one file. A parser reads its pinned blob and reports symbol ranges and possible local imports. For a file imported by three paths, those incoming edges supply a centrality count of three. An import that cannot be resolved contributes no edge. The scan executes no repository code.
+
+During the history scan, the engine remembers the last qualifying replacement edit and review for each file, following renames. Direct statements about specific current lines come from local Git AI notes and an optional Agent Trace. `timeline.regions` carries the resulting counts and dates. A later parser response can add import counts without delaying the first picture.
+
+The viewer gives direct human coverage full weight, then takes the stronger of the edit and review proxies for the rest. A year-old dated signal carries half its original weight. Darker hatching draws attention to weak evidence. Frequent changes and many importing files move a region higher in the guide. A user can open the file and inspect the dates, line counts and parsed dependencies behind that judgment. [Weights and worked examples](evidence-model.md) · [Parser coverage](specs/structure.md)
 
 ## Where errors go
 
@@ -49,7 +57,7 @@ Cover the answers and draw the path from one final line back to a commit, then f
 | A merge keeps a line that exists only on the second parent. Where should tracing continue? | On the second parent. If the merge introduces a line found in neither parent, the merge gets credit. |
 | Git exits successfully but a response is truncated. Who detects it? | The parser checks record boundaries and expected structure. An error travels back through the library and the command reports it. |
 | Why compare commit IDs against blame before checking agent percentages? | Two distinct commits can both be unsigned. Equal percentages could hide incorrect origins. |
-| What can a published bundle reveal about a person who wrote a line? | It shows the file’s aggregate commit classes. It includes no per-line author names or emails, and gives no evidence that a person understands the code. |
+| What can a published bundle reveal about a person who wrote a line? | A default export shows aggregate evidence and attribution. Opting into source adds origin commits and a file-local author number for each line range. Neither output prints contributor names or addresses. |
 
 ## Looking up one file
 

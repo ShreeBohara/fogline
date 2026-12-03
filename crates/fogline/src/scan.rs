@@ -6,6 +6,7 @@ use std::env;
 use std::io::{self, Write};
 use std::num::NonZero;
 use std::path::{self, Path};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -17,7 +18,7 @@ use fogline_core::git::{self, Version};
 use fogline_core::history::{self, History};
 use fogline_core::repo::{self, Error, Repository};
 use fogline_core::signatures::{self, Kind};
-use fogline_core::surviving;
+use fogline_core::{evidence, records, structure, surviving};
 
 use crate::cli::HistoryChoice;
 use crate::out;
@@ -39,6 +40,7 @@ pub enum Mode {
     },
     Export {
         out: std::path::PathBuf,
+        include_source: bool,
     },
 }
 
@@ -48,6 +50,7 @@ pub fn run(
     jobs: Option<usize>,
     mode: Mode,
     timings: bool,
+    trace_path: Option<&Path>,
 ) -> Result<(), Failure> {
     let clock = Instant::now();
     let started_at = SystemTime::now();
@@ -57,7 +60,7 @@ pub fn run(
     // nothing.
     let out = match &mode {
         Mode::Scan { out, .. } => out.as_deref(),
-        Mode::Export { out } => Some(out.as_path()),
+        Mode::Export { out, .. } => Some(out.as_path()),
         Mode::Open { .. } => None,
     };
     let out = out.map(|dir| out::check(dir, &found)).transpose()?;
@@ -78,16 +81,21 @@ pub fn run(
         HistoryChoice::None => None,
     };
     let read = clock.elapsed();
+    let trace = trace_path
+        .map(|path| {
+            crate::trace::PinnedTrace::for_map(path, &found, &files.entries, history.as_ref())
+        })
+        .transpose()?;
 
-    let mut text = summary(
-        &found,
-        &files,
-        history.as_ref(),
-        matches!(mode, Mode::Open { .. }),
-    );
+    let mut text = summary(&found, &files, history.as_ref());
     let build_start = clock.elapsed();
     let json = matches!(mode, Mode::Scan { json: true, .. });
     let live = matches!(mode, Mode::Open { .. }) && history.is_some();
+    let notes = match history.as_ref().filter(|_| viewer) {
+        Some(h) => records::note_index(&found, h.commits.iter().map(|c| c.id.as_str()))
+            .map_err(|err| Failure::new(EXIT_FAILURE, err.to_string()))?,
+        None => Default::default(),
+    };
     let bundle = if viewer || out.is_some() || json {
         let layer = match &history {
             None => bundle::LineLayer::Unavailable,
@@ -98,7 +106,43 @@ pub fn run(
                 )?)
             }
         };
-        Some(bundle::build(&found, &files, history.as_ref(), layer))
+        let recorded = (viewer && history.is_some())
+            .then(|| {
+                evidence::recorded_at_head(
+                    &found,
+                    &files,
+                    notes.get(&found.head).map(String::as_str),
+                    trace
+                        .as_ref()
+                        .filter(|t| t.revision == found.head)
+                        .map(|t| &t.records),
+                )
+            })
+            .transpose()
+            .map_err(|err| {
+                Failure::new(
+                    EXIT_FAILURE,
+                    format!("could not read understanding evidence: {err}"),
+                )
+            })?;
+        let options = viewer.then_some(bundle::ViewerOptions {
+            recorded: recorded.as_deref(),
+            source: matches!(
+                mode,
+                Mode::Open { .. }
+                    | Mode::Export {
+                        include_source: true,
+                        ..
+                    }
+            ),
+        });
+        Some(bundle::build_with_evidence(
+            &found,
+            &files,
+            history.as_ref(),
+            layer,
+            options,
+        ))
     } else {
         None
     };
@@ -167,18 +211,54 @@ pub fn run(
                 json,
             } => {
                 let _ = io::stderr().lock().write_all(text.as_bytes());
-                let trace: Option<crate::viewer::Trace> = history.map(|history| {
+                let found = Arc::new(found);
+                let files = Arc::new(files);
+                let classes = history
+                    .as_ref()
+                    .map(|h| Arc::new(surviving::commit_index(h)));
+                drop(history);
+                let source = crate::source::SourceReader::new(
+                    Arc::clone(&found),
+                    Arc::clone(&files),
+                    classes.clone(),
+                    notes,
+                    trace,
+                );
+                let structure = {
+                    let found = Arc::clone(&found);
+                    let files = Arc::clone(&files);
+                    Box::new(move || structure_json(&found, &files))
+                };
+                let trace: Option<crate::viewer::Trace> = classes.map(|classes| {
                     Box::new(move || {
-                        surviving::count(&found, &files, &history)
+                        surviving::count_classes(&found, &files, &classes)
                             .map(|counts| serde_json::to_vec(&counts).expect("two integer columns"))
                             .map_err(|err| err.to_string())
                     }) as crate::viewer::Trace
                 });
-                return crate::viewer::serve(bundle, run_json, trace, port, no_browser, json);
+                let data = crate::viewer::Data {
+                    trace,
+                    structure,
+                    source,
+                };
+                return crate::viewer::serve(bundle, run_json, data, port, no_browser, json);
             }
-            Mode::Export { .. } => {
+            Mode::Export { include_source, .. } => {
                 let dir = out.as_deref().expect("export has an output folder");
-                out::write_export(dir, &bundle, &run_json)?;
+                let structure = structure_json(&found, &files)
+                    .map_err(|err| Failure::new(EXIT_FAILURE, err))?;
+                let source = include_source.then(|| {
+                    crate::source::SourceReader::new(
+                        Arc::new(found),
+                        Arc::new(files),
+                        history
+                            .as_ref()
+                            .map(|h| Arc::new(surviving::commit_index(h))),
+                        notes,
+                        trace,
+                    )
+                });
+                out::write_export(dir, &bundle, &run_json, &structure, source.as_ref(), jobs)?;
                 text.push_str(&format!("  export    written to {}\n", shown(dir)));
             }
             Mode::Scan { json, .. } => {
@@ -204,6 +284,11 @@ pub fn run(
     Ok(())
 }
 
+fn structure_json(found: &Repository, files: &Files) -> Result<Vec<u8>, String> {
+    let structure = structure::index(found, files).map_err(|err| err.to_string())?;
+    serde_json::to_vec(&structure).map_err(|err| err.to_string())
+}
+
 /// A span of time in whole milliseconds, which is how `run.json` gives it.
 fn milliseconds(span: Duration) -> u64 {
     u64::try_from(span.as_millis()).unwrap_or(u64::MAX)
@@ -219,12 +304,7 @@ pub(crate) fn default_jobs() -> usize {
 
 /// What a scan found, as the lines a person reads. `history` is `None`
 /// when the scan was told not to read it.
-fn summary(
-    found: &Repository,
-    files: &Files,
-    history: Option<&History>,
-    opening_map: bool,
-) -> String {
+fn summary(found: &Repository, files: &Files, history: Option<&History>) -> String {
     let branch = found.branch.as_deref().unwrap_or("detached");
     let mut text = format!(
         "fogline {} \u{b7} {} @ {} ({branch})\n",
@@ -260,11 +340,7 @@ fn summary(
                 count(totals.added, "line"),
                 grouped(totals.deleted)
             ));
-            text.push_str(&agents(
-                &totals,
-                &aggregate::by_signature(history),
-                opening_map,
-            ));
+            text.push_str(&agents(&totals, &aggregate::by_signature(history)));
         }
         None => text.push_str("  history   not read (--history none)\n"),
     }
@@ -315,13 +391,10 @@ fn note(caveat: Caveat, found: &Repository) -> Option<String> {
 /// agent that leaves no mark cannot be seen, so it reads "at least". A
 /// share of lines is an estimate, because all the lines of a marked commit
 /// count, whoever wrote them, so it reads "an estimated".
-fn agents(totals: &Totals, by_signature: &[SignatureTotals], opening_map: bool) -> String {
+fn agents(totals: &Totals, by_signature: &[SignatureTotals]) -> String {
     let mut text = String::new();
     if totals.commits_agent == 0 {
         text.push_str("  agents    no agent signatures found");
-        if opening_map {
-            text.push_str("; showing churn while current lines are traced");
-        }
         text.push('\n');
     } else {
         // The tools with the most commits first. The sort keeps the order
@@ -528,6 +601,7 @@ mod tests {
     fn file(path: &str, lines: i64, flags: Flags) -> FileEntry {
         FileEntry {
             raw_path: None,
+            blob_id: String::new(),
             path: path.to_owned(),
             bytes: 10,
             lines,
@@ -650,10 +724,7 @@ mod tests {
              \x20 agents    no agent signatures found\n",
             env!("CARGO_PKG_VERSION")
         );
-        assert_eq!(
-            summary(&repository(), &files, Some(&history), false),
-            expected
-        );
+        assert_eq!(summary(&repository(), &files, Some(&history)), expected);
     }
 
     /// A commit by this author, with this message, that added this many
@@ -679,7 +750,7 @@ mod tests {
             signed(9, "dependabot[bot]", "Bump a version\n"),
             commit(0, 30, 0),
         ]);
-        let text = summary(&repository(), &files(vec![]), Some(&history), false);
+        let text = summary(&repository(), &files(vec![]), Some(&history));
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             lines[3],
@@ -698,7 +769,7 @@ mod tests {
             signed(1, "Ada Example", &format!("Fix\n\n{CLAUDE}\n")),
             signed(1, "devin-ai-integration[bot]", "Fix\n"),
         ]);
-        let text = summary(&repository(), &files(vec![]), Some(&history), false);
+        let text = summary(&repository(), &files(vec![]), Some(&history));
         // Claude Code comes before Devin in the table, and stays before it.
         assert!(
             text.contains("out of 4 (Cursor 2, Claude Code 1, Devin 1), with"),
@@ -714,7 +785,7 @@ mod tests {
             "Ada Example",
             &format!("Merge\n\n{CLAUDE}\n"),
         )]);
-        let text = summary(&repository(), &files(vec![]), Some(&history), false);
+        let text = summary(&repository(), &files(vec![]), Some(&history));
         assert!(
             text.ends_with(
                 "  agents    at least 1 agent-attributed commit out of 1 (Claude Code 1)\n"
@@ -746,7 +817,7 @@ mod tests {
     fn the_history_line_counts_merges_and_agrees_with_its_nouns() {
         let files = files(vec![]);
         let line = |history: &History| {
-            summary(&repository(), &files, Some(history), false)
+            summary(&repository(), &files, Some(history))
                 .lines()
                 .nth(2)
                 .unwrap_or_default()
@@ -777,7 +848,7 @@ mod tests {
     #[test]
     fn a_summary_says_when_history_was_not_read() {
         let files = files(vec![file("a.rs", 3, Flags::default())]);
-        let text = summary(&repository(), &files, None, false);
+        let text = summary(&repository(), &files, None);
         assert!(
             text.ends_with("  history   not read (--history none)\n"),
             "{text}"
@@ -802,7 +873,7 @@ mod tests {
         files.lossy_paths = true;
         files.attributes_from_commit = false;
 
-        let text = summary(&found, &files, None, false);
+        let text = summary(&found, &files, None);
         assert!(text.contains("demo @ 822e353 (detached)\n"), "{text}");
         assert!(
             text.contains("  files     2 (1 line, 1 binary, 1 submodule skipped)\n"),
@@ -835,7 +906,7 @@ mod tests {
         let history = history(vec![commit(0, 1, 0)]);
         let mut found = repository();
         found.git = Version::MINIMUM;
-        let text = summary(&found, &files, Some(&history), false);
+        let text = summary(&found, &files, Some(&history));
         assert!(!text.contains("  note      "), "{text}");
     }
 
@@ -850,7 +921,7 @@ mod tests {
             caveats::that_apply(&repository(), &files, Some(&history)).len(),
             7
         );
-        let text = summary(&repository(), &files, Some(&history), false);
+        let text = summary(&repository(), &files, Some(&history));
         assert!(!text.contains("  note      "), "{text}");
     }
 
@@ -860,9 +931,9 @@ mod tests {
     fn a_converted_path_in_history_is_reported_too() {
         let files = files(vec![]);
         let mut history = history(vec![commit(0, 1, 0)]);
-        assert!(!summary(&repository(), &files, Some(&history), false).contains("not valid UTF-8"));
+        assert!(!summary(&repository(), &files, Some(&history)).contains("not valid UTF-8"));
         history.lossy_paths = true;
-        let text = summary(&repository(), &files, Some(&history), false);
+        let text = summary(&repository(), &files, Some(&history));
         assert_eq!(text.matches("not valid UTF-8").count(), 1, "{text}");
     }
 

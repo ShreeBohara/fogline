@@ -327,3 +327,53 @@ fn original_positions_survive_a_rename_a_shift_and_a_merge() {
         ]
     );
 }
+
+#[test]
+fn a_uniform_signature_history_matches_its_full_exact_line_trace() {
+    use fogline_core::{attribution, history, surviving};
+    for (author, message) in [
+        (WHO, "unsigned"),
+        (
+            WHO,
+            "agent\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+        ),
+        (
+            Identity {
+                name: "dependabot[bot]",
+                email: "test@example.invalid",
+            },
+            "maintenance",
+        ),
+    ] {
+        let b = RepoBuilder::new().unwrap();
+        b.write("plain", "first\nsecond").unwrap();
+        b.write_bytes("binary", &[0, 1]).unwrap();
+        b.commit(author, T, message).unwrap();
+        b.rename("plain", "moved").unwrap();
+        b.write("moved", "inserted\nfirst\nsecond").unwrap();
+        b.commit(author, T + 1, message).unwrap();
+        let f = b.finish().unwrap();
+        let repo = repo::discover(&f.path()).unwrap();
+        let files = files::list(&repo).unwrap();
+        let history = history::read(&repo, 1).unwrap();
+        let classes = surviving::commit_index(&history);
+        let fast = surviving::count_classes(&repo, &files, &classes).unwrap();
+        let full = origins::replay(&repo, &files.entries).unwrap();
+        for (i, lines) in full.lines.iter().enumerate() {
+            let count = |class| {
+                lines
+                    .iter()
+                    .filter(|&&id| classes[&full.commits[id as usize]].class == class)
+                    .count() as u64
+            };
+            assert_eq!(
+                fast.surviving_agent[i],
+                count(attribution::Class::AgentAttributed)
+            );
+            assert_eq!(
+                fast.surviving_automation[i],
+                count(attribution::Class::Automation)
+            );
+        }
+    }
+}

@@ -3,7 +3,9 @@
 //! where to look for them in the current commit. Unchanged parts pass to a
 //! parent. Parts that match no parent belong to the current commit.
 
+mod blame;
 mod patch;
+pub use blame::blame_file;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};

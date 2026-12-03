@@ -82,10 +82,8 @@ pub fn for_file<'a>(
     let path = spelling.unwrap_or_default();
 
     for commit in &history.commits {
-        let email = commit.author_email.as_str();
         if let Some(count) = origin_counts.get(commit.id.as_str())
-            && !email.is_empty()
-            && !email.contains(char::REPLACEMENT_CHARACTER)
+            && let Some(email) = commit.author_identity()
         {
             *authors.entry(email).or_default() += count;
             identified += count;

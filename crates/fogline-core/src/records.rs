@@ -59,6 +59,29 @@ pub enum Error {
     Invalid(&'static str),
 }
 
+/// Lookup a zero-based line in a projected file's sorted intervals.
+pub fn at(spans: &[Interval], line: usize) -> Option<Contributor> {
+    spans
+        .get(spans.partition_point(|s| s.lines.end <= line))
+        .filter(|s| s.lines.contains(&line))
+        .map(|s| s.contributor)
+}
+
+/// Resolve two records written at the same revision. An explicit unknown
+/// yields to specific evidence. Opposed affirmative statements stay unknown.
+pub fn combine(
+    note: Option<Contributor>,
+    trace: Option<Contributor>,
+) -> Option<(&'static str, Contributor)> {
+    match (note, trace) {
+        (None, None) => None,
+        (Some(a), Some(b)) if a == b => Some(("both-records", a)),
+        (Some(Contributor::Unknown) | None, Some(b)) => Some(("agent-trace", b)),
+        (Some(a), Some(Contributor::Unknown) | None) => Some(("git-ai", a)),
+        (Some(_), Some(_)) => Some(("conflicting-records", Contributor::Unknown)),
+    }
+}
+
 /// Read the local Git AI notes mapping once and keep only wanted commit IDs.
 /// The result pins each matching note blob for later reads.
 pub fn note_index<'a>(
@@ -510,6 +533,12 @@ impl AgentTrace {
     /// The Git commit to use when selecting the file inventory.
     pub fn revision(&self) -> &str {
         &self.revision
+    }
+
+    /// Paths the supplied record claims to describe. The map validates all of
+    /// them against the record's own revision before publishing a snapshot.
+    pub fn paths(&self) -> BTreeSet<&[u8]> {
+        self.files.iter().map(|f| f.path.as_bytes()).collect()
     }
 
     /// Project validated ranges against the inventory at `revision()`.

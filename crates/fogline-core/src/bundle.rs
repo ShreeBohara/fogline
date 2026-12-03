@@ -117,7 +117,31 @@ pub fn build(
     history: Option<&History>,
     layer: LineLayer,
 ) -> Bundle {
-    let paths = history.map(aggregate::by_path).unwrap_or_default();
+    build_with_evidence(found, files, history, layer, None)
+}
+
+pub struct ViewerOptions<'a> {
+    pub recorded: Option<&'a [crate::evidence::RecordedLines]>,
+    pub source: bool,
+}
+
+/// Viewer maps carry the dated inputs behind fog and playback. Ordinary scan
+/// output keeps its existing compact contract.
+pub fn build_with_evidence(
+    found: &Repository,
+    files: &Files,
+    history: Option<&History>,
+    layer: LineLayer,
+    viewer: Option<ViewerOptions<'_>>,
+) -> Bundle {
+    let recorded = viewer.as_ref().and_then(|v| v.recorded);
+    let (paths, regions) = match (history, recorded) {
+        (Some(h), Some(recorded)) => {
+            let (paths, regions) = crate::evidence::regions(h, files, recorded, found.committed_at);
+            (paths, Some(regions))
+        }
+        _ => (history.map(aggregate::by_path).unwrap_or_default(), None),
+    };
     let live_origins = matches!(layer, LineLayer::Live);
     let mut columns = FileColumns::new(files, &paths);
     if let LineLayer::Ready(counts) = layer {
@@ -125,7 +149,7 @@ pub fn build(
         columns.surviving_automation = Some(counts.surviving_automation);
     }
     let files_json = json(&columns);
-    let timeline_json = json(&Timeline::new(history));
+    let timeline_json = json(&Timeline::new(history, regions));
 
     let manifest = Manifest {
         schema: SCHEMA,
@@ -150,6 +174,8 @@ pub fn build(
             diff: DIFF,
             renames: RENAMES,
             live_origins,
+            source: viewer.as_ref().is_some_and(|v| v.source),
+            structure: viewer.is_some(),
         },
         totals: Totals::new(files, history),
         caveats: caveats::that_apply(found, files, history)
@@ -246,6 +272,12 @@ pub struct Options {
     /// The loopback server can supply surviving.json after the map opens.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub live_origins: bool,
+    /// Source sidecars are available locally or through an explicit export.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub source: bool,
+    /// The structure sidecar contains parser-derived symbols and import edges.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub structure: bool,
 }
 
 /// What the repository adds up to. With history not read, every number
@@ -441,6 +473,13 @@ impl FileColumns {
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Timeline {
+    /// Per-file history inputs in files.json order. Absent from earlier maps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "bundle-schema",
+        schemars(with = "Vec<crate::evidence::Region>")
+    )]
+    pub regions: Option<Vec<crate::evidence::Region>>,
     /// Always `month`.
     pub bucket: &'static str,
     /// The months that have at least one commit, as `YYYY-MM`, oldest
@@ -456,7 +495,7 @@ pub struct Timeline {
 }
 
 impl Timeline {
-    fn new(history: Option<&History>) -> Self {
+    fn new(history: Option<&History>, regions: Option<Vec<crate::evidence::Region>>) -> Self {
         #[derive(Default)]
         struct Month {
             commits: u64,
@@ -480,6 +519,7 @@ impl Timeline {
         }
 
         let mut timeline = Timeline {
+            regions,
             bucket: "month",
             t: Vec::with_capacity(months.len()),
             commits: Vec::with_capacity(months.len()),
@@ -506,7 +546,7 @@ impl Timeline {
 /// day of that year gives the month. It works for any date, before 1970
 /// too. The year is taken to start in March here, so that February, with
 /// its leap day, comes last.
-fn month_of(seconds: i64) -> (i64, u32) {
+pub(crate) fn month_of(seconds: i64) -> (i64, u32) {
     let days = seconds.div_euclid(86_400);
     // Days since 0000-03-01, the start of an era.
     let days = days + 719_468;
@@ -633,6 +673,7 @@ mod tests {
     fn file(path: &str, lines: i64, language: Option<&'static str>, flags: Flags) -> FileEntry {
         FileEntry {
             raw_path: None,
+            blob_id: String::new(),
             path: path.to_owned(),
             bytes: 100,
             lines,
@@ -887,6 +928,94 @@ mod tests {
         assert_eq!(timeline["commits_agent"], serde_json::json!([0, 1]));
         assert_eq!(timeline["added"], serde_json::json!([16, 5]));
         assert_eq!(timeline["added_agent"], serde_json::json!([0, 5]));
+    }
+
+    #[test]
+    fn regions_follow_sorted_files_and_renames_and_select_each_eligible_date() {
+        let files = files(vec![
+            file("z.rs", 20, None, Flags::default()),
+            file("a.rs", 10, None, Flags::default()),
+        ]);
+        let review_trailer = "Reviewed-by: Reviewer <review@example.invalid>";
+        let review = format!("Change\n\n{review_trailer}");
+        let edit = 1_767_300_000; // January
+        let reviewed = 1_769_904_000; // February
+        let renamed = 1_772_755_200; // March
+        let later = 1_775_433_600; // April, later than HEAD's committer clock
+        let history = History {
+            commits: vec![
+                commit(
+                    later,
+                    "fix@example.invalid",
+                    &review,
+                    vec![change("z.rs", 1)],
+                ),
+                commit(
+                    renamed,
+                    "fix@example.invalid",
+                    &review,
+                    vec![Change {
+                        renamed_from: Some("old.rs".into()),
+                        deleted: 0,
+                        ..change("z.rs", 0)
+                    }],
+                ),
+                commit(
+                    reviewed,
+                    "fix@example.invalid",
+                    &format!("{CLAUDE}{review_trailer}"),
+                    vec![change("old.rs", 5)],
+                ),
+                commit(
+                    edit,
+                    "fix@example.invalid",
+                    "Replacement",
+                    vec![change("old.rs", 3)],
+                ),
+            ],
+            lossy_paths: false,
+        };
+        let repo = Repository {
+            committed_at: renamed,
+            ..repository()
+        };
+        let viewer = Some(ViewerOptions {
+            source: false,
+            recorded: Some(&[
+                crate::evidence::RecordedLines { human: 4, agent: 3 },
+                Default::default(),
+            ]),
+        });
+        let bundle = build_with_evidence(
+            &repo,
+            &files,
+            Some(&history),
+            LineLayer::Unavailable,
+            viewer,
+        );
+        let timeline = parsed(&bundle.timeline);
+        let columns = parsed(&bundle.files);
+        assert_eq!(columns["path"], serde_json::json!(["a.rs", "z.rs"]));
+        assert_eq!(columns["commits"], serde_json::json!([0, 4]));
+        assert_eq!(columns["added_agent"], serde_json::json!([0, 5]));
+        assert_eq!(
+            timeline["regions"][0],
+            serde_json::json!({
+                "human_lines": 0, "top_commits": 0, "edit_at": null, "review_at": null, "months": []
+            })
+        );
+        assert_eq!(
+            timeline["regions"][1],
+            serde_json::json!({
+                "human_lines": 4, "agent_lines": 3, "top_commits": 4, "edit_at": edit, "review_at": reviewed,
+                "months": [0,3,0, 1,5,5, 3,1,0]
+            })
+        );
+        assert_eq!(
+            timeline["t"],
+            serde_json::json!(["2026-01", "2026-02", "2026-03", "2026-04"])
+        );
+        assert!(!String::from_utf8_lossy(&bundle.timeline).contains("example.invalid"));
     }
 
     #[test]

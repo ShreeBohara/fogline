@@ -1,34 +1,35 @@
 //! Load only records attached to the selected line origins or the final image.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use fogline_core::files::{self, FileEntry};
 use fogline_core::origins::FileOrigins;
-use fogline_core::records::{self, AgentTrace, Contributor, Records};
+use fogline_core::records::{self, Contributor, Records};
 use fogline_core::repo::Repository;
 use serde::Serialize;
 
 use super::{Failure, failed};
+use crate::trace::PinnedTrace;
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
-pub(super) struct Attribution<'a> {
-    source: &'static str,
-    class: &'static str,
-    revision: &'a str,
+pub(crate) struct Attribution<'a> {
+    pub(crate) source: &'static str,
+    pub(crate) class: &'static str,
+    pub(crate) revision: &'a str,
 }
 
-pub(super) struct Evidence {
+pub(super) struct Evidence<'t> {
     notes: Records,
-    trace: Records,
+    trace: Option<&'t Records>,
 }
 
-impl Evidence {
+impl<'t> Evidence<'t> {
     pub(super) fn load(
         repo: &Repository,
         file: &FileEntry,
         traced: &FileOrigins,
-        trace_path: Option<&Path>,
+        trace: Option<&'t PinnedTrace>,
+        pinned_notes: Option<&BTreeMap<String, String>>,
     ) -> Result<BTreeMap<String, Self>, Failure> {
         // Several disjoint spans often refer to the same version of a file.
         // Read each available record once and keep only paths needed below.
@@ -44,50 +45,43 @@ impl Evidence {
                 .or_default()
                 .insert(&span.path);
         }
-        let notes = records::note_index(repo, wanted.keys().copied()).map_err(failed)?;
-        let mut trace = trace_path
-            .map(AgentTrace::read)
-            .transpose()
-            .map_err(failed)?;
-        if let Some(t) = &trace
-            && !wanted.contains_key(t.revision())
-        {
-            return Err(failed(
-                "Agent Trace must describe HEAD or an origin commit of the selected file",
-            ));
-        }
+        let discovered;
+        let notes = match pinned_notes {
+            Some(notes) => notes,
+            None => {
+                discovered = records::note_index(repo, wanted.keys().copied()).map_err(failed)?;
+                &discovered
+            }
+        };
         let mut evidence = BTreeMap::new();
         for (revision, paths) in wanted {
             let note = notes.get(revision);
-            let trace_for_revision = if trace.as_ref().is_some_and(|t| t.revision() == revision) {
-                trace.take()
-            } else {
-                None
-            };
+            let trace_for_revision = trace.filter(|t| t.revision == revision).map(|t| &t.records);
             if note.is_none() && trace_for_revision.is_none() {
                 continue;
             }
-            let historical;
-            let inventory = if revision == repo.head {
-                std::slice::from_ref(file)
+            let notes = if let Some(id) = note {
+                let historical;
+                let inventory = if revision == repo.head {
+                    std::slice::from_ref(file)
+                } else {
+                    let mut snapshot = repo.clone();
+                    snapshot.head = revision.to_owned();
+                    historical = files::list_paths(&snapshot, &paths)
+                        .map_err(|err| crate::scan::explain_listing(err, &snapshot))?;
+                    &historical.entries
+                };
+                records::read_note(repo, id, inventory, &paths).map_err(failed)?
             } else {
-                let mut snapshot = repo.clone();
-                snapshot.head = revision.to_owned();
-                historical = files::list_paths(&snapshot, &paths)
-                    .map_err(|err| crate::scan::explain_listing(err, &snapshot))?;
-                &historical.entries
+                Records::new()
             };
-            let notes = note
-                .map(|id| records::read_note(repo, id, inventory, &paths))
-                .transpose()
-                .map_err(failed)?
-                .unwrap_or_default();
-            let trace = trace_for_revision
-                .map(|t| t.resolve(inventory, &paths))
-                .transpose()
-                .map_err(failed)?
-                .unwrap_or_default();
-            evidence.insert(revision.to_owned(), Self { notes, trace });
+            evidence.insert(
+                revision.to_owned(),
+                Self {
+                    notes,
+                    trace: trace_for_revision,
+                },
+            );
         }
         Ok(evidence)
     }
@@ -98,20 +92,9 @@ impl Evidence {
         path: &[u8],
         line: usize,
     ) -> Option<Attribution<'a>> {
-        let lookup = |records: &Records| {
-            let spans = records.get(path)?;
-            spans
-                .get(spans.partition_point(|s| s.lines.end <= line))
-                .filter(|s| s.lines.contains(&line))
-                .map(|s| s.contributor)
-        };
-        let (source, contributor) = match (lookup(&self.notes), lookup(&self.trace)) {
-            (None, None) => return None,
-            (Some(a), Some(b)) if a == b => ("both-records", a),
-            (Some(Contributor::Unknown) | None, Some(b)) => ("agent-trace", b),
-            (Some(a), Some(Contributor::Unknown) | None) => ("git-ai", a),
-            (Some(_), Some(_)) => ("conflicting-records", Contributor::Unknown),
-        };
+        let lookup = |records: &Records| records.get(path).and_then(|r| records::at(r, line));
+        let (source, contributor) =
+            records::combine(lookup(&self.notes), self.trace.and_then(lookup))?;
         let class = match contributor {
             Contributor::Ai => "agent-attributed",
             Contributor::Human => "human",

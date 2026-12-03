@@ -21,6 +21,8 @@ use crate::repo::{Reach, Repository};
 pub struct FileEntry {
     /// Relative to the top of the repository, with `/` between the parts.
     pub path: String,
+    /// Full blob ID from the pinned commit. Never a worktree path.
+    pub blob_id: String,
     /// Original Git bytes when the display path needed UTF-8 replacement.
     pub raw_path: Option<Vec<u8>>,
     /// The size of the file's content.
@@ -115,10 +117,23 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
     }
 
     let projected = paths.and_then(path_arguments);
+    // A generated tree-sitter table has a sibling tree_sitter/parser.h. Include
+    // that marker when resolving a projected parser.c as well as a full scan.
+    let mut tree_projection = projected.clone();
+    if let (Some(requested), Some(paths)) = (tree_projection.as_mut(), paths) {
+        for path in paths {
+            if let Some(prefix) = parser_directory(path, b"parser.c") {
+                let marker = [prefix, b"tree_sitter/parser.h"].concat();
+                if let Some(argument) = path_argument(&marker) {
+                    requested.push(argument);
+                }
+            }
+        }
+    }
     let tree_args = ["ls-tree", "-r", "-l", "-z", "--full-tree", head];
     let tree = git::succeeded(
         &tree_args,
-        output_for_paths(repo, &tree_args, projected.as_deref(), &[])?,
+        output_for_paths(repo, &tree_args, tree_projection.as_deref(), &[])?,
     )?
     .stdout;
     let tree_entries = parse_tree(&tree).ok_or_else(|| git::unexpected(&tree_args, &tree))?;
@@ -161,6 +176,11 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
         lossy_paths: false,
         attributes_from_commit: repo.git >= Version::ATTRIBUTES_FROM_COMMIT,
     };
+    let grammar_dirs: BTreeSet<_> = tree_entries
+        .iter()
+        .filter(|entry| entry.kind == Kind::File)
+        .filter_map(|entry| parser_directory(entry.path, b"tree_sitter/parser.h"))
+        .collect();
     for entry in tree_entries {
         if paths.is_some_and(|selected| !selected.contains(entry.path)) {
             continue;
@@ -196,7 +216,10 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
             if lines < 0 {
                 flags.insert(Flags::BINARY);
             }
-            if classify::is_generated(&path, entry.bytes, lines) {
+            if classify::is_generated(&path, entry.bytes, lines)
+                || parser_directory(entry.path, b"parser.c")
+                    .is_some_and(|dir| grammar_dirs.contains(dir))
+            {
                 flags.insert(Flags::GENERATED);
             }
             (lines, classify::language(&path))
@@ -205,6 +228,7 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
         files.entries.push(FileEntry {
             path,
             raw_path,
+            blob_id: entry.id.to_owned(),
             bytes: entry.bytes,
             lines,
             language,
@@ -215,6 +239,11 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
     // keeps the order right after a path had to be converted.
     files.entries.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
+}
+
+fn parser_directory<'a>(path: &'a [u8], suffix: &[u8]) -> Option<&'a [u8]> {
+    path.strip_suffix(suffix)
+        .filter(|dir| dir.is_empty() || dir.ends_with(b"/"))
 }
 
 fn output_for_paths(
@@ -249,13 +278,13 @@ fn path_arguments(paths: &BTreeSet<&[u8]>) -> Option<Vec<OsString>> {
 }
 
 #[cfg(unix)]
-fn path_argument(path: &[u8]) -> Option<OsString> {
+pub(crate) fn path_argument(path: &[u8]) -> Option<OsString> {
     use std::os::unix::ffi::OsStrExt;
     Some(std::ffi::OsStr::from_bytes(path).to_owned())
 }
 
 #[cfg(not(unix))]
-fn path_argument(path: &[u8]) -> Option<OsString> {
+pub(crate) fn path_argument(path: &[u8]) -> Option<OsString> {
     Some(std::str::from_utf8(path).ok()?.into())
 }
 
@@ -271,6 +300,7 @@ enum Kind {
 
 #[derive(Debug, PartialEq, Eq)]
 struct TreeEntry<'a> {
+    id: &'a str,
     kind: Kind,
     /// 0 for a submodule, which has no size.
     bytes: u64,
@@ -294,7 +324,7 @@ fn parse_tree(output: &[u8]) -> Option<Vec<TreeEntry<'_>>> {
         let mut fields = meta
             .split(|&byte| byte == b' ')
             .filter(|field| !field.is_empty());
-        let (mode, kind, _id, size) = (
+        let (mode, kind, id, size) = (
             fields.next()?,
             fields.next()?,
             fields.next()?,
@@ -309,7 +339,13 @@ fn parse_tree(output: &[u8]) -> Option<Vec<TreeEntry<'_>>> {
             (b"blob", _) => (Kind::File, git::number(size)?),
             _ => return None,
         };
-        entries.push(TreeEntry { kind, bytes, path });
+        let id = std::str::from_utf8(id).ok()?;
+        entries.push(TreeEntry {
+            kind,
+            bytes,
+            path,
+            id,
+        });
     }
     Some(entries)
 }

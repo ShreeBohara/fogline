@@ -101,6 +101,23 @@ fn carries(commit: &Commit, trailers: &[Trailer], rule: &Rule) -> bool {
     }
 }
 
+/// Recognize a known agent or automation identity even when it appears in a
+/// review trailer. Message-only marks identify commits, never a reviewer.
+pub(crate) fn machine_identity(name: &str, email: &str) -> bool {
+    signatures::TABLE
+        .iter()
+        .flat_map(|s| s.marks)
+        .any(|mark| match &mark.rule {
+            Rule::Author { name: n, email: e }
+            | Rule::Trailer {
+                name: n, email: e, ..
+            } => is(n, name) && is(e, email),
+            Rule::TrailerKey { .. } | Rule::Line { .. } => false,
+        })
+        || holds_ignoring_case(name, "[bot]")
+        || holds_ignoring_case(email, "[bot]")
+}
+
 /// A line of a message that has the form `Key: value`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Trailer<'a> {

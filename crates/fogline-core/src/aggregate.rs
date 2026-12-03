@@ -171,6 +171,14 @@ pub struct PathHistory {
 ///   come before the rename in that order, and then it stays with the old
 ///   name. In a history without merges this cannot happen.
 pub fn by_path(history: &History) -> BTreeMap<&str, PathHistory> {
+    by_path_with(history, |_, _, _, _| {})
+}
+
+/// Visit the same rename-resolved changes used for the file totals.
+pub(crate) fn by_path_with<'a>(
+    history: &'a History,
+    mut visit: impl FnMut(usize, Class, &'a str, &'a crate::history::Change),
+) -> BTreeMap<&'a str, PathHistory> {
     struct Sum<'a> {
         history: PathHistory,
         authors: HashSet<&'a str>,
@@ -199,6 +207,7 @@ pub fn by_path(history: &History) -> BTreeMap<&str, PathHistory> {
                 renames.push((old.as_str(), path));
             }
 
+            visit(index, class, path, change);
             let sum = sums.entry(path).or_insert_with(|| Sum {
                 history: PathHistory {
                     commits: 0,

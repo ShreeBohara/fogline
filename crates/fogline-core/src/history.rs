@@ -55,6 +55,12 @@ pub struct Commit {
 }
 
 impl Commit {
+    /// Exact recorded email usable for anonymous grouping. The replacement
+    /// character can stand for different invalid bytes in different identities.
+    pub fn author_identity(&self) -> Option<&str> {
+        let email = self.author_email.as_str();
+        (!email.is_empty() && !email.contains(char::REPLACEMENT_CHARACTER)).then_some(email)
+    }
     pub fn is_merge(&self) -> bool {
         self.parents > 1
     }

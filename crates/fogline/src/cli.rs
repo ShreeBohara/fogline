@@ -46,6 +46,12 @@ pub enum Command {
         source: Source,
         #[arg(long, value_name = "DIR")]
         out: PathBuf,
+        /// Include the pinned source text and line provenance for the code reader
+        #[arg(long)]
+        include_source: bool,
+        /// Local Agent Trace JSON for the scanned commit or a reachable ancestor
+        #[arg(long, value_name = "FILE")]
+        agent_trace: Option<PathBuf>,
     },
     /// Print JSON explaining the origins, attribution records and history of one text file
     Who {
@@ -84,6 +90,9 @@ pub struct Source {
 pub struct OpenArgs {
     #[command(flatten)]
     pub source: Source,
+    /// Local Agent Trace JSON for the scanned commit or a reachable ancestor
+    #[arg(long, value_name = "FILE")]
+    pub agent_trace: Option<PathBuf>,
     /// Local port to listen on (0 chooses a free port)
     #[arg(long, default_value_t = 0)]
     pub port: u16,
