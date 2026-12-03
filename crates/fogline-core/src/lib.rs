@@ -23,5 +23,7 @@ pub mod files;
 pub mod git;
 pub mod history;
 mod numstat;
+pub mod origins;
 pub mod repo;
 pub mod signatures;
+pub mod surviving;

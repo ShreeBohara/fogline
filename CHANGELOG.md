@@ -6,6 +6,8 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- The map traces current text lines to their origin commits. Key 3 shows their agent-attributed share, with bot and unsigned counts in file details. Local maps load these counts after opening. Static exports include the counts in the bundle. [Phase 2 spec](docs/specs/phase-2.md)
+
 - `fogline open` and `fogline [PATH]` scan into memory and serve the embedded map on a private loopback URL. `fogline export` writes the same site and scan bundle to a new or empty folder outside the repository.
 - The viewer shows estimated agent-attributed line share, churn, file details and scan caveats. It includes a keyboard-accessible file table, light and dark themes and a Canvas 2D fallback when WebGL2 is unavailable.
 

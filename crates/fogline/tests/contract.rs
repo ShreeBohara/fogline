@@ -901,6 +901,8 @@ fn scan_out_with_history_none_writes_a_bundle_without_history() {
             .contains(&"history_off".into())
     );
     let files = json(&out, "files.json");
+    assert!(files.get("surviving_agent").is_none());
+    assert!(files.get("surviving_automation").is_none());
     assert!(files["commits"].as_array().unwrap().iter().all(|n| n == 0));
     assert_eq!(json(&out, "timeline.json")["t"], serde_json::json!([]));
     assert_eq!(json(&out, "run.json")["processes"], 0);

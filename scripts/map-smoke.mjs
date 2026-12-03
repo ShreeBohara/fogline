@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
+import { makeFixture } from "./scan-smoke.mjs";
+
 const [executable, source = "."] = process.argv.slice(2);
 if (!executable) throw Error("Usage: node scripts/map-smoke.mjs <fogline binary> [repository]");
 const binary = resolve(executable);
@@ -64,6 +66,60 @@ try {
       child.kill();
       await closed;
     }
+  }
+  // The live endpoint is bound to this snapshot, even if HEAD moves before
+  // the browser asks. Two clients can request the same calculation at once.
+  const fixture = join(scratch, "fixture");
+  makeFixture(fixture);
+  const exported = join(scratch, "complete");
+  execFileSync(binary, ["export", fixture, "--out", exported]);
+  const saved = JSON.parse(await readFile(join(exported, "bundle", "files.json")));
+  assert.deepEqual(saved.surviving_agent, [0]);
+  assert.deepEqual(saved.surviving_automation, [0]);
+  const child = spawn(binary, ["open", fixture, "--json", "--no-browser"], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const closed = once(child, "close");
+  const timeout = setTimeout(() => child.kill(), 15000);
+  try {
+    const reader = createInterface({ input: child.stdout });
+    const line = await reader[Symbol.asyncIterator]().next();
+    assert(!line.done);
+    const { url } = JSON.parse(line.value);
+    const dest = new URL("bundle/surviving.json", url);
+    const manifest = await (await fetch(new URL("bundle/manifest.json", url))).json();
+    assert.equal(manifest.options.live_origins, true);
+    execFileSync("git", ["-C", fixture, "rm", "--quiet", "sample.js"]);
+    execFileSync("git", [
+      "-C",
+      fixture,
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "--quiet",
+      "-m",
+      "remove file",
+    ]);
+    assert.equal((await fetch(dest, { method: "POST" })).status, 405);
+    const results = await Promise.all([fetch(dest), fetch(dest)]);
+    for (const response of results) {
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        surviving_agent: saved.surviving_agent,
+        surviving_automation: saved.surviving_automation,
+      });
+    }
+    const head = await fetch(dest, { method: "HEAD" });
+    assert.equal(head.headers.get("content-length"), results[0].headers.get("content-length"));
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+  } finally {
+    clearTimeout(timeout);
+    child.kill();
+    await closed;
   }
   console.log(
     "Passed explicit and implicit open, fresh URLs, GET, HEAD, headers and export byte parity.",

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isSurvivingColumns } from "./data";
 import { type FetchManifest, loadManifest, SUPPORTED_SCHEMA } from "./load";
 
 const bundleUrl = new URL("http://127.0.0.1:4000/token/bundle/");
@@ -75,5 +76,28 @@ describe("loadManifest", () => {
       kind: "error",
       message: "manifest.json does not say which format it uses.",
     });
+  });
+});
+
+describe("surviving-line columns", () => {
+  it("accepts classified and unsigned text lines, empty files and non-text files", () => {
+    expect(
+      isSurvivingColumns(
+        { surviving_agent: [1, 0, 0], surviving_automation: [1, 0, 0] },
+        [3, 0, -1],
+      ),
+    ).toBe(true);
+  });
+
+  it("requires a complete pair of nonnegative counts within each file's line count", () => {
+    for (const invalid of [
+      { surviving_agent: [0, 0] },
+      { surviving_agent: [0], surviving_automation: [0, 0] },
+      { surviving_agent: [0, 0], surviving_automation: [-1, 0] },
+      { surviving_agent: [1, 0], surviving_automation: [1, 0] },
+      { surviving_agent: [0, 1], surviving_automation: [0, 0] },
+    ]) {
+      expect(isSurvivingColumns(invalid, [1, -1])).toBe(false);
+    }
   });
 });

@@ -258,7 +258,7 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 **Goal.** The deterministic facts everything else stands on.
 
 **Build.**
-- Line-level history: first with parallel blame (correct by construction), then an incremental tracker that replays history once, validated against the first.
+- Line-level history: trace surviving lines together through the commit graph. Validate exact origins against parallel Git blame on the pinned corpus. The [first-half spec](specs/phase-2.md) covers the cold replay and map layer. Persistent incremental rescans follow later.
 - Provenance resolution in priority order: git-ai / Agent Trace, trailers and bot authors, unknown.
 - History metrics as inputs to risk: churn, ownership, co-change, file age, optional review evidence from the GitHub API.
 - Structure: symbols and file-level imports with tree-sitter for TypeScript/JavaScript, Python, Go, Rust and Java.

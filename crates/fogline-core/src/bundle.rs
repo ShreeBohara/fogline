@@ -94,11 +94,37 @@ pub struct Bundle {
     pub timeline: Vec<u8>,
 }
 
+/// The two independent counts in the same sorted file order as the listing.
+#[derive(Debug, Serialize)]
+pub struct SurvivingCounts {
+    pub surviving_agent: Vec<u64>,
+    pub surviving_automation: Vec<u64>,
+}
+
+/// A static bundle contains the finished columns. A live map can obtain them
+/// after drawing, and a scan without history cannot supply them.
+pub enum LineLayer {
+    Unavailable,
+    Live,
+    Ready(SurvivingCounts),
+}
+
 /// Makes the bundle of a scan. `history` is `None` when the scan was told
 /// not to read it.
-pub fn build(found: &Repository, files: &Files, history: Option<&History>) -> Bundle {
+pub fn build(
+    found: &Repository,
+    files: &Files,
+    history: Option<&History>,
+    layer: LineLayer,
+) -> Bundle {
     let paths = history.map(aggregate::by_path).unwrap_or_default();
-    let files_json = json(&FileColumns::new(files, &paths));
+    let live_origins = matches!(layer, LineLayer::Live);
+    let mut columns = FileColumns::new(files, &paths);
+    if let LineLayer::Ready(counts) = layer {
+        columns.surviving_agent = Some(counts.surviving_agent);
+        columns.surviving_automation = Some(counts.surviving_automation);
+    }
+    let files_json = json(&columns);
     let timeline_json = json(&Timeline::new(history));
 
     let manifest = Manifest {
@@ -123,6 +149,7 @@ pub fn build(found: &Repository, files: &Files, history: Option<&History>) -> Bu
             history: if history.is_some() { "all" } else { "none" },
             diff: DIFF,
             renames: RENAMES,
+            live_origins,
         },
         totals: Totals::new(files, history),
         caveats: caveats::that_apply(found, files, history)
@@ -216,6 +243,9 @@ pub struct Options {
     /// How alike a deleted file and an added file have to be to count as
     /// one renamed file.
     pub renames: &'static str,
+    /// The loopback server can supply surviving.json after the map opens.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub live_origins: bool,
 }
 
 /// What the repository adds up to. With history not read, every number
@@ -328,6 +358,14 @@ pub struct FileColumns {
     /// The earliest and the latest author date, in seconds since 1970.
     pub first_at: Vec<i64>,
     pub last_at: Vec<i64>,
+    /// Lines at HEAD whose origin commit carries an agent signature.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "bundle-schema", schemars(with = "Vec<u64>"))]
+    pub surviving_agent: Option<Vec<u64>>,
+    /// Lines at HEAD traced to a recognized bot without an agent signature.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "bundle-schema", schemars(with = "Vec<u64>"))]
+    pub surviving_automation: Option<Vec<u64>>,
 }
 
 impl FileColumns {
@@ -369,6 +407,8 @@ impl FileColumns {
             authors: Vec::with_capacity(entries.len()),
             first_at: Vec::with_capacity(entries.len()),
             last_at: Vec::with_capacity(entries.len()),
+            surviving_agent: None,
+            surviving_automation: None,
         };
         for entry in entries {
             let history = paths.get(entry.path.as_str()).unwrap_or(&none);
@@ -570,6 +610,10 @@ mod tests {
     use crate::history::{Change, DIFF_TREE};
     use crate::repo::ObjectFormat;
 
+    fn build(repo: &Repository, files: &Files, history: Option<&History>) -> Bundle {
+        super::build(repo, files, history, LineLayer::Unavailable)
+    }
+
     fn repository() -> Repository {
         Repository {
             root: PathBuf::from("/work/demo"),
@@ -588,6 +632,7 @@ mod tests {
 
     fn file(path: &str, lines: i64, language: Option<&'static str>, flags: Flags) -> FileEntry {
         FileEntry {
+            raw_path: None,
             path: path.to_owned(),
             bytes: 100,
             lines,
@@ -781,7 +826,8 @@ mod tests {
                 "commit_level_attribution",
                 "signatures_undercount",
                 "added_not_surviving",
-                "renames_by_similarity"
+                "renames_by_similarity",
+                "surviving_lines"
             ])
         );
     }

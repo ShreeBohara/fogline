@@ -15,10 +15,11 @@ The map is the product's face (plan section 4.5, "the hero screen"). The engine 
 
 - The first map uses WebGL2 instanced rectangles and Canvas 2D labels. [Renderer decision](adr/0003-map-renderer.md) The production map falls back to Canvas 2D fills when WebGL2 is unavailable. Revisit the choice when Phase 4 has a representative edge overlay.
 - React 19 owns the shell. Camera state stays outside React. Stable URLs for layer and focus arrive with the Phase 4 gallery.
+- Keys `1` and `2` select estimated additions and churn. Key `3` selects the share of surviving lines attributed to agent-marked commits when those counts are available. The live viewer paints the initial map before requesting those counts and selects the surviving-line layer when they arrive if the reader has yet to choose a layer.
 - The scoped stylesheet sets the first map’s type, spacing, focus states, colour ramps and light and dark tokens. The broader component system and command palette arrive in Phase 4.
 - Keep the reader’s zoom and centered file when opening or closing details resizes the map. If paging disables the focused button, move focus to the first file on the new page. Check both behaviors in Playwright.
 
 ## How a change is checked
 
-- Playwright, as spec section 7 lists it: the `fogline:ready` event, cells drawn, the tooltip, a layer switch, the caveats listed, no outside requests, and one screenshot baseline. Add a performance trace on a synthetic bundle of 50,000 files (`cargo xtask synth`, task 4.1).
+- Playwright, as spec section 7 lists it: the `fogline:ready` event, cells drawn, the tooltip, a layer switch, the caveats listed, no outside requests, and one screenshot baseline. Check delayed provenance, failed provenance, and the static layer. Record initial map startup and surviving-line availability as separate timings. Add a performance trace on a synthetic bundle of 50,000 files (`cargo xtask synth`, task 4.1).
 - Screenshots in the pull request, light and dark, at two zoom levels.

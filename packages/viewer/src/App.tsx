@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import caveats from "./bundle/caveats.json";
-import type { Bundle } from "./bundle/data";
-import { type LoadState, loadBundle, SUPPORTED_SCHEMA } from "./bundle/load";
+import type { Bundle, SurvivingColumns } from "./bundle/data";
+import { type LoadState, loadBundle, loadSurviving, SUPPORTED_SCHEMA } from "./bundle/load";
 import { fileFacts, num } from "./facts";
 import { MapView } from "./MapView";
 import { type Layer, missingColor, ramps } from "./map/colors";
@@ -16,7 +16,7 @@ export function App({ bundleUrl }: { bundleUrl: URL }) {
     });
     return () => abort.abort();
   }, [bundleUrl]);
-  if (state.kind === "ready") return <Atlas data={state.bundle} />;
+  if (state.kind === "ready") return <Atlas data={state.bundle} bundleUrl={bundleUrl} />;
   const notice =
     state.kind === "none"
       ? ["No bundle loaded", "Run npx fogline inside a git repository to scan it and open its map."]
@@ -46,11 +46,46 @@ function Brand() {
     </div>
   );
 }
-function Atlas({ data }: { data: Bundle }) {
-  const { files, manifest: m, timeline } = data;
+const layerLabels = {
+  surviving: "Surviving-line share",
+  share: "Estimated added-line share",
+  churn: "Churn",
+};
+
+function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
+  const { manifest: m, timeline } = data;
+  const [liveOrigins, setLiveOrigins] = useState<SurvivingColumns | "error" | null>(null);
+  const files = useMemo(
+    () => (liveOrigins && liveOrigins !== "error" ? { ...data.files, ...liveOrigins } : data.files),
+    [data.files, liveOrigins],
+  );
+  useEffect(() => {
+    if (!m.options.live_origins) return;
+    const abort = new AbortController();
+    function request() {
+      loadSurviving(bundleUrl, data.files.lines, abort.signal).then(
+        (columns) => {
+          if (!abort.signal.aborted) setLiveOrigins(columns);
+        },
+        () => {
+          if (!abort.signal.aborted) setLiveOrigins("error");
+        },
+      );
+    }
+    if (window.__fogline?.ready) request();
+    else window.addEventListener("fogline:ready", request, { once: true, signal: abort.signal });
+    return () => abort.abort();
+  }, [bundleUrl, data.files.lines, m.options.live_origins]);
   const history = m.options.history === "all";
-  const initialLayer = (): Layer => (history && m.totals.commits_agent > 0 ? "share" : "churn");
-  const [layer, setLayer] = useState<Layer>(initialLayer);
+  const hasSurviving = history && files.surviving_agent !== undefined;
+  const hasSurvivingLines = useMemo(
+    () => hasSurviving && files.lines.some((lines) => lines > 0),
+    [files, hasSurviving],
+  );
+  const [chosenLayer, setLayer] = useState<Layer | null>(null);
+  const layer =
+    chosenLayer ??
+    (hasSurvivingLines ? "surviving" : history && m.totals.commits_agent > 0 ? "share" : "churn");
   const [tab, setTab] = useState<"map" | "files">("map");
   const [selected, setSelected] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -66,14 +101,29 @@ function Atlas({ data }: { data: Bundle }) {
   const previousPage = useRef(page);
   const order = useMemo(
     () =>
-      Array.from({ length: files.n }, (_, i) => i).sort(
-        (a, b) => (files.added_agent[b] ?? 0) - (files.added_agent[a] ?? 0) || a - b,
+      Array.from({ length: data.files.n }, (_, i) => i).sort(
+        (a, b) => (data.files.added_agent[b] ?? 0) - (data.files.added_agent[a] ?? 0) || a - b,
       ),
-    [files],
+    [data.files],
   );
-  const maxChurn = useMemo(() => files.commits.reduce((a, b) => Math.max(a, b), 0), [files]);
-  const hasAdditions = useMemo(() => files.added.some((lines) => lines > 0), [files]);
-  const showScale = history && (layer === "share" ? hasAdditions : maxChurn > 0);
+  const maxChurn = useMemo(
+    () => data.files.commits.reduce((a, b) => Math.max(a, b), 0),
+    [data.files.commits],
+  );
+  const hasAdditions = useMemo(
+    () => data.files.added.some((lines) => lines > 0),
+    [data.files.added],
+  );
+  const showScale =
+    history &&
+    {
+      surviving: hasSurvivingLines,
+      share: hasAdditions,
+      churn: maxChurn > 0,
+    }[layer];
+  const layerChoices: Layer[] = hasSurvivingLines
+    ? ["share", "churn", "surviving"]
+    : ["share", "churn"];
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -86,10 +136,11 @@ function Atlas({ data }: { data: Bundle }) {
         return;
       if (e.key === "1") setLayer("share");
       if (e.key === "2") setLayer("churn");
+      if (e.key === "3" && hasSurvivingLines) setLayer("surviving");
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [hasSurvivingLines]);
   // Move focus with the DOM update so a later keystroke reaches its target.
   useLayoutEffect(() => {
     if (selected !== null) {
@@ -124,7 +175,7 @@ function Atlas({ data }: { data: Bundle }) {
     [num(m.totals.lines), "Lines"],
     [history ? num(m.totals.commits) : "Unavailable", "Commits scanned"],
   ];
-  const facts = selected === null ? null : fileFacts(data, selected);
+  const facts = selected === null ? null : fileFacts({ manifest: m, files }, selected);
   return (
     <main className="atlas">
       <header className="mast">
@@ -174,9 +225,9 @@ function Atlas({ data }: { data: Bundle }) {
         </div>
         <div className="toolbar">
           <fieldset className="layers" aria-label="Map layer">
-            {(["share", "churn"] as const).map((l, i) => (
+            {layerChoices.map((l, i) => (
               <button type="button" key={l} aria-pressed={layer === l} onClick={() => setLayer(l)}>
-                <kbd>{i + 1}</kbd> {l === "share" ? "Agent-attributed share" : "Churn"}
+                <kbd>{i + 1}</kbd> {layerLabels[l]}
               </button>
             ))}
           </fieldset>
@@ -191,17 +242,30 @@ function Atlas({ data }: { data: Bundle }) {
             )}
           </span>
         </div>
+        {m.options.live_origins && !hasSurviving && (
+          <p className="history-note" role="status">
+            {liveOrigins === "error"
+              ? "Surviving-line counts could not be loaded."
+              : "Tracing surviving lines…"}
+          </p>
+        )}
         {(!history || !m.totals.commits_agent) && (
           <p className="history-note">
             {history
-              ? "No agent-attributed commits were found. The map opens on churn."
+              ? "No agent-attributed commits were found in the history scan."
               : "This scan skipped history. File sizes are available. History metrics are unavailable."}
           </p>
         )}
         <div className={selected === null ? "content" : "content with-details"}>
           <div className="primary">
             <div hidden={tab !== "map"}>
-              <MapView data={data} layer={layer} selected={selected} onSelect={pick} />
+              <MapView
+                data={data}
+                files={files}
+                layer={layer}
+                selected={selected}
+                onSelect={pick}
+              />
             </div>
             {tab === "files" && (
               <>
@@ -215,18 +279,23 @@ function Atlas({ data }: { data: Bundle }) {
                     </caption>
                     <thead>
                       <tr>
-                        {["Path", "Lines", "Estimated share", "Commits", "Last change (UTC)"].map(
-                          (t) => (
-                            <th key={t} scope="col">
-                              {t}
-                            </th>
-                          ),
-                        )}
+                        {[
+                          "Path",
+                          "Lines",
+                          ...(hasSurviving ? ["Agent-attributed surviving share"] : []),
+                          "Estimated added-line share",
+                          "Commits",
+                          "Last change (UTC)",
+                        ].map((t) => (
+                          <th key={t} scope="col">
+                            {t}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
                       {order.slice(page * 20, page * 20 + 20).map((i, row) => {
-                        const f = fileFacts(data, i);
+                        const f = fileFacts({ manifest: m, files }, i);
                         return (
                           <tr key={i}>
                             <td>
@@ -239,6 +308,7 @@ function Atlas({ data }: { data: Bundle }) {
                               </button>
                             </td>
                             <td>{f.lines}</td>
+                            {hasSurviving && <td>{f.surviving}</td>}
                             <td>{f.share}</td>
                             <td>{f.commits}</td>
                             <td>{f.date}</td>
@@ -283,7 +353,13 @@ function Atlas({ data }: { data: Bundle }) {
                 {[
                   ["Language", facts.lang],
                   ["Lines", facts.lines],
-                  ["Agent-attributed share", facts.share],
+                  ...(hasSurviving
+                    ? [
+                        ["Agent-attributed share of surviving lines", facts.surviving],
+                        ...facts.origins,
+                      ]
+                    : []),
+                  ["Estimated agent-attributed share of added lines", facts.share],
                   ["Commits", facts.commits],
                   ["Last change (UTC)", facts.date],
                 ].map(([k, v]) => (
@@ -315,19 +391,21 @@ function Atlas({ data }: { data: Bundle }) {
             <div>
               <strong>
                 {layer === "share"
-                  ? "Estimated share of added lines"
-                  : "Commits per file · log scale"}
+                  ? "Estimated agent-attributed share of added lines"
+                  : layer === "surviving"
+                    ? "Agent-attributed share of surviving lines"
+                    : "Commits per file · log scale"}
               </strong>
               <div className="scale">
                 {showScale && (
                   <>
-                    <span>{layer === "share" ? "0%" : "1"}</span>
+                    <span>{layer === "churn" ? "1" : "0%"}</span>
                     <div aria-hidden="true">
                       {ramps[layer].map((c) => (
                         <i key={c} style={{ backgroundColor: c }} />
                       ))}
                     </div>
-                    <span>{layer === "share" ? "100%" : num(maxChurn)}</span>
+                    <span>{layer === "churn" ? num(maxChurn) : "100%"}</span>
                   </>
                 )}
                 <span className="legend-missing">

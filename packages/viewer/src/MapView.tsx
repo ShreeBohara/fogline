@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Bundle } from "./bundle/data";
+import type { Bundle, Files } from "./bundle/data";
 import { fileFacts } from "./facts";
 import { CanvasMap, type Renderer } from "./map/canvas";
 import type { Layer } from "./map/colors";
@@ -11,11 +11,13 @@ declare global {
 }
 export function MapView({
   data,
+  files,
   layer,
   selected,
   onSelect,
 }: {
   data: Bundle;
+  files: Files;
   layer: Layer;
   selected: number | null;
   onSelect: (i: number) => void;
@@ -76,8 +78,12 @@ export function MapView({
       window.__fogline = { ready: false, cells: 0 };
     };
   }, [data]);
+  useEffect(() => {
+    if (files !== data.files) renderer.current?.setSurvivingFiles(files);
+  }, [data.files, files]);
   useEffect(() => renderer.current?.setColors(layer), [layer]);
   useEffect(() => renderer.current?.select(selected), [selected]);
+  const hoverFacts = hover ? fileFacts({ manifest: data.manifest, files }, hover.i) : null;
   const reset = () => {
     renderer.current?.flyTo(null);
     setHover(null);
@@ -180,14 +186,18 @@ export function MapView({
           <p>Area uses lines in non-generated text files. Browse all entries in Files.</p>
         </div>
       )}
-      {hover && (
+      {hover && hoverFacts && (
         <div role="tooltip" className="map-tip" style={{ left: hover.x, top: hover.y }}>
           <strong>{data.files.path[hover.i]}</strong>
           <span>
-            {fileFacts(data, hover.i).lines} lines · {fileFacts(data, hover.i).commits} commits
+            {hoverFacts.lines} lines · {hoverFacts.commits} commits
           </span>
           <span>
-            {fileFacts(data, hover.i).share} · {fileFacts(data, hover.i).date}
+            {layer === "surviving"
+              ? `${hoverFacts.surviving} · Agent-attributed surviving lines`
+              : layer === "share"
+                ? `${hoverFacts.share} · Agent-attributed added lines`
+                : hoverFacts.date}
           </span>
         </div>
       )}

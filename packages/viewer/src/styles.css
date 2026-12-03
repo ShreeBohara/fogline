@@ -201,6 +201,7 @@
   align-items: center;
 }
 .fogline .layers {
+  flex-wrap: wrap;
   gap: 6px;
 }
 .fogline .layers button {

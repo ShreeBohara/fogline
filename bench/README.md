@@ -43,3 +43,57 @@ benchmark checkout. On the integrated Phase 1 candidate, Django took 6.812 s
 median under heavy load and 4.767 s on the lower-load repeat with the same
 binary. These measurements leave the 5 s target sensitive to machine load.
 [codegraph and Graphify samples](results/2026-11-30/warm-scan.json) · [Django samples](results/2026-11-30/django-warm-scan.json)
+
+## Line-origin accuracy
+
+Use the same four pinned, full-history copies and Python 3.11 or newer.
+
+```sh
+cargo build --release -p fogline-core --example line_origins
+python3 bench/line-origins.py --oracle /tmp/fogline-line-oracle.json \
+  --replay target/release/examples/line_origins \
+  --report /tmp/fogline-line-origin-report.json
+```
+
+The sample covers 1,000 nonempty regular text files at the four pinned commits.
+The script orders each repository's eligible paths by SHA-256 of the UTF-8
+path, with the path itself breaking ties. It allocates one file per repository
+in corpus order, cycling while there are files left to choose. That gives a
+small repository its full eligible set without leaving any of the larger
+repositories out.
+
+The oracle expands [Git's incremental blame ranges](https://git-scm.com/docs/git-blame.html#_incremental_output)
+into one full commit ID per line. Git follows whole-file renames and uses the
+default behavior for moved and copied lines. The script disables text
+conversion and clears any configured ignored revisions. The Rust example runs
+one replay per repository for the sampled paths. A missing line, duplicate
+oracle range, or length disagreement fails the run. The agreement score is
+the proportion of matching commit IDs across every sampled line. The command
+exits unsuccessfully below 99%.
+
+The optional report includes per-repository totals and each mismatched
+path, line number, and pair of commit IDs. Raw Git output stays in memory.
+Pass `--reuse-oracle` with the same oracle file when iterating on the engine.
+The script verifies the pins and sample again before using the file.
+
+### December 2 exact-SHA result
+
+The Phase 2 replay built on Phase 1 commit `9248dcd` matched Git 2.52.0
+on all 284,722 sampled lines on macOS arm64.
+
+| Repository | Exact files | Matching lines |
+| --- | ---: | ---: |
+| CodebaseQA | 229 / 229 | 53,352 / 53,352 |
+| codegraph | 257 / 257 | 100,588 / 100,588 |
+| Graphify | 257 / 257 | 80,558 / 80,558 |
+| Django | 257 / 257 | 50,224 / 50,224 |
+| Total | 1,000 / 1,000 | 284,722 / 284,722 |
+
+The sample contained no disagreements. A separate two-commit fixture
+demonstrated a difference when deleting `original.sh` and adding two
+identical files, `alpha.sh` and `beta.sh`, in the same commit. Git blame
+credits the first commit for both files because it searches for a rename
+one destination at a time. The whole-parent diff reports a rename to
+`alpha.sh` and an addition of `beta.sh`, so replay credits the second
+commit for `beta.sh`.
+[Recorded result](results/2026-12-02/line-origins.json) · [Git's rename lookup](https://github.com/git/git/blob/v2.52.0/blame.c#L1333-L1372)

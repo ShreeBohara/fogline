@@ -19,6 +19,8 @@ use crate::repo::{Reach, Repository};
 pub struct FileEntry {
     /// Relative to the top of the repository, with `/` between the parts.
     pub path: String,
+    /// Original Git bytes when the display path needed UTF-8 replacement.
+    pub raw_path: Option<Vec<u8>>,
     /// The size of the file's content.
     pub bytes: u64,
     /// The number of line endings, plus one when the file is not empty and
@@ -27,6 +29,13 @@ pub struct FileEntry {
     /// Guessed from the file's name; `None` when the name says nothing.
     pub language: Option<&'static str>,
     pub flags: Flags,
+}
+
+impl FileEntry {
+    /// The exact path stored in the tree, including any non-UTF-8 bytes.
+    pub fn git_path(&self) -> &[u8] {
+        self.raw_path.as_deref().unwrap_or(self.path.as_bytes())
+    }
 }
 
 /// Every file at HEAD, and what was left out or approximated on the way.
@@ -140,11 +149,11 @@ pub fn list(repo: &Repository) -> Result<Files, Error> {
             files.submodules_skipped += 1;
             continue;
         }
-        let path = match String::from_utf8_lossy(entry.path) {
-            Cow::Borrowed(path) => path.to_owned(),
+        let (path, raw_path) = match String::from_utf8_lossy(entry.path) {
+            Cow::Borrowed(path) => (path.to_owned(), None),
             Cow::Owned(path) => {
                 files.lossy_paths = true;
-                path
+                (path, Some(entry.path.to_owned()))
             }
         };
 
@@ -175,6 +184,7 @@ pub fn list(repo: &Repository) -> Result<Files, Error> {
 
         files.entries.push(FileEntry {
             path,
+            raw_path,
             bytes: entry.bytes,
             lines,
             language,

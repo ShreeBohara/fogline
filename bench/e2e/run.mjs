@@ -14,7 +14,7 @@ import { installDrawProbe, measureMotion } from "./motion.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const requireViewer = createRequire(new URL("../../packages/viewer/package.json", import.meta.url));
 const help = `Usage: cargo xtask bench e2e [--bin FILE] [--repo DIR | --django DIR | --synthetic-7000]
-                           [--runs N] [--artifacts DIR]
+                           [--runs N] [--artifacts DIR] [--measure-origins] [--baseline-bin FILE]
 
 Uses the release binary in target/release by default. With no repository,
 creates a deterministic Git fixture. --django checks the pinned corpus SHA,
@@ -28,9 +28,11 @@ function options() {
   const { values } = parseArgs({
     options: {
       bin: { type: "string" },
+      "baseline-bin": { type: "string" },
       repo: { type: "string" },
       django: { type: "string" },
       "synthetic-7000": { type: "boolean" },
+      "measure-origins": { type: "boolean" },
       runs: { type: "string" },
       artifacts: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -49,9 +51,11 @@ function options() {
   return {
     runs,
     binary: values.bin ? resolve(relative, values.bin) : join(target, "release", binary),
+    baseline: values["baseline-bin"] ? resolve(relative, values["baseline-bin"]) : null,
     repo: values.django || values.repo ? resolve(relative, values.django ?? values.repo) : null,
     django: !!values.django,
     largeFixture,
+    measureOrigins: !!values["measure-origins"],
     artifacts: values.artifacts
       ? resolve(relative, values.artifacts)
       : join(target, "bench", "e2e"),
@@ -211,14 +215,17 @@ function allowed(url, base) {
   return (
     path === "" ||
     /^assets\/[\w.-]+$/.test(path) ||
-    /^bundle\/(manifest|files|timeline|run)\.json$/.test(path)
+    /^bundle\/(manifest|files|timeline|run|surviving)\.json$/.test(path)
   );
 }
 
 async function testFixture(page, manifest) {
   const canvas = page.getByLabel(/Repository treemap/);
   const painted = page.locator(".map-stage");
-  const share = page.getByRole("button", { name: /Agent-attributed share/ });
+  const live = manifest.options.live_origins;
+  const share = page.getByRole("button", {
+    name: live ? "3 Surviving-line share" : /1 (Agent-attributed|Estimated added-line) share/,
+  });
   const churn = page.getByRole("button", { name: /Churn/ });
   assert.equal(await share.getAttribute("aria-pressed"), "true", "fixture opens on agent share");
   const baseline = await painted.screenshot();
@@ -227,8 +234,15 @@ async function testFixture(page, manifest) {
   assert.equal(await churn.getAttribute("aria-pressed"), "true", "key 2 selects churn");
   await nextPaint(page);
   assert(!(await painted.screenshot()).equals(baseline), "changing layers repaints the map");
-  await page.keyboard.press("1");
-  await page.getByText("Estimated share of added lines").waitFor();
+  await page.keyboard.press(live ? "3" : "1");
+  await page
+    .locator(".legend")
+    .getByText(
+      live
+        ? "Agent-attributed share of surviving lines"
+        : /Estimated (agent-attributed )?share of added lines/,
+    )
+    .waitFor();
   await nextPaint(page);
   assert((await painted.screenshot()).equals(baseline), "the default layer restores the baseline");
 
@@ -251,6 +265,12 @@ async function testFixture(page, manifest) {
   assert(path?.startsWith("src/") || path?.startsWith("tests/"), "hover shows a fixture file path");
   await page.getByRole("heading", { name: "File details" }).waitFor();
   assert.equal(await page.locator(".filepath").textContent(), path);
+  if (live) {
+    const details = page.locator(".details");
+    for (const label of ["Agent-attributed lines", "Bot lines", "Unsigned lines"]) {
+      assert(await details.getByText(label, { exact: true }).isVisible());
+    }
+  }
   await page.getByRole("button", { name: "Close file details" }).click();
 
   await page.getByRole("button", { name: /About this data/ }).click();
@@ -346,11 +366,25 @@ async function sample(browser, config, repo, screenshot = null) {
           return resource.end;
         }),
       );
+      const manifest = await manifestResponse?.json();
+      let survivingReadyMs;
+      if (
+        manifest?.options.live_origins &&
+        (config.measureOrigins || (!config.repo && !config.largeFixture))
+      ) {
+        await page
+          .locator(".legend")
+          .getByText("Agent-attributed share of surviving lines")
+          .waitFor();
+        await nextPaint(page);
+        survivingReadyMs =
+          (await page.evaluate(() => performance.timeOrigin + performance.now())) - startedAt;
+      }
       if (screenshot) {
         await page.screenshot({ path: join(config.artifacts, screenshot), animations: "disabled" });
         if (!config.repo && !config.largeFixture) {
-          assert(manifestResponse, "the binary served the manifest");
-          await testFixture(page, await manifestResponse.json());
+          assert(manifest, "the binary served the manifest");
+          await testFixture(page, manifest);
         }
       }
       const motion = config.largeFixture ? await measureMotion(page) : null;
@@ -377,6 +411,7 @@ async function sample(browser, config, repo, screenshot = null) {
         paintMs: timing.paintedAt - bundleEnd,
         cells: timing.cells,
         jsGzipBytes,
+        ...(survivingReadyMs === undefined ? {} : { survivingReadyMs }),
         ...(motion ? { motion } : {}),
       };
     });
@@ -412,11 +447,24 @@ async function run(config) {
       process.env.FOGLINE_CHROME ? { executablePath: process.env.FOGLINE_CHROME } : {},
     );
     try {
-      if (config.django) await sample(browser, config, repo);
+      const baselineConfig = config.baseline && {
+        ...config,
+        binary: config.baseline,
+        measureOrigins: false,
+      };
+      if (config.django) {
+        await sample(browser, { ...config, measureOrigins: false }, repo);
+        if (baselineConfig) await sample(browser, baselineConfig, repo);
+      }
       const screenshot = config.repo ? "repository.png" : "fixture.png";
-      const samples = [await sample(browser, config, repo, screenshot)];
-      for (let index = 1; index < config.runs; index++) {
-        samples.push(await sample(browser, config, repo));
+      const samples = [];
+      const baselineSamples = [];
+      for (let index = 0; index < config.runs; index++) {
+        if (baselineConfig && index % 2 === 0)
+          baselineSamples.push(await sample(browser, baselineConfig, repo));
+        samples.push(await sample(browser, config, repo, index === 0 ? screenshot : undefined));
+        if (baselineConfig && index % 2 === 1)
+          baselineSamples.push(await sample(browser, baselineConfig, repo));
       }
       const result = {
         scenario: config.django
@@ -440,6 +488,16 @@ async function run(config) {
         medianPaintMs: median(samples.map(({ paintMs }) => paintMs)),
         samples,
       };
+      if (baselineSamples.length) {
+        result.baseline = {
+          medianReadyMs: median(baselineSamples.map(({ readyMs }) => readyMs)),
+          medianPaintMs: median(baselineSamples.map(({ paintMs }) => paintMs)),
+          samples: baselineSamples,
+        };
+      }
+      if (samples.every((sample) => sample.survivingReadyMs !== undefined)) {
+        result.medianSurvivingReadyMs = median(samples.map((sample) => sample.survivingReadyMs));
+      }
       await writeFile(
         join(config.artifacts, "measurements.json"),
         `${JSON.stringify(result, null, 2)}\n`,
@@ -448,6 +506,17 @@ async function run(config) {
         `${result.scenario}: ${samples[0].cells} drawable cells, ${samples[0].jsGzipBytes} B JS gzip, ` +
           `median ${result.medianReadyMs.toFixed(1)} ms to ready, ${result.medianPaintMs.toFixed(1)} ms from bundle to paint (${samples.length} runs).`,
       );
+      if (result.baseline) {
+        console.log(
+          `Baseline: median ${result.baseline.medianReadyMs.toFixed(1)} ms to ready, ` +
+            `${result.baseline.medianPaintMs.toFixed(1)} ms from bundle to paint.`,
+        );
+      }
+      if (result.medianSurvivingReadyMs !== undefined) {
+        console.log(
+          `Surviving-line layer: median ${result.medianSurvivingReadyMs.toFixed(1)} ms to paint.`,
+        );
+      }
       if (config.largeFixture) {
         for (const operation of ["pan", "zoom"]) {
           const phases = samples.map((sample) =>

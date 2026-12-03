@@ -128,6 +128,24 @@
         "type": "string"
       },
       "type": "array"
+    },
+    "surviving_agent": {
+      "description": "Lines at HEAD whose origin commit carries an agent signature.",
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "surviving_automation": {
+      "description": "Lines at HEAD traced to a recognized bot without an agent signature.",
+      "items": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "array"
     }
   },
   "required": [

@@ -2,7 +2,6 @@
 //! this same build-time list so both modes load identical relative URLs.
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::future::ready;
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -29,13 +28,48 @@ pub fn require_assets() -> Result<(), Failure> {
     Ok(())
 }
 
+/// A line trace owns the pinned scan inputs and runs once, on first request.
+pub type Trace = Box<dyn FnOnce() -> Result<Vec<u8>, String> + Send>;
+
+struct LiveLines {
+    start: Arc<tokio::sync::Notify>,
+    result: tokio::sync::watch::Receiver<Option<Bytes>>,
+}
+
+impl LiveLines {
+    fn new(trace: Trace) -> Self {
+        let start = Arc::new(tokio::sync::Notify::new());
+        let requested = Arc::clone(&start);
+        let (sender, result) = tokio::sync::watch::channel(None);
+        tokio::spawn(async move {
+            requested.notified().await;
+            match tokio::task::spawn_blocking(trace).await {
+                Ok(Ok(bytes)) => {
+                    sender.send_replace(Some(Bytes::from(bytes)));
+                }
+                Ok(Err(err)) => eprintln!("fogline: could not trace current lines: {err}"),
+                Err(err) => eprintln!("fogline: line tracing worker failed: {err}"),
+            }
+            // Dropping the sender also wakes waiting clients on an error.
+        });
+        Self { start, result }
+    }
+
+    async fn get(&self) -> Option<Bytes> {
+        self.start.notify_one();
+        let mut result = self.result.clone();
+        result.wait_for(Option::is_some).await.ok()?.clone()
+    }
+}
+
 struct Site {
+    live: Option<LiveLines>,
     hosts: [String; 2],
     prefix: String,
     files: HashMap<&'static str, (&'static str, Bytes)>,
 }
 impl Site {
-    fn new(bundle: Bundle, run: Vec<u8>, port: u16) -> Result<Self, Failure> {
+    fn new(bundle: Bundle, run: Vec<u8>, trace: Option<Trace>, port: u16) -> Result<Self, Failure> {
         let mut random = [0; 16];
         getrandom::fill(&mut random)
             .map_err(|err| failed(format!("could not create a private map URL: {err}")))?;
@@ -54,6 +88,7 @@ impl Site {
             files.insert(name, ("application/json", Bytes::from(data)));
         }
         Ok(Self {
+            live: trace.map(LiveLines::new),
             hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
             prefix,
             files,
@@ -65,7 +100,7 @@ const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; styl
 
 type Body = Full<Bytes>;
 
-fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
+async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
     let mut hosts = request.headers().get_all(header::HOST).iter();
     let host = hosts.next().and_then(|h| h.to_str().ok());
     let allowed = hosts.next().is_none()
@@ -75,33 +110,40 @@ fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CONTENT_SECURITY_POLICY, CSP)
         .header(header::REFERRER_POLICY, "no-referrer");
+    let path = request.uri().path().strip_prefix(&site.prefix);
+    let live = path == Some("bundle/surviving.json") && site.live.is_some();
+    let file = path.and_then(|name| site.files.get(name));
+    let method = request.method();
     let (status, body) = if !allowed {
         (StatusCode::FORBIDDEN, Body::default())
-    } else if let Some((mime, bytes)) = request
-        .uri()
-        .path()
-        .strip_prefix(&site.prefix)
-        .and_then(|name| site.files.get(name))
-    {
-        let method = request.method();
-        if method == Method::GET || method == Method::HEAD {
+    } else if !live && file.is_none() {
+        (StatusCode::NOT_FOUND, Body::default())
+    } else if method != Method::GET && method != Method::HEAD {
+        response = response.header(header::ALLOW, "GET, HEAD");
+        (StatusCode::METHOD_NOT_ALLOWED, Body::default())
+    } else {
+        let content = if let Some((mime, bytes)) = file {
+            Some((*mime, bytes.clone()))
+        } else if let Some(lines) = &site.live {
+            lines.get().await.map(|bytes| ("application/json", bytes))
+        } else {
+            None
+        };
+        if let Some((mime, bytes)) = content {
             response = response
-                .header(header::CONTENT_TYPE, *mime)
+                .header(header::CONTENT_TYPE, mime)
                 .header(header::CONTENT_LENGTH, bytes.len());
             (
                 StatusCode::OK,
                 if method == Method::HEAD {
                     Body::default()
                 } else {
-                    Body::new(bytes.clone())
+                    Body::new(bytes)
                 },
             )
         } else {
-            response = response.header(header::ALLOW, "GET, HEAD");
-            (StatusCode::METHOD_NOT_ALLOWED, Body::default())
+            (StatusCode::INTERNAL_SERVER_ERROR, Body::default())
         }
-    } else {
-        (StatusCode::NOT_FOUND, Body::default())
     };
     response
         .status(status)
@@ -112,6 +154,7 @@ fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
 pub fn serve(
     bundle: Bundle,
     run: Vec<u8>,
+    trace: Option<Trace>,
     port: u16,
     no_browser: bool,
     json: bool,
@@ -129,7 +172,7 @@ pub fn serve(
                 ))
             })?;
         let port = listener.local_addr().map_err(failed)?.port();
-        let site = Arc::new(Site::new(bundle, run, port)?);
+        let site = Arc::new(Site::new(bundle, run, trace, port)?);
         let url = format!("http://{}{}", site.hosts[0], site.prefix);
         if json {
             writeln!(io::stdout().lock(), "{}", serde_json::json!({"url":url})).map_err(failed)?;
@@ -163,8 +206,10 @@ pub fn serve(
             };
             let site = Arc::clone(&site);
             tokio::spawn(async move {
-                let handler =
-                    service_fn(|request| ready(Ok::<_, Infallible>(respond(&site, &request))));
+                let handler = service_fn(|request| {
+                    let site = &site;
+                    async move { Ok::<_, Infallible>(respond(site, &request).await) }
+                });
                 // A closed connection does not affect the next one.
                 let _ = http1::Builder::new()
                     .serve_connection(TokioIo::new(stream), handler)

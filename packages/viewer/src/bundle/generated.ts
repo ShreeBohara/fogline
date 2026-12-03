@@ -25,6 +25,8 @@ export interface FileColumns {
   lines: number[];
   n: number;
   path: string[];
+  surviving_agent?: number[];
+  surviving_automation?: number[];
 }
 
 export interface Head {
@@ -58,6 +60,7 @@ export interface Manifest {
 export interface Options {
   diff: string;
   history: string;
+  live_origins?: boolean;
   renames: string;
 }
 
