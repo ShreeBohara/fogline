@@ -275,7 +275,18 @@ mod tests {
             "code\n  h_0123456789abcd 1-4\n  0123456 2-3\n---\n",
             r#"{"schema_version":"authorship/3.0.0","base_commit_sha":"","humans":{"h_0123456789abcd":{}},"prompts":{"0123456":{}}}"#
         );
-        fixture.git(["notes", "--ref=refs/notes/ai", "add", "-m", note, &head])?;
+        fixture.git([
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=test@example.invalid",
+            "notes",
+            "--ref=refs/notes/ai",
+            "add",
+            "-m",
+            note,
+            &head,
+        ])?;
         let notes = records::note_index(&repo, [head.as_str()])?;
         assert_eq!(
             recorded_at_head(&repo, &files, Some(&notes[&head]), None)?,
