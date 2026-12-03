@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { devNull } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,12 +13,14 @@ export function makeFixture(dir) {
   );
   Object.assign(env, {
     GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: devNull,
+    // Git for Windows can read an ordinary config path just like Git on Unix.
+    GIT_CONFIG_GLOBAL: resolve(dir, ".git", "fixture.gitconfig"),
     GIT_AUTHOR_DATE: "2026-01-01T12:00:00Z",
     GIT_COMMITTER_DATE: "2026-01-01T12:00:00Z",
   });
-  const git = (args) => execFileSync("git", args, { cwd: dir, env, stdio: "pipe" });
-  git(["-c", "init.defaultBranch=main", "init", "--quiet"]);
+  const git = (args) =>
+    execFileSync("git", args, { cwd: dir, env, stdio: ["ignore", "ignore", "inherit"] });
+  git(["-c", "init.defaultBranch=main", "init", "--quiet", "--template="]);
   writeFileSync(join(dir, "sample.js"), "export const value = 1;\nexport default value;\n");
   git(["add", "--", "sample.js"]);
   git([
@@ -29,8 +30,6 @@ export function makeFixture(dir) {
     "user.email=fixture@example.invalid",
     "-c",
     "commit.gpgsign=false",
-    "-c",
-    `core.hooksPath=${devNull}`,
     "commit",
     "--quiet",
     "-m",

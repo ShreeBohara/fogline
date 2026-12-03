@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -59,18 +59,19 @@ function options() {
 }
 
 function git(repo, args, env = process.env) {
-  return execFileSync(
-    "git",
-    ["-C", repo, "-c", `core.hooksPath=${devNull}`, "-c", "commit.gpgSign=false", ...args],
-    { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
-  ).trim();
+  return execFileSync("git", ["-C", repo, "-c", "commit.gpgSign=false", ...args], {
+    env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  }).trim();
 }
 
 async function makeFixture(repo, largeFixture) {
   const env = {
     ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
     GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: resolve(repo, ".git", "fixture.gitconfig"),
     GIT_AUTHOR_NAME: "Fogline Fixture",
     GIT_AUTHOR_EMAIL: "fixture@example.invalid",
     GIT_COMMITTER_NAME: "Fogline Fixture",
