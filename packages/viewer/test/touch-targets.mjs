@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 const portraitAndLandscape = [
   { width: 320, height: 568 },
+  { width: 375, height: 580 },
   { width: 390, height: 844 },
   { width: 568, height: 320 },
   { width: 844, height: 390 },
@@ -67,15 +68,15 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
     const table = page.getByRole("region", { name: "File metrics table" });
     await table.waitFor();
     await button("Map").tap();
-    await open("atlas", "#file=src%2Flabel.ts");
+    await open("atlas", "#file=src%2Flabel.ts&month=2026-02");
     const lines = page.getByRole("region", { name: "Source lines" });
     await lines.waitFor();
     const reader = page.getByRole("complementary", { name: "File details" });
     for (const name of ["Close file details", "Source", "Structure", "Evidence"])
       await target(reader.getByRole("button", { name, exact: true }));
     const sourceHeight = (await lines.boundingBox()).height;
-    if (size.width > size.height) {
-      assert(sourceHeight >= size.height * 0.5, "landscape reading gets at least half the screen");
+    if (size.height <= 700) {
+      assert(sourceHeight >= size.height * 0.4, "short screens keep space for historical source");
       assert.equal(
         await button("Play history").isVisible(),
         false,
@@ -94,6 +95,34 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
     }
     await button("Close file details").tap();
     await fitsViewport(page);
+  }
+  if (page.context().browser().browserType().name() === "chromium") {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open("atlas");
+    const box = await page.locator(".map-interaction").boundingBox();
+    const point = {
+      x: Math.floor(box.x + box.width * 0.47),
+      y: Math.floor(box.y + box.height * 0.6),
+    };
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, points) =>
+      session.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    const start = page.url();
+    const tip = page.getByRole("tooltip");
+    try {
+      await touch("touchStart", [point]);
+      await tip.waitFor();
+      const target = await tip.locator("strong").textContent();
+      await touch("touchEnd", []);
+      assert.equal(page.url(), start, "releasing a touch preview keeps the current view");
+      await tip.waitFor();
+      await page.touchscreen.tap(point.x, point.y);
+      await page.waitForURL((url) => url.href !== start);
+      const hash = new URLSearchParams(new URL(page.url()).hash.slice(1));
+      assert.equal(hash.get("file") ?? hash.get("folder"), target.replace(/\/$/u, ""));
+    } finally {
+      await session.detach();
+    }
   }
   await page.setViewportSize(desktop);
 }

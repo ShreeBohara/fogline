@@ -1726,18 +1726,6 @@
   .fogline .no-play {
     grid-column: 1 / -1;
   }
-  /* A landscape phone can show only three source lines between the atlas bars.
-     Keep the map's geometry intact while the reader uses the whole screen. */
-  .fogline .atlas:has(.reader) > :is(.mast, .map-heading, .timeline, .history-bar, .data-status),
-  .fogline .workspace:has(.reader) > :is(.scene, .guide) {
-    visibility: hidden;
-  }
-  .fogline .workspace .reader {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    border-radius: 0;
-  }
   .fogline .reader-title {
     padding: 3px 52px 0 10px;
   }
@@ -1762,6 +1750,20 @@
   }
   .fogline .origin-detail {
     padding: 3px 8px;
+  }
+}
+/* Give short phone readers the screen, including when historical context adds a row. */
+@media (max-width: 620px) and (max-height: 700px),
+  (orientation: landscape) and (min-width: 500px) and (max-width: 900px) and (max-height: 500px) {
+  .fogline .atlas:has(.reader) > :is(.mast, .map-heading, .timeline, .history-bar, .data-status),
+  .fogline .workspace:has(.reader) > :is(.scene, .guide) {
+    visibility: hidden;
+  }
+  .fogline .workspace .reader {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    border-radius: 0;
   }
 }
 @media (max-width: 620px), (orientation: landscape) and (max-height: 500px) {

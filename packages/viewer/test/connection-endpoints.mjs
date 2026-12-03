@@ -72,6 +72,7 @@ export async function checkConnectionEndpoints({ page, open, desktop, fitsViewpo
   await painted("No area · units.ts");
   await page.goBack();
   await show.waitFor();
+  await page.getByRole("button", { name: "Close file details" }).tap();
   assert.equal(await filesButton.getAttribute("aria-pressed"), "true");
   await fitsViewport(page);
 

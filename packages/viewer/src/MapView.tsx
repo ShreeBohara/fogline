@@ -35,13 +35,18 @@ export function MapView({
     fills = useRef<HTMLCanvasElement>(null);
   const map = useRef<CanvasMap | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
   const callback = useRef(onCamera);
   callback.current = onCamera;
   const released = useRef<Cell | null>(null);
+  const activatedSequence = useRef(false);
   const gestures = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false),
     down = useRef({ x: 0, y: 0 });
-  const [hover, setHover] = useState<{ node: Node; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ node: Node; x: number; y: number; touch?: boolean } | null>(
+    null,
+  );
   const [keyboardTarget, setKeyboardTarget] = useState<KeyboardTarget | null>(null);
   const rangeTrail = useRef<{ root: Node; node: Node; from: string; to: string }[]>([]);
   const [focusedRange, setFocusedRange] = useState("");
@@ -90,6 +95,7 @@ export function MapView({
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       clearTimeout(timer.current);
+      clearTimeout(hold.current);
       el.removeEventListener("wheel", wheel);
       map.current?.destroy();
       map.current = null;
@@ -98,6 +104,7 @@ export function MapView({
   }, [settle]);
   useLayoutEffect(() => {
     clearTimeout(timer.current);
+    clearTimeout(hold.current);
     map.current?.setDirectory(root);
     map.current?.restore(camera);
     setMagnification(Number(camera.split(",")[0]) || 1);
@@ -180,9 +187,25 @@ export function MapView({
           map.current?.keyboardEnabled(false);
           released.current = null;
           e.currentTarget.setPointerCapture(e.pointerId);
+          clearTimeout(hold.current);
+          held.current = false;
+          setHover(null);
           if (gestures.current.size === 0) {
             moved.current = false;
             down.current = { x: e.clientX, y: e.clientY };
+            if (e.pointerType === "touch") {
+              const b = e.currentTarget.getBoundingClientRect();
+              const x = e.clientX - b.left,
+                y = e.clientY - b.top;
+              hold.current = setTimeout(() => {
+                const node = map.current?.pick(x, y)?.node;
+                if (node) {
+                  held.current = true;
+                  activatedSequence.current = false;
+                  setHover({ node, x, y, touch: true });
+                }
+              }, 500);
+            }
           } else moved.current = true;
           gestures.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }}
@@ -211,9 +234,13 @@ export function MapView({
               map.current?.pan(e.clientX - prev.x, e.clientY - prev.y);
             }
             g.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            setHover(null);
+            if (moved.current) {
+              clearTimeout(hold.current);
+              setHover(null);
+            }
             return;
           }
+          if (e.pointerType === "touch") return;
           const node = map.current?.pick(x, y)?.node;
           setHover(
             node
@@ -225,15 +252,22 @@ export function MapView({
               : null,
           );
         }}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") setHover(null);
+        }}
+        onContextMenu={(e) => {
+          if (gestures.current.size || held.current) e.preventDefault();
+        }}
         onPointerCancel={(e) => {
+          clearTimeout(hold.current);
           gestures.current.delete(e.pointerId);
           moved.current = true;
           setHover(null);
           settle();
         }}
         onPointerUp={(e) => {
-          if (!gestures.current.delete(e.pointerId)) return;
+          clearTimeout(hold.current);
+          if (!gestures.current.delete(e.pointerId) || held.current) return;
           if (moved.current) {
             settle();
             return;
@@ -248,7 +282,11 @@ export function MapView({
           // native double-click follow-up still belongs to the original tile.
           const cell = released.current;
           released.current = null;
-          if (!cell || moved.current || e.detail > 1) return;
+          // A press-and-hold also generates a native click. The tap after
+          // its preview may have detail 2 even though no tile has opened.
+          if (e.detail <= 1) activatedSequence.current = false;
+          if (!cell || moved.current || activatedSequence.current) return;
+          activatedSequence.current = true;
           activate(cell);
         }}
       />
@@ -296,7 +334,20 @@ export function MapView({
         </div>
       )}
       {hover && (
-        <div role="tooltip" className="map-tip" style={{ left: hover.x, top: hover.y }}>
+        <div
+          role="tooltip"
+          className="map-tip"
+          style={
+            hover.touch
+              ? {
+                  left: 8,
+                  ...(hover.y < (canvas.current?.clientHeight ?? 0) / 2
+                    ? { bottom: 8 }
+                    : { top: 8 }),
+                }
+              : { left: hover.x, top: hover.y }
+          }
+        >
           <strong>
             {hover.node.range
               ? `Range · ${hover.node.range.first} … ${hover.node.range.last}`
