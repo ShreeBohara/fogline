@@ -35,6 +35,10 @@ Firefox 159.0 and WebKit 27.2 both drew with WebGL2. Firefox reported “Apple M
 
 The clock starts at the last core bundle response. Chrome / Metal exceeded 500 ms in its first trial and passed the synthetic fixture’s 500 ms median budget. The Firefox and WebKit runs used the frozen field-review executable with SHA-256 `464defe0e464c4308262c06f7fb1535fd967d6117ad5fd76cd353ee23c25296f`.
 
+## Recheck after changing focused ranges
+
+The 49-file Graphify range now renders its individual files. Two more 50,000-file trials on the packaged Chromium and on installed Chrome with Metal exercised pan, zoom, the detail sweep and navigation. [Chromium trials](50000-range-chromium.json) · [Metal trials](50000-range-metal.json)
+
 ## Reproduce
 
 Build the embedded release from the checkout and run each browser independently.

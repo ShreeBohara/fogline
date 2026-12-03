@@ -1,18 +1,20 @@
 # Django map startup
 
-Five fresh Fogline processes opened the full pinned Django repository with Chromium 159.0.8154.6 on an Apple M3 Pro. Each sample used a fresh browser context at 1400 × 900 CSS pixels. The run used Git 2.52.0, a release build, and the local checkout of `codex/fog-map` at `c7d1070` used for the sixth independent visit. No Fogline result cache was used. The OS file cache was uncontrolled.
+Five fresh Fogline processes opened the full pinned Django repository with Chromium 159.0.8154.6 on an Apple M3 Pro. Each sample used a fresh browser context at 1400 × 900 CSS pixels. The run used Git 2.52.0, a release build, and the frozen executable of the viewer at `c9bf4dc`, which includes the focused-range and keyboard return-path fixes. No Fogline result cache was used. The OS file cache was uncontrolled.
 
 | Measured interval | Median | Slowest |
 |---|---:|---:|
-| Command start to map ready event | 2,752 ms | 3,090 ms |
-| Last core bundle response to first painted map | 89 ms | 96 ms |
-| Command start to selected surviving-line layer painted | 2,830 ms | 3,177 ms |
-| Command start to attributed code visible at `django/db/models/base.py:382` | 3,628 ms | 3,993 ms |
-| Command start to distinct commit-author colours visible at that line | 3,662 ms | 4,027 ms |
+| Command start to map ready event | 3,799 ms | 5,999 ms |
+| Last core bundle response to first painted map | 100 ms | 103 ms |
+| Command start to selected surviving-line layer painted | 3,897 ms | 6,097 ms |
+| Command start to attributed code visible at `django/db/models/base.py:382` | 4,695 ms | 6,895 ms |
+| Command start to distinct commit-author colours visible at that line | 4,728 ms | 6,930 ms |
 
 The initial map shows understanding evidence. The harness selects the surviving-line layer as soon as the columns arrive and waits two animation frames. It then follows a deep link to line 382 and waits for its real source row and class to paint. It switches to commit-author mode, waits for a painted frame, and checks that visible rows have distinct computed gutter colours. All measurements use the actual browser running the embedded release. The command fails if any Django trial exceeds 500 ms from data arrival to first paint or 10 s from spawn to any of the three provenance frames. [Per-run values, corpus pin and JS size](django.json)
 
 The scan found no recognized agent or bot signatures anywhere in the reachable history at this Django revision. All surviving lines therefore belong to unsigned commits. Each file’s share can be computed exactly from the inventory and the complete set of commit classes, without enumerating each line’s origin. Opening a text file still traces each line to its actual origin commit. Repositories with mixed signature classes take the full replay for overview counts. The Django numbers measure the uniform-class case.
+
+An earlier five-process run on the same hardware and corpus measured median 89 ms to paint, 2.830 s to surviving colours and 3.662 s to the commit-author frame. The trials ran at different times with other work on the host. [Earlier raw measurements at `c7d1070`](django-field6.json)
 
 ## Reproduce
 
