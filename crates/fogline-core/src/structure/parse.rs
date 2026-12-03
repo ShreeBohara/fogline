@@ -138,6 +138,8 @@ fn symbol(node: Node<'_>, source: &str) -> Option<Symbol> {
         "method_declaration"
         | "method_definition"
         | "constructor_declaration"
+        | "compact_constructor_declaration"
+        | "annotation_type_element_declaration"
         | "method_signature"
         | "abstract_method_signature" => "method",
         "class_declaration" | "abstract_class_declaration" | "class_definition" => "class",
@@ -178,7 +180,19 @@ fn symbol(node: Node<'_>, source: &str) -> Option<Symbol> {
         return None;
     }
     let start = node.start_position().row + 1;
-    let end = node.end_position();
+    let mut last = node;
+    if matches!(node.kind(), "class_definition" | "function_definition") {
+        // Python's indented blocks can include standalone trailing comments.
+        // End the reading range on the declaration's final syntax token.
+        while let Some(child) = (0..last.child_count())
+            .rev()
+            .filter_map(|i| last.child(i))
+            .find(|child| !child.is_extra())
+        {
+            last = child;
+        }
+    }
+    let end = last.end_position();
     Some(Symbol {
         name: name.into(),
         kind,

@@ -18,8 +18,8 @@ The optional `bundle/structure.json` sidecar has a `head` commit ID and a `files
 
 | Grammar | Local candidates |
 | --- | --- |
-| JavaScript / TypeScript | Literal relative ES imports and re-exports, `require()`, `import()`, and TypeScript import-equals. Try the exact file, source equivalents of emitted JS extensions, then conventional extensions and directory index files. |
-| Python | Plain and aliased imports, `from` lists, relative package levels, `__init__.py`, and importable child modules. Absolute modules are sought at the root, at `src/`, and at the parent of the importing file’s enclosing package. |
+| JavaScript / TypeScript | Literal ES imports and re-exports, `require()`, `import()`, and TypeScript import-equals. Resolve relative paths and exact or single-wildcard `compilerOptions.paths` in the nearest plain-JSON `tsconfig.json`, including a local `baseUrl`. Try the exact file, source equivalents of emitted JS extensions, then conventional extensions and directory index files. Config inheritance, JSONC, and equally specific wildcard matches are outside this resolver. |
+| Python | Plain and aliased imports, `from` lists, relative levels, `__init__.py`, and importable child modules. Absolute imports use the nearest `pyproject.toml` or `setup.py` directory (the repository root by default), its `src/`, and the parent of the enclosing regular package. A package initializer takes precedence over a same-named file at the same root. If roots disagree on a spelling, Fogline omits that target. |
 | Go | A literal package import is matched to the longest local `module` directive in a tracked `go.mod`. Package edges point to that directory’s non-test Go files. Conditional build tags can narrow the actual set. |
 | Rust | `mod` declarations and static `use` paths, including brace lists, renamed items, globs, `crate`, `self`, `super` and inline module scopes. Match conventional `src/` file modules shared under a Cargo manifest. |
 | Java | Match declared packages and top-level types, including a type declared in a differently named file. A static or nested import can resolve through its declaring type. A package wildcard returns package members. |
@@ -35,6 +35,8 @@ FOGLINE_STRUCTURE_REPO="$PWD/bench/repos/django" cargo test --release -p fogline
 ```
 
 The command prints the revision, parsed file count, partial file count, symbol count, resolved and total import sites, generated parser table count and structure indexing time after the file listing.
+
+The four-repository audit reports parser coverage across every supported language. It also checks sampled Python and Java symbol ranges and local imports against native tools, and JavaScript and TypeScript destinations against the TypeScript compiler. [Results, scope and reproduction](../../bench/results/2026-12-02/fog-map/structure.md)
 
 ## Distribution notices
 

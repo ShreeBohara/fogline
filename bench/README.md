@@ -101,3 +101,7 @@ commit for `beta.sh`.
 The Phase 4 map benchmark measures first paint and the surviving-line layer across five fresh process launches on pinned Django. [Measured intervals and reproduction command](results/2026-12-02/fog-map/README.md)
 
 The [evidence sensitivity analysis](results/2026-12-02/fog-map/evidence.md) measures which signals reach the map and how its suggested reading order changes across four pinned repositories.
+
+## Structure coverage and import resolution
+
+The pinned map audit counts declarations and import sites for every supported language and checks sampled destinations with Python, TypeScript and the JDK. [Corpus results and reproduction](results/2026-12-02/fog-map/structure.md)

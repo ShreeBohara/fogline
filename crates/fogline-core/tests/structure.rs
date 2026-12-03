@@ -29,12 +29,38 @@ fn pinned_symbols_and_local_imports_across_grammars() {
             "export { start } from './legacy.cjs';\nconst View = (x) => <b>{x}</b>;\nconst hidden = require('./router');\n",
         ),
         ("app/legacy.cjs", "exports.start = () => 1;\n"),
+        (
+            "app/tsconfig.json",
+            r#"{"compilerOptions":{"paths":{"~/*":["./absent/*","./*"],"~/api/*":["./legacy.cjs"],"~/route":["./router.ts"],"unsafe":["../../outside.ts"]}}}"#,
+        ),
+        (
+            "app/alias.ts",
+            "import '~/route';\nimport '~/router';\nimport '~/api/entry';\nimport 'unsafe';\n",
+        ),
+        (
+            "app/nested/tsconfig.json",
+            r#"{"extends":"../tsconfig.json"}"#,
+        ),
+        ("app/nested/separate.ts", "import '~/route';\n"),
         ("pkg/__init__.py", ""),
         (
             "pkg/core.py",
-            "import os\nfrom . import helpers\nclass Ready:\n    def start(self):\n        return 'DO_NOT_EXPORT_BODY'\n",
+            "import os\nfrom . import helpers\nclass Ready:\n    def start(self):\n        return 'DO_NOT_EXPORT_BODY'\n        # trailing comment\nfrom .. import escape\n",
         ),
         ("pkg/helpers.py", "def onboard():\n    pass\n"),
+        ("escape.py", ""),
+        ("services/api/pyproject.toml", ""),
+        ("services/api/src/core/__init__.py", ""),
+        ("services/api/src/core.py", ""),
+        ("services/api/core.py", ""),
+        ("services/api/src/storage.py", ""),
+        ("services/api/src/storage/unused.py", ""),
+        ("services/api/src/wire.py", ""),
+        ("services/api/src/wire/__init__.py", ""),
+        (
+            "services/api/tests/unit.py",
+            "import storage\nimport core\nimport storage.unused\nimport wire\n",
+        ),
         ("go.mod", "module example.test/local\n"),
         (
             "cmd/main.go",
@@ -63,6 +89,10 @@ fn pinned_symbols_and_local_imports_across_grammars() {
         ("vendor/drop.py", "def hidden(): pass"),
         ("assets/app.min.js", "function minified() {}"),
         ("app/broken.py", "class Valid: pass\n:~~"),
+        (
+            "server/EntryTypes.java",
+            "record Point(int x) { Point { } }\n@interface Label { String value(); }\n",
+        ),
         ("codegen/src/parser.c", "int table[] = {1,2,3};"),
         ("codegen/src/tree_sitter/parser.h", "/* grammar header */"),
         ("handwritten/parser.c", "int parse(void) {return 1;}"),
@@ -113,8 +143,13 @@ fn pinned_symbols_and_local_imports_across_grammars() {
         (3, 5)
     );
     assert_eq!(names("logic/ops.go"), ["Engine", "Run"]);
+    assert_eq!(file("pkg/core.py").symbols[1].end, 5);
     assert_eq!(names("src/send.rs"), ["Packet", "transmit"]);
     assert_eq!(names("server/src/main/java/Entry.java"), ["Entry", "start"]);
+    assert_eq!(
+        names("server/EntryTypes.java"),
+        ["Point", "Point", "Label", "value"]
+    );
     let edges = |path: &str| {
         file(path)
             .imports
@@ -138,8 +173,31 @@ fn pinned_symbols_and_local_imports_across_grammars() {
     );
     assert_eq!(edges("app/router.ts"), [(1, vec![])]);
     assert_eq!(
+        edges("app/alias.ts"),
+        [
+            (1, vec!["app/router.ts"]),
+            (2, vec!["app/router.ts"]),
+            (3, vec!["app/legacy.cjs"]),
+            (4, vec![])
+        ]
+    );
+    assert_eq!(edges("app/nested/separate.ts"), [(1, vec![])]);
+    assert_eq!(
+        edges("services/api/tests/unit.py"),
+        [
+            (1, vec!["services/api/src/storage.py"]),
+            (2, vec![]),
+            (3, vec![]),
+            (4, vec!["services/api/src/wire/__init__.py"])
+        ]
+    );
+    assert_eq!(
         edges("pkg/core.py"),
-        [(1, vec![]), (2, vec!["pkg/__init__.py", "pkg/helpers.py"])]
+        [
+            (1, vec![]),
+            (2, vec!["pkg/__init__.py", "pkg/helpers.py"]),
+            (7, vec![])
+        ]
     );
     assert_eq!(
         edges("cmd/main.go"),

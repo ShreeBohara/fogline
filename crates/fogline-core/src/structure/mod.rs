@@ -68,10 +68,15 @@ pub fn index(repo: &Repository, files: &Files) -> Result<Structure, Error> {
         if file.flags.bits() != 0 || file.raw_path.is_some() {
             continue;
         }
-        if file.path.rsplit('/').next() == Some("go.mod") && file.bytes <= MAX_PARSE_BYTES {
+        let name = file.path.rsplit('/').next();
+        if matches!(name, Some("go.mod" | "tsconfig.json")) && file.bytes <= MAX_PARSE_BYTES {
             let bytes = reader.read(repo, file)?;
             if let Ok(text) = std::str::from_utf8(&bytes) {
-                resolver.add_go_module(&file.path, text);
+                if name == Some("go.mod") {
+                    resolver.add_go_module(&file.path, text);
+                } else {
+                    resolver.add_ts_config(&file.path, text);
+                }
             }
         }
         let Some(grammar) = Grammar::for_file(file) else {
