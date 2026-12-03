@@ -987,6 +987,12 @@
 .fogline [role="option"][aria-selected="true"] {
   background: var(--wash);
 }
+.fogline #search-results [role="option"] > span:last-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
 .fogline #search-results small {
   display: block;
   color: var(--muted);

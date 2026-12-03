@@ -14,6 +14,9 @@ cargo xtask bench e2e
 Set the build environment variable in your shell on Windows. The benchmark
 itself works with Node 26 and the pinned Playwright Chromium on macOS, Linux
 and Windows. Linux runners use Playwright's `install --with-deps chromium`.
+Choose `--engine firefox` or `--engine webkit` to run the same benchmark with that
+Playwright browser. Install it first with `pnpm --filter @fogline/viewer exec playwright install firefox webkit`.
+The measurements file records the version under the selected engine's name.
 
 The default test creates a disposable Git fixture with a synthetic tool marker.
 It starts the release executable and loads the viewer over its loopback server.
@@ -64,7 +67,7 @@ zoom from the overview into individual files and back. Each phase lasts 1.5 seco
 cadence, 95th-percentile interval and 95th-percentile synchronous draw
 time. Browser animation ticks schedule the inputs. They are excluded
 from the draw count. The Canvas probe counts filled rectangles. The WebGL2 probe
-counts instances submitted per draw and records the renderer exposed by Chrome.
+counts instances submitted per draw and records the renderer exposed by the browser.
 The 50,000-file trial requires at least 55 draws per second and a p95 interval
 no longer than 33.4 ms in each operation, using the medians across runs. It also
 opens a range by double-click, reloads its link and navigates back. These are application draw

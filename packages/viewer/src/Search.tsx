@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Structure } from "./structure";
 
 export interface Destination {
@@ -77,6 +77,20 @@ export function Search({
   useEffect(() => {
     scroll.current?.children[active]?.scrollIntoView({ block: "nearest" });
   }, [active]);
+  function navigate(e: KeyboardEvent<HTMLElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      setActive((i) =>
+        Math.max(0, Math.min(results.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))),
+      );
+    } else if (e.key === "Enter" && results[active]) {
+      e.preventDefault();
+      e.stopPropagation();
+      onPick(results[active], query);
+    }
+  }
   const local = scope !== "repository";
   return (
     <dialog
@@ -102,30 +116,25 @@ export function Search({
             setQuery(e.target.value);
             setActive(0);
           }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              setActive((i) =>
-                Math.min(
-                  Math.max(0, results.length - 1),
-                  Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)),
-                ),
-              );
-            }
-            if (e.key === "Enter") {
-              const d = results[active];
-              if (d) onPick(d, query);
-            }
-          }}
+          onKeyDown={navigate}
         />
-        <button type="button" aria-label="Close search" onClick={onClose}>
-          <kbd>esc</kbd>
+        <button
+          type="button"
+          aria-label="Close search"
+          title="Close search (Escape)"
+          aria-keyshortcuts="Escape"
+          onClick={onClose}
+        >
+          Close
         </button>
       </div>
       <div
         role="listbox"
         aria-label={local ? `Matching ${scope}` : "Matching paths and symbols"}
         ref={scroll}
+        tabIndex={0}
+        aria-activedescendant={results.length ? `hit-${active}` : undefined}
+        onKeyDown={navigate}
         id="search-results"
       >
         {results.map((d, i) => (
@@ -136,9 +145,7 @@ export function Search({
             aria-selected={i === active}
             onPointerMove={() => setActive(i)}
             onClick={() => onPick(d, query)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onPick(d, query);
-            }}
+            onKeyDown={navigate}
             tabIndex={-1}
           >
             <span className="result-kind">{d.kind}</span>

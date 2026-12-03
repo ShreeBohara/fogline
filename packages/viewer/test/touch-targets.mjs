@@ -40,11 +40,11 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
     await page.setViewportSize(size);
     await open("atlas", "#month=2026-02");
     for (const control of [
-      button("Search"),
+      button("Search repository"),
       button("About this data"),
       button("Map"),
       button("Files"),
-      button("Look here first"),
+      button(size.width <= 620 ? "Start here" : "Guide"),
       page.getByRole("combobox", { name: "Map layer" }),
       button("Play history"),
       page.getByRole("combobox", { name: "Choose history month" }),
@@ -55,7 +55,7 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
       map.height >= size.height * 0.42,
       `navigation leaves too little map at ${size.width}×${size.height}`,
     );
-    await button("Search").tap({ position: { x: 5, y: 5 } });
+    await button("Search repository").tap({ position: { x: 5, y: 5 } });
     const search = page.getByRole("dialog", { name: "Search the repository" });
     await search.waitFor();
     await target(search.getByRole("button", { name: "Close search" }));

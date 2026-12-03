@@ -401,7 +401,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             type="button"
             className="search-trigger"
             ref={searchButton}
-            aria-label="Search"
+            aria-label="Search repository"
             onClick={() => {
               searchFromReader.current = null;
               setSearch(true);
@@ -488,7 +488,6 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             type="button"
             className="guide-trigger"
             ref={guideButton}
-            aria-label="Look here first"
             aria-expanded={guide && id === null}
             title="Look here first"
             onClick={(e) => {

@@ -25,7 +25,7 @@ Commands:
   synth --files N --seed N --out DIR
                        Generate 5000, 50000 or 200000 files in a new directory.
   bench scan          Measure the release scan on the pinned corpus.
-  bench e2e          Exercise and time the embedded viewer in Chromium.
+  bench e2e          Exercise and time the embedded viewer (Chromium by default).
 ";
 
 fn main() -> ExitCode {

@@ -14,7 +14,8 @@ import { checkRangeNavigation, installDrawProbe, measureMotion } from "./motion.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const requireViewer = createRequire(new URL("../../packages/viewer/package.json", import.meta.url));
 const help = `Usage: cargo xtask bench e2e [--bin FILE] [--repo DIR | --django DIR | --synthetic-7000 | --synthetic-50000]
-                           [--runs N] [--artifacts DIR] [--measure-origins] [--baseline-bin FILE]
+                           [--engine chromium|firefox|webkit] [--runs N] [--artifacts DIR]
+                           [--measure-origins] [--baseline-bin FILE]
 
 Uses the release binary in target/release by default. With no repository,
 creates a deterministic Git fixture. --django checks the pinned corpus SHA,
@@ -35,11 +36,14 @@ function options() {
       "synthetic-50000": { type: "boolean" },
       "measure-origins": { type: "boolean" },
       runs: { type: "string" },
+      engine: { type: "string", default: "chromium" },
       artifacts: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
   if (values.help) return null;
+  if (!["chromium", "firefox", "webkit"].includes(values.engine))
+    throw Error("--engine must be chromium, firefox or webkit.");
   const largeFixture = values["synthetic-50000"] ? 50000 : values["synthetic-7000"] ? 7000 : 0;
   if (
     [values.repo, values.django, values["synthetic-7000"], values["synthetic-50000"]].filter(
@@ -55,6 +59,7 @@ function options() {
   const binary = process.platform === "win32" ? "fogline.exe" : "fogline";
   return {
     runs,
+    engine: values.engine,
     binary: values.bin ? resolve(relative, values.bin) : join(target, "release", binary),
     baseline: values["baseline-bin"] ? resolve(relative, values["baseline-bin"]) : null,
     repo: values.django || values.repo ? resolve(relative, values.django ?? values.repo) : null,
@@ -500,9 +505,11 @@ async function run(config) {
     }
     await checkArtifactLocation(repo, config.artifacts);
     await mkdir(config.artifacts, { recursive: true });
-    const { chromium } = requireViewer("playwright");
-    const browser = await chromium.launch(
-      process.env.FOGLINE_CHROME ? { executablePath: process.env.FOGLINE_CHROME } : {},
+    const engine = requireViewer("playwright")[config.engine];
+    const browser = await engine.launch(
+      config.engine === "chromium" && process.env.FOGLINE_CHROME
+        ? { executablePath: process.env.FOGLINE_CHROME }
+        : {},
     );
     try {
       const baselineConfig = config.baseline && {
@@ -530,7 +537,7 @@ async function run(config) {
               : "fixture",
         commit,
         platform: `${process.platform} ${process.arch}`,
-        chromium: browser.version(),
+        [config.engine]: browser.version(),
         target: {
           djangoReadyMs: 8000,
           djangoCeilingMs: 15_000,

@@ -53,10 +53,16 @@ const sources = [
 const longMonths = Array.from({ length: 257 }, (_, i) =>
   new Date(Date.UTC(2005, 6 + i, 1)).toISOString().slice(0, 7),
 );
+const longPrefix = "test_incremental_indexing_revisits_a_previously_unresolved_module_with_";
+const longNames = ["existing_paths", "renamed_paths", "removed_paths"].map(
+  (suffix) => longPrefix + suffix,
+);
 const longSource = Array.from({ length: 1203 }, (_, i) =>
-  i === 1080
-    ? `const description = "A source line whose full description needs several visual rows on a narrow phone display, including ${"anUnbrokenIdentifier".repeat(5)}";`
-    : `const value${i + 1} = ${i + 1};`,
+  longNames[i]
+    ? `export function ${longNames[i]}() { return true; }`
+    : i === 1080
+      ? `const description = "A source line whose full description needs several visual rows on a narrow phone display, including ${"anUnbrokenIdentifier".repeat(5)}";`
+      : `const value${i + 1} = ${i + 1};`,
 ).join("\n");
 const commit = canonical[0].repo.head.sha;
 const ranges = [
@@ -222,7 +228,27 @@ function scenario(name) {
   body["manifest.json"] = JSON.stringify(manifest);
   if (manifest.options.structure)
     body["structure.json"] = JSON.stringify(
-      name === "structure-error" ? { ...structure, head: "old-snapshot" } : structure,
+      name === "long"
+        ? {
+            ...structure,
+            files: [
+              ...structure.files,
+              {
+                id: 2,
+                partial: false,
+                imports: [],
+                symbols: longNames.map((symbol, i) => ({
+                  name: symbol,
+                  kind: "function",
+                  start: i + 1,
+                  end: i + 1,
+                })),
+              },
+            ],
+          }
+        : name === "structure-error"
+          ? { ...structure, head: "old-snapshot" }
+          : structure,
     );
   if (manifest.options.source) {
     for (const [i, path] of files.path.entries()) {
@@ -492,6 +518,7 @@ async function run(engine) {
     await page.waitForFunction((n) => window.__fogline.cells > n, before);
     await scope.uncheck();
     await page.waitForFunction((n) => window.__fogline.cells === n, before);
+    assert(await button("Guide").isVisible(), "the desktop guide has its visible name");
     const recommendation = page.locator(".guide li button").first();
     const recommendedName = await recommendation.locator("b").textContent();
     await recommendation.press("Enter");
@@ -554,7 +581,7 @@ async function run(engine) {
     );
     await open("atlas");
     await page.mouse.move(1, 1);
-    await button("Search").press("Enter");
+    await button("Search repository").press("Enter");
     await visibleFocus(search);
     await search.fill("impossible-no-such-path");
     assert.equal(
@@ -566,7 +593,24 @@ async function run(engine) {
     );
     await search.press("Escape");
     await search.waitFor({ state: "hidden" });
-    await visibleFocus(button("Search"));
+    await visibleFocus(button("Search repository"));
+    await page.keyboard.press("/");
+    await search.fill("notes");
+    await search.press("Tab");
+    // WebKit on macOS can skip buttons in its native Tab order.
+    const closeSearch = button("Close search");
+    if (await closeSearch.evaluate((element) => element === document.activeElement)) {
+      await visibleFocus(closeSearch);
+      await page.keyboard.press("Tab");
+    }
+    const resultList = page.getByRole("listbox", { name: "Matching paths and symbols" });
+    await visibleFocus(resultList);
+    await page.keyboard.press("ArrowDown");
+    const chosen = await resultList.locator('[aria-selected="true"] small').textContent();
+    await page.keyboard.press("Enter");
+    await resultList.waitFor({ state: "hidden" });
+    assert.equal(hash().get("file") ?? hash().get("folder"), chosen);
+    await open("atlas");
     await find("src");
     assert.equal(hash().get("folder"), "src");
     await find("formatSize");
@@ -698,16 +742,16 @@ async function run(engine) {
     const generatedPath = canonical[1].path.at(-1);
     await filter.fill(generatedPath);
     assert.equal(
-      await table.getByRole("button", { name: generatedPath, exact: true }).count(),
+      await table.getByTitle(generatedPath, { exact: true }).count(),
       0,
       "generated files start outside the table's scope",
     );
-    await button("Look here first").click();
+    await button("Start here").click();
     await scope.check();
     await button("Close reading guide").click();
-    const generatedRow = table.getByRole("button", { name: generatedPath, exact: true });
+    const generatedRow = table.getByTitle(generatedPath, { exact: true });
     await generatedRow.waitFor();
-    await button("Look here first").click();
+    await button("Start here").click();
     await scope.uncheck();
     await button("Close reading guide").click();
     await generatedRow.waitFor({ state: "hidden" });
@@ -763,6 +807,25 @@ async function run(engine) {
     await page.emulateMedia({ colorScheme: "dark" });
     await snapshot(page, browserName, "phone-source-dark");
     await page.emulateMedia({ colorScheme: "light" });
+    await open("long");
+    await page.keyboard.press("/");
+    await search.fill(longPrefix);
+    const longResults = page.getByRole("listbox", { name: "Matching paths and symbols" });
+    await longResults.getByText(longNames[2], { exact: true }).waitFor();
+    assert(
+      await longResults.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      "long names wrap inside the phone results",
+    );
+    for (const option of await longResults.getByRole("option").all()) {
+      const suffix = await option.locator("b").evaluate((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        range.setStart(label.firstChild, label.textContent.lastIndexOf("_"));
+        return range.getBoundingClientRect().right;
+      });
+      assert(suffix < phone.width, "the distinguishing suffix fits on screen");
+    }
+    await search.press("Escape");
     await open("long", "#file=src%2Freport.ts&line=1081&colour=author");
     await lines.waitFor();
     const wrap = reader.getByRole("checkbox", { name: "Wrap lines" });
