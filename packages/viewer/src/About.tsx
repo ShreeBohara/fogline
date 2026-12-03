@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import caveats from "./bundle/caveats.json";
+import { formatDate } from "./facts";
 
-export function About({ caveatIds, onClose }: { caveatIds: string[]; onClose: () => void }) {
+export function About({
+  caveatIds,
+  date,
+  onClose,
+}: {
+  caveatIds: string[];
+  date: number;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [copyStatus, setCopyStatus] = useState("");
   useEffect(() => {
@@ -21,8 +30,8 @@ export function About({ caveatIds, onClose }: { caveatIds: string[]; onClose: ()
       <p>
         Lines identified as human by a local attribution record receive full weight. A substantive
         unsigned edit contributes up to 0.45 and an independent review up to 0.35. Both proxies
-        halve in weight every year. These are estimates of recorded evidence. People can understand
-        code without leaving a trace.
+        halve in weight every year. Ages are measured at the pinned revision on {formatDate(date)}{" "}
+        UTC. People can understand code without leaving a trace.
       </p>
       <h3>Reading history</h3>
       <p>

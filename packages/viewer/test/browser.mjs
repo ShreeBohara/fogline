@@ -712,6 +712,12 @@ async function run(engine) {
     const about = button("About this data");
     await about.press("Enter");
     const aboutDialog = page.getByRole("dialog", { name: "About this data" });
+    const pinnedDay = new Date(JSON.parse(data.body["manifest.json"]).repo.head.committed_at * 1000)
+      .toISOString()
+      .slice(0, 10);
+    await aboutDialog
+      .getByText(`Ages are measured at the pinned revision on ${pinnedDay} UTC.`, { exact: false })
+      .waitFor();
     await aboutDialog.waitFor();
     assert((await aboutDialog.locator("li").count()) > 0);
     if (browserName === "chromium") {

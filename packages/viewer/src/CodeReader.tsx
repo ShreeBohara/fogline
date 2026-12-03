@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Bundle, Files } from "./bundle/data";
 import { FileStructure } from "./FileStructure";
-import { evidencePoints, num } from "./facts";
+import { evidencePoints, formatDate, num } from "./facts";
 import type { OutlineRoute } from "./map/route";
 import { classes, evidenceLabels, originAt, readSource, type Source } from "./source";
 import type { Structure } from "./structure";
@@ -398,7 +398,7 @@ export function CodeReader({
           <p>
             {score === null
               ? "No score is available for this file."
-              : `Each line identified as human by a local attribution record receives full weight. For the rest, the model takes the stronger of an unsigned replacement edit (up to 45 points) and a recorded review by a separate reviewer (up to 35). Both lose half their weight each year.`}
+              : `Each line identified as human by a local attribution record receives full weight. For the rest, the model takes the stronger of an unsigned replacement edit (up to 45 points) and a recorded review by a separate reviewer (up to 35). Both lose half their weight each year. Ages are measured at the pinned revision on ${formatDate(data.manifest.repo.head.committed_at)} UTC.`}
           </p>
           {score !== null && !files.surviving_agent && (
             <p>
@@ -450,9 +450,4 @@ export function CodeReader({
       )}
     </aside>
   );
-}
-function formatDate(v: number | null | undefined) {
-  if (v == null) return "None recorded";
-  const date = new Date(v * 1000);
-  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : "Unknown date";
 }

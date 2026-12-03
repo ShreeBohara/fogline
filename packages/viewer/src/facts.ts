@@ -51,3 +51,9 @@ export function fileFacts({ files, manifest }: Pick<Bundle, "manifest" | "files"
     lang: files.langs[files.lang[i] ?? -1] ?? "Unknown",
   };
 }
+
+export function formatDate(v: number | null | undefined) {
+  if (v == null) return "None recorded";
+  const date = new Date(v * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : "Unknown date";
+}

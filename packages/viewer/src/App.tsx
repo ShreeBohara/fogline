@@ -748,6 +748,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       {about && (
         <About
           caveatIds={m.caveats}
+          date={m.repo.head.committed_at}
           onClose={() => {
             setAbout(false);
             requestAnimationFrame(() => aboutButton.current?.focus());
