@@ -104,4 +104,4 @@ The [evidence sensitivity analysis](results/2026-12-02/fog-map/evidence.md) meas
 
 ## Structure coverage and import resolution
 
-The pinned map audit counts declarations and import sites for every supported language and checks sampled destinations with Python, TypeScript and the JDK. [Corpus results and reproduction](results/2026-12-02/fog-map/structure.md)
+The pinned map audit counts declarations and import sites for every supported language and checks destinations with CPython, the TypeScript compiler, the Go standard library, rustfmt and the JDK. [Corpus results and reproduction](results/2026-12-02/fog-map/structure.md)

@@ -342,6 +342,75 @@ def check_rust_modules(repo, tmp, blobs, files, index, rustfmt):
     return dict(counts)
 
 
+def go_toolchain(go, scratch):
+    """Compile only our standard-library helper. Keep every Go cache temporary."""
+    if not go:
+        return None
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GO", "CGO"))}
+    env.update(GOPROXY="off", GOSUMDB="off", GOENV="off", GOWORK="off", GOTOOLCHAIN="local",
+               GO111MODULE="off", CGO_ENABLED="0", GOCACHE=str(scratch / "cache"), GOPATH=str(scratch / "gopath"))
+    telemetry = scratch / "telemetry"
+    telemetry.mkdir()
+    (telemetry / "mode").write_text("off\n")
+    env["TEST_TELEMETRY_DIR"] = str(telemetry)
+    helper = scratch / "go-structure-audit"
+    run([go, "build", "-o", helper, BENCH / "GoStructureAudit.go"], cwd=scratch, env=env)
+    return go, helper, env
+
+
+def check_go(repo, tmp, blobs, files, index, toolchain):
+    if not toolchain:
+        return {"status": "not run (pass --go)"}
+    go, helper, env = toolchain
+    paths = files["path"]
+    selected = [i for i in range(files["n"]) if language_of(files, i) == "Go" and not files["flags"][i]]
+    if not selected:
+        return {"sites": {"sample_files": 0}, "symbols": {}}
+    gopath = tmp / "go-fixture"
+    modules = {}
+    for name, blob in blobs.items():
+        if Path(name).name != "go.mod":
+            continue
+        # Let the Go command read the module directive from a pinned manifest.
+        # Only -json is requested; repo tools, dependencies and hooks never run.
+        manifest = tmp / "fogline-audit.mod"
+        manifest.write_bytes(git(repo, "cat-file", "blob", blob))
+        module = json.loads(run([go, "mod", "edit", "-json", manifest], cwd=tmp, env=env))["Module"]["Path"]
+        prefix = Path(module)
+        if prefix.is_absolute() or not prefix.parts or ".." in prefix.parts:
+            raise ValueError("invalid Go module path")
+        modules[Path(name).parent] = prefix
+    inputs = {}
+    for i in selected:
+        path = Path(paths[i])
+        root = next((r for r in path.parents if r in modules), None)
+        dest = gopath / "src" / modules[root] / path.relative_to(root) if root is not None else tmp / "loose-go" / path
+        if str(dest) in inputs:
+            raise ValueError("Go module paths collide in the corpus")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(git(repo, "cat-file", "blob", blobs[paths[i]]))
+        inputs[str(dest)] = i
+    result = json.loads(run([helper, gopath], input=json.dumps(inputs).encode(), cwd=tmp, env=env))
+    counts = Counter(sample_files=len(selected), modules=len(modules))
+    outlines = Counter()
+    for i in selected:
+        row = result[str(i)]
+        counts[row["Status"] + "_files"] += 1
+        if row["Status"] != "active":
+            continue
+        expected = set()
+        for site in row["Sites"] or []:
+            counts["sites"] += 1
+            counts[site["Kind"] + "_sites"] += 1
+            expected.update((site["Line"], target) for target in site["Targets"] or [])
+        indexed = index.get(i, {"symbols": [], "imports": []})
+        actual = {(site["line"], target) for site in indexed["imports"] for target in site["targets"]}
+        compare(counts, actual, expected)
+        compare(outlines, {(s["name"], s["start"], s["end"]) for s in indexed["symbols"]},
+                {(s["Name"], s["Start"], s["End"]) for s in row["Symbols"] or []})
+    return {"sites": dict(counts), "symbols": dict(outlines)}
+
+
 def check_java(repo, pin, tmp, blobs, files, index):
     ids = sample(files, pin, "Java")
     # The corpus has only three Java files. Local attribution requires all
@@ -384,7 +453,7 @@ def check_java(repo, pin, tmp, blobs, files, index):
     return {"sites": dict(counts), "symbols": dict(outlines)}
 
 
-def audit(name, pin, corpus, binary, tsc, rustfmt):
+def audit(name, pin, corpus, binary, tsc, rustfmt, go):
     repo = corpus / name
     blobs = inventory(repo, pin)
     with tempfile.TemporaryDirectory(prefix="fogline-map-audit-") as tmp:
@@ -403,6 +472,7 @@ def audit(name, pin, corpus, binary, tsc, rustfmt):
         return {
             "pin": pin, "inventory": files["n"], "coverage": coverage(files, index),
             "python": check_python(repo, pin, tree, blobs, files, index),
+            "go_build": check_go(repo, tree, blobs, files, index, go),
             "rust_modules": check_rust_modules(repo, tree, blobs, files, index, rustfmt),
             "jdk": check_java(repo, pin, tree, blobs, files, index),
             "typescript_compiler": check_ts(repo, pin, tree, blobs, files, index, tsc),
@@ -415,14 +485,18 @@ if __name__ == "__main__":
     parser.add_argument("--bin", type=Path, default=BENCH.parent / "target/release/fogline")
     parser.add_argument("--tsc", type=Path, default=BENCH.parent / "packages/viewer/node_modules/.bin/tsc")
     parser.add_argument("--rustfmt", default="rustfmt")
+    parser.add_argument("--go", type=Path, help="optional path to a Go SDK binary for native package resolution")
     args = parser.parse_args()
     pins = tomllib.loads((BENCH / "corpus.toml").read_text())
     tsc = args.tsc.resolve()
-    print(json.dumps({
-        "rustfmt": run([args.rustfmt, "--version"]).decode().strip(),
-        "jdk": run(["java", "--version"]).decode().splitlines()[0],
-        "python": platform.python_version(), "typescript": run([tsc, "--version"]).decode().strip(),
-        "sample_limit_per_repo_language": SAMPLE_SIZE,
-        "repositories": {name: audit(name, pin, args.corpus.resolve(), args.bin.resolve(), tsc, args.rustfmt)
-                         for name, pin in sorted(pins.items())},
-    }, indent=2))
+    with tempfile.TemporaryDirectory(prefix="fogline-go-audit-") as scratch:
+        go = go_toolchain(args.go.resolve() if args.go else None, Path(scratch).resolve())
+        print(json.dumps({
+            "rustfmt": run([args.rustfmt, "--version"]).decode().strip(),
+            "jdk": run(["java", "--version"]).decode().splitlines()[0],
+            "go": run([go[0], "env", "GOVERSION"], env=go[2]).decode().strip() if go else None,
+            "python": platform.python_version(), "typescript": run([tsc, "--version"]).decode().strip(),
+            "sample_limit_per_repo_language": SAMPLE_SIZE,
+            "repositories": {name: audit(name, pin, args.corpus.resolve(), args.bin.resolve(), tsc, args.rustfmt, go)
+                             for name, pin in sorted(pins.items())},
+        }, indent=2))

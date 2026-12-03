@@ -36,7 +36,7 @@ FOGLINE_STRUCTURE_REPO="$PWD/bench/repos/django" cargo test --release -p fogline
 
 The command prints the revision, parsed file count, partial file count, symbol count, resolved and total import sites, generated parser table count and structure indexing time after the file listing.
 
-The four-repository audit reports parser coverage across every supported language. It also checks sampled Python and Java symbol ranges and local imports against native tools, and JavaScript and TypeScript destinations against the TypeScript compiler. [Results, scope and reproduction](../../bench/results/2026-12-02/fog-map/structure.md)
+The four-repository audit reports parser coverage across every supported language. Native tools check Python, Go and Java declaration ranges and local imports, JavaScript and TypeScript file destinations, and direct Rust file modules. [Results, scope and reproduction](../../bench/results/2026-12-02/fog-map/structure.md)
 
 ## Distribution notices
 

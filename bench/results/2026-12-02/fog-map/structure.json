@@ -1,6 +1,7 @@
 {
   "rustfmt": "rustfmt 1.11.0-stable (0ef1bc3860 2026-11-09)",
   "jdk": "openjdk 19.0.2 2023-01-17",
+  "go": "go1.27.4",
   "python": "3.12.8",
   "typescript": "Version 7.0.2",
   "sample_limit_per_repo_language": 128,
@@ -60,6 +61,25 @@
         },
         "symbols": {
           "both": 746,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 7,
+          "modules": 1,
+          "active_files": 7,
+          "sites": 42,
+          "unresolved_sites": 14,
+          "standard_library_sites": 25,
+          "both": 4,
+          "fogline_only": 0,
+          "native_only": 0,
+          "local_sites": 3
+        },
+        "symbols": {
+          "both": 167,
           "fogline_only": 0,
           "native_only": 0
         }
@@ -163,6 +183,25 @@
           "native_only": 0
         }
       },
+      "go_build": {
+        "sites": {
+          "sample_files": 20,
+          "modules": 1,
+          "active_files": 20,
+          "sites": 59,
+          "standard_library_sites": 43,
+          "unresolved_sites": 5,
+          "both": 16,
+          "fogline_only": 0,
+          "native_only": 0,
+          "local_sites": 11
+        },
+        "symbols": {
+          "both": 207,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
       "rust_modules": {
         "sample_files": 3,
         "declarations": 26,
@@ -248,6 +287,12 @@
           "fogline_only": 0,
           "native_only": 0
         }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 0
+        },
+        "symbols": {}
       },
       "rust_modules": {},
       "jdk": {},
@@ -338,6 +383,23 @@
         },
         "symbols": {
           "both": 2333,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 1,
+          "modules": 0,
+          "active_files": 1,
+          "sites": 2,
+          "standard_library_sites": 2,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0
+        },
+        "symbols": {
+          "both": 12,
           "fogline_only": 0,
           "native_only": 0
         }
