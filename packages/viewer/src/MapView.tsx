@@ -135,7 +135,11 @@ export function MapView({
   }
   const index = hover?.node.index;
   return (
-    <div className="map-stage" role="application" aria-label="Interactive repository map">
+    <div
+      className={root.range ? "map-stage range-map" : "map-stage"}
+      role="application"
+      aria-label="Interactive repository map"
+    >
       <canvas ref={fills} className="map-fills" inert hidden />
       <canvas
         className="map-interaction"

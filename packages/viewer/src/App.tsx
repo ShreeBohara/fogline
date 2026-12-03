@@ -301,7 +301,9 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   useLayoutEffect(() => {
     if (id === null && previousFile.current !== null) {
       const el = firstFocus.current;
-      (el?.isConnected && !el.closest("dialog") ? el : searchButton.current)?.focus();
+      // The connection view temporarily unmounts the guide and file table.
+      const origin = el?.isConnected ? el : el?.id ? document.getElementById(el.id) : null;
+      (origin && !origin.closest("dialog") ? origin : searchButton.current)?.focus();
       firstFocus.current = null;
     }
     previousFile.current = id;
@@ -384,6 +386,29 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           })),
       ]
     : trail;
+  const crumbBar = useRef<HTMLElement>(null);
+  const currentCrumb = crumbs.at(-1);
+  useLayoutEffect(() => {
+    const bar = crumbBar.current;
+    if (!bar || !currentCrumb) return;
+    // Keep the current location visible on entry and rotation. The remaining
+    // ancestors stay reachable by swiping the trail or tabbing backwards.
+    const showOverflow = () => {
+      bar.toggleAttribute("data-scrolled", bar.scrollLeft > 1);
+    };
+    const revealCurrent = () => {
+      bar.scrollLeft = bar.scrollWidth;
+      showOverflow();
+    };
+    revealCurrent();
+    const size = new ResizeObserver(revealCurrent);
+    size.observe(bar);
+    bar.addEventListener("scroll", showOverflow, { passive: true });
+    return () => {
+      size.disconnect();
+      bar.removeEventListener("scroll", showOverflow);
+    };
+  }, [currentCrumb]);
   const [low, high, description] = legends[layer];
   return (
     <main className="atlas">
@@ -425,7 +450,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       </header>
       <div className="map-heading">
         <div>
-          <nav className="breadcrumbs" aria-label="Folder path">
+          <nav className="breadcrumbs" aria-label="Folder path" ref={crumbBar}>
             {crumbs.map((crumb, i) => (
               <span key={JSON.stringify([crumb.folder, crumb.range])}>
                 {i > 0 && <em>/</em>}

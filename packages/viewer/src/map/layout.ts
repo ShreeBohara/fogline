@@ -131,6 +131,13 @@ export function groupFiles(parent: Node): Node[] {
   groupedChildren.set(parent, groups);
   return groups;
 }
+/** A selected range can use the whole viewport for its real members. The
+ * canonical groups remain available to resolve links saved on earlier views. */
+export function mapChildren(parent: Node, focused: boolean): Node[] {
+  return focused && parent.range && parent.children.length <= 80
+    ? parent.children
+    : groupFiles(parent);
+}
 function rangeName(first: string, last: string, folders: boolean) {
   if (first === last) return first;
   // A shared "test_" or "graphify-" is already the district name. Surface

@@ -229,6 +229,9 @@
   padding: 2px;
   background: transparent;
 }
+.fogline .breadcrumbs[data-scrolled] {
+  mask-image: linear-gradient(to right, transparent 8px, #000 20px);
+}
 .fogline .breadcrumbs button:hover {
   text-decoration: underline;
 }
@@ -1390,6 +1393,26 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+.fogline .path-choice {
+  font: inherit;
+  color: var(--ink);
+  padding: 0 5px;
+  min-height: 30px;
+  white-space: nowrap;
+}
+.fogline .path-choice::after {
+  content: "";
+  display: inline-block;
+  margin-left: 4px;
+  border: 3px solid transparent;
+  border-top-color: currentColor;
+  vertical-align: middle;
+}
+@media (max-width: 620px) {
+  .fogline .path-choice {
+    min-height: 44px;
+  }
+}
 .fogline .connection-names {
   display: flex;
   align-items: center;
@@ -1482,6 +1505,26 @@
   padding: 0 8px;
   box-shadow: none;
   justify-content: flex-end;
+}
+/* In a focused range, every phone tile is a destination. Leave a row for
+   navigation so the Fit button cannot conceal a file along the lower edge. */
+@media (max-width: 620px) {
+  .fogline .range-map canvas {
+    height: calc(100% - 48px);
+  }
+  .fogline .range-map .map-controls {
+    inset: auto 0 0;
+    height: 48px;
+    padding: 0 8px;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .fogline .range-map .range-focus {
+    margin-left: auto;
+  }
 }
 .fogline .connection-key {
   margin-right: auto;

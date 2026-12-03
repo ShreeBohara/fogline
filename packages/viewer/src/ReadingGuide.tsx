@@ -113,7 +113,11 @@ export function ReadingGuide({
             const label = duplicate && pieces.length ? `${pieces.pop()}/${name}` : name;
             return (
               <li key={p}>
-                <button type="button" onClick={(e) => onPick(i, 1, e.currentTarget)}>
+                <button
+                  type="button"
+                  id={`guide-file-${i}`}
+                  onClick={(e) => onPick(i, 1, e.currentTarget)}
+                >
                   <span className="rank">{String(n + 1).padStart(2, "0")}</span>
                   <span>
                     <b>{label}</b>

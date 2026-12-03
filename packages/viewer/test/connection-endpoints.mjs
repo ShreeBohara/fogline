@@ -64,8 +64,15 @@ export async function checkConnectionEndpoints({ page, open, desktop, fitsViewpo
   assert.equal(page.url(), before, "the off-map label does not open an underlying file");
   await bar.getByRole("button", { name: "Full paths" }).tap();
   assert.deepEqual(await bar.locator("dd").allTextContents(), [importer, empty]);
+  await bar.getByRole("button", { name: "Choose imported file" }).tap();
+  const picker = page.getByRole("combobox", { name: "Search imported files" });
+  await picker.fill("almost-an-address");
+  await picker.press("Enter");
+  await page.waitForFunction(
+    (path) => document.querySelector(".connection-paths dd:last-child")?.textContent === path,
+    generated,
+  );
   await bar.getByRole("button", { name: "Full paths" }).tap();
-  await selected.selectOption(generated);
   await status.filter({ hasText: "Hidden by the generated/vendor filter" }).waitFor();
   await painted("No area · almost-an-address.txt");
   await page.goBack();

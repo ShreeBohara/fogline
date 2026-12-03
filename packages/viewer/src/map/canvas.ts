@@ -1,6 +1,6 @@
 import { evidencePoints } from "../facts";
 import { fileLabelColor, type Layer, missingColor, ramps } from "./colors";
-import { type Cell, divide, groupFiles, type Node, rootCell, territoryCount } from "./layout";
+import { type Cell, divide, mapChildren, type Node, rootCell, territoryCount } from "./layout";
 import { WebGLFills } from "./webgl";
 
 const inks = Object.fromEntries(
@@ -47,6 +47,7 @@ export class CanvasMap {
   private layer: Layer = "fog";
   private values: (number | null)[] = [];
   private root: Cell | null = null;
+  private filePrefix = "";
   private branches = new WeakMap<Cell, Cell[]>();
   private signals = new WeakMap<Node, Signal>();
   private marks: Mark[] = [];
@@ -126,10 +127,16 @@ export class CanvasMap {
     if (this.root?.node === node) return;
     this.resize();
     // Returning from a folder lands on its entry in the parent map.
-    if (this.keyboardActive && this.root && groupFiles(node).includes(this.root.node))
+    if (this.keyboardActive && this.root && mapChildren(node, true).includes(this.root.node))
       this.keyboardNode = this.root.node;
     this.enteredRange = null;
     this.root = rootCell(node, this.w, this.h);
+    this.filePrefix = "";
+    if (node.range && !node.range.folders && node.children.length <= 80) {
+      const prefix = node.range.first.match(/^[^._-]+[._-]/u)?.[0];
+      if (prefix && node.children.every((child) => child.name.startsWith(prefix)))
+        this.filePrefix = prefix;
+    }
     this.branches = new WeakMap();
     this.redraw();
   }
@@ -334,7 +341,7 @@ export class CanvasMap {
   private subdivide(cell: Cell) {
     let boxes = this.branches.get(cell);
     if (!boxes) {
-      boxes = divide(cell, groupFiles(cell.node));
+      boxes = divide(cell, mapChildren(cell.node, cell === this.root));
       this.branches.set(cell, boxes);
     }
     return boxes;
@@ -496,7 +503,15 @@ export class CanvasMap {
     const title = node.range ? `⊞ ${node.name}` : node.name + (isDir ? "/" : "");
     const width = w - pad * 2;
     const baseline = y + (roomy ? 22 : Math.min(15, h * 0.75));
-    if (!isDir && h >= 34 && width >= 40 && this.measure(title, font) > width) {
+    if (
+      !isDir &&
+      this.root?.node.range &&
+      m.cell.depth === 1 &&
+      width < 100 &&
+      this.measure(title, font) > width
+    ) {
+      this.focusedFileName(title, x, baseline, width, h, ink, font);
+    } else if (!isDir && h >= 34 && width >= 40 && this.measure(title, font) > width) {
       // Use the second line for a meaningful filename suffix when it fits.
       // Typical examples are "learning_" / "service.py" and "source." / "test.ts".
       const words = title.match(/[^._/-]+[._/-]*|[._/-]+/gu) ?? [title];
@@ -599,6 +614,40 @@ export class CanvasMap {
       this.widths.set(key, width);
     }
     return width;
+  }
+  private focusedFileName(
+    title: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    ink: string,
+    font: string,
+  ) {
+    // In a tall, narrow tile, give filename components successive baselines.
+    // Keep complete words together when possible. An oversized word can span rows.
+    const columns = Math.floor(width / this.measure("0", font));
+    const rows = Math.max(1, Math.min(5, Math.floor((height - 3) / 14)));
+    if (columns < 3) return;
+    // If the shared stem would consume almost the whole first line, lead
+    // with the distinguishing part. Hover, hold and keyboard expose the full path.
+    const shorten =
+      this.filePrefix.length > 0 &&
+      (columns <= this.filePrefix.length + 3 || title.length > rows * columns);
+    let rest = Array.from(shorten ? `…${title.slice(this.filePrefix.length)}` : title);
+    this.ctx.font = font;
+    this.ctx.fillStyle = ink;
+    for (let row = 0; row < rows && rest.length; row++) {
+      let end = Math.min(rest.length, columns);
+      const last = row === rows - 1 && rest.length > columns;
+      if (last) end--;
+      else if (rest.length > columns) {
+        const boundary = rest.slice(0, columns).findLastIndex((ch) => /[._-]/u.test(ch)) + 1;
+        if (boundary >= columns / 2) end = boundary;
+      }
+      this.ctx.fillText(rest.slice(0, end).join("") + (last ? "…" : ""), x, y + row * 14, width);
+      rest = rest.slice(end);
+    }
   }
   private label(text: string, x: number, y: number, width: number, color: string, font: string) {
     if (y < 0 || y > this.h + 15 || x + width < 0 || x > this.w || width < 12) return;

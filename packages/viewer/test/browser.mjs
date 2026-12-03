@@ -921,7 +921,25 @@ async function run(engine) {
     await table.waitFor();
     await lines.waitFor();
     await button("Structure").click();
-    await reader.getByRole("button", { name: /formatSize/ }).waitFor();
+    await reader.getByRole("button", { name: /formatSize/ }).press("Enter");
+    await visibleFocus(lines.getByRole("button", { name: /^Line 2,/ }));
+    await page.keyboard.press("ArrowDown");
+    await visibleFocus(lines.getByRole("button", { name: /^Line 3,/ }));
+    for (const origin of ["guide", "table"]) {
+      await open(
+        "atlas",
+        origin === "guide" ? "#folder=src" : "#folder=src&view=files",
+        origin === "guide",
+      );
+      const opener = page.locator(`#${origin}-file-0`);
+      await opener.press("Enter");
+      await button("Structure").press("Enter");
+      await reader.getByRole("button", { name: /^Imports / }).press("Enter");
+      await reader.getByRole("button", { name: "Show on map" }).press("Enter");
+      await page.getByRole("button", { name: "← Structure" }).press("Enter");
+      await page.keyboard.press("Escape");
+      await visibleFocus(opener);
+    }
     for (const [requested, expected] of [
       ["999999", 4],
       ["-5", 1],

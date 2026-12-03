@@ -156,13 +156,20 @@ export function CodeReader({
   const stop = Math.min(count, start + (wrap ? WRAPPED_PAGE : Math.ceil(height / ROW) + 14));
   // The new row may only mount after the scroll effect advances the virtual window.
   useLayoutEffect(() => {
-    if (requestedFocus.current !== selected || selected <= start || selected > stop) return;
+    if (
+      !code ||
+      panel !== "code" ||
+      requestedFocus.current !== selected ||
+      selected <= start ||
+      selected > stop
+    )
+      return;
     const button = content.current?.querySelector<HTMLButtonElement>('[data-active="true"] button');
     if (button) {
       button.focus({ preventScroll: true });
       requestedFocus.current = null;
     }
-  }, [selected, start, stop]);
+  }, [code, panel, selected, start, stop]);
   const origin = code ? originAt(code.ranges, selected) : undefined;
   return (
     <aside className="reader" aria-label="File details">
@@ -376,6 +383,8 @@ export function CodeReader({
           route={outline}
           go={onOutline}
           onSymbol={(line) => {
+            requestedFocus.current = line;
+            title.current?.focus({ preventScroll: true });
             setPanel("code");
             onLine(line);
           }}

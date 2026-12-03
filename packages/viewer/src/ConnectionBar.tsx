@@ -66,6 +66,20 @@ export function ConnectionBar({
         ))}
       </select>
     );
+  const endpointLabel = (label: string, canChoose: boolean) =>
+    canChoose && related.length > 1 ? (
+      <button
+        type="button"
+        className="path-choice"
+        aria-haspopup="dialog"
+        aria-label={`Choose ${label.toLowerCase()}`}
+        onClick={() => setChoosing(true)}
+      >
+        {label}
+      </button>
+    ) : (
+      label
+    );
   return (
     <section
       className="connection-bar"
@@ -104,9 +118,9 @@ export function ConnectionBar({
           tabIndex={0}
         >
           <dl>
-            <dt>Importing file</dt>
+            <dt>{endpointLabel("Importing file", incoming)}</dt>
             <dd>{incoming ? other : file}</dd>
-            <dt>Imported file</dt>
+            <dt>{endpointLabel("Imported file", !incoming)}</dt>
             <dd>{incoming ? file : other}</dd>
           </dl>
         </section>

@@ -104,6 +104,7 @@ export function FileTable({
                   <td>
                     <button
                       type="button"
+                      id={`table-file-${i}`}
                       title={files.path[i]}
                       ref={j === 0 ? first : undefined}
                       onClick={(e) => onPick(i, 1, e.currentTarget)}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { type Files, isFiles } from "../bundle/data";
-import { divide, groupFiles, rootCell, territoryCount, tree } from "./layout";
+import { divide, groupFiles, mapChildren, rootCell, territoryCount, tree } from "./layout";
 import { rangeFiles, rangeKey, readRanges } from "./ranges";
 
 const files: Files = {
@@ -38,6 +38,34 @@ it("validates column lengths, integer values and language indexes, including pre
   expect(isFiles({ ...files, lang: [1, 0, -1, 0] }, 4)).toBe(false);
   expect(isFiles({ ...files, commits: [0, 1.5, 0, 0] }, 4)).toBe(false);
   expect(isFiles({ ...files, authors: [1] }, 4)).toBe(false);
+});
+
+it("exposes files in a focused 49-file range and restores earlier nested links", () => {
+  const check = (count: number) => {
+    const path = Array.from(
+      { length: count * 10 },
+      (_, i) => `test_${String(i).padStart(4, "0")}.py`,
+    );
+    const root = tree({
+      ...files,
+      n: path.length,
+      path,
+      lines: path.map(() => 1),
+      flags: path.map(() => 0),
+    });
+    const range = groupFiles(root)[0];
+    if (!range?.range) throw Error("missing range");
+    expect(range.children).toHaveLength(count);
+    const old = groupFiles(range)[0];
+    if (!old?.range) throw Error("missing nested range");
+    expect(mapChildren(range, false)).toBe(groupFiles(range));
+    expect(readRanges(rangeKey([range, old]), "", new Map([["", root]]))).toEqual([range, old]);
+    return { shown: mapChildren(range, true), range };
+  };
+  const small = check(49);
+  expect(small.shown).toBe(small.range.children);
+  const large = check(81);
+  expect(large.shown).toBe(groupFiles(large.range));
 });
 
 it("keeps every flat-directory file in exactly one alphabetic range without changing its real path", () => {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef } from "react";
 import { num } from "./facts";
 import type { OutlineRoute } from "./map/route";
 import { filterPaths, OUTLINE_PAGE, relatedFiles, type Structure } from "./structure";
@@ -187,7 +187,14 @@ export function FileStructure({
                     onSymbol(symbol.start);
                   }}
                 >
-                  <span>{symbol.name}</span>
+                  <span>
+                    {Array.from(symbol.name.matchAll(/[^_]+_*|_+/gu), (part) => (
+                      <Fragment key={part.index}>
+                        {part.index > 0 && <wbr />}
+                        {part[0]}
+                      </Fragment>
+                    ))}
+                  </span>
                   <small>
                     {symbol.kind} · L{symbol.start}
                   </small>
