@@ -97,3 +97,15 @@ one destination at a time. The whole-parent diff reports a rename to
 `alpha.sh` and an addition of `beta.sh`, so replay credits the second
 commit for `beta.sh`.
 [Recorded result](results/2026-12-02/line-origins.json) · [Git's rename lookup](https://github.com/git/git/blob/v2.52.0/blame.c#L1333-L1372)
+
+The Phase 4 map benchmark measures first paint and the surviving-line layer across five fresh process launches on pinned Django. [Measured intervals and reproduction command](results/2026-12-02/fog-map/README.md)
+
+The [evidence sensitivity analysis](results/2026-12-02/fog-map/evidence.md) measures which signals reach the map and how its suggested reading order changes across four pinned repositories.
+
+## Structure coverage and import resolution
+
+The pinned map audit counts declarations and import sites for every supported language and checks destinations with CPython, the TypeScript compiler, the Go standard library, rustfmt and the JDK. [Corpus results and reproduction](results/2026-12-02/fog-map/structure.md)
+
+## Gallery and revision comparison
+
+The [gallery builder](showcase/README.md) exports ten pinned maps with fingerprints, social cards and README badges. The [comparison builder](compare/README.md) reads two revisions from local Git, follows renamed paths and links to both atlases. Each builder includes a reproducible privacy and navigation check.

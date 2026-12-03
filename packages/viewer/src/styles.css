@@ -1,20 +1,22 @@
 .fogline {
   color-scheme: light dark;
-  --page: light-dark(oklch(97.6% 0.012 105), oklch(18% 0.015 195));
-  --paper: light-dark(oklch(99% 0.007 110), oklch(22% 0.017 195));
-  --ink: light-dark(oklch(24% 0.026 185), oklch(94% 0.016 110));
-  --muted: light-dark(oklch(42% 0.026 180), oklch(76% 0.026 170));
-  --rule: light-dark(oklch(83% 0.019 135), oklch(38% 0.02 184));
-  --accent: light-dark(oklch(35% 0.057 178), oklch(82% 0.07 160));
-  --tint: light-dark(oklch(93% 0.028 140), oklch(29% 0.03 180));
-  --mono: ui-monospace, Menlo, Consolas, monospace;
-  background: var(--page);
+  --page: light-dark(oklch(97.4% 0.014 96), oklch(18% 0.017 172));
+  --paper: light-dark(oklch(98.8% 0.009 96), oklch(21.8% 0.017 172));
+  --soft: light-dark(oklch(94.3% 0.017 96), oklch(25.8% 0.019 172));
+  --ink: light-dark(oklch(24% 0.032 164), oklch(94% 0.018 100));
+  --muted: light-dark(oklch(42% 0.021 163), oklch(76% 0.023 160));
+  --rule: light-dark(oklch(81% 0.022 120), oklch(38% 0.024 165));
+  --accent: light-dark(oklch(36% 0.062 170), oklch(83% 0.091 158));
+  --wash: light-dark(oklch(92% 0.032 153), oklch(29% 0.035 173));
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   color: var(--ink);
+  background: var(--page);
   min-height: 100%;
   font:
-    14px / 1.5 "Avenir Next",
+    14px / 1.45 "Avenir Next",
     "Segoe UI",
-    Verdana,
+    Helvetica,
     sans-serif;
 }
 .fogline * {
@@ -23,465 +25,1827 @@
 .fogline [hidden] {
   display: none;
 }
-.fogline h1,
-.fogline h2,
-.fogline h3,
-.fogline p,
-.fogline dl,
-.fogline dd {
+.fogline :where(h1, h2, h3, p, ul, ol, dl, dd, fieldset) {
   margin: 0;
 }
-.fogline button {
+.fogline :where(button, select, input) {
   font: inherit;
   color: inherit;
+}
+.fogline :where(button, select) {
   border: 1px solid var(--rule);
   border-radius: 5px;
   background: var(--paper);
-  padding: 0.38rem 0.75rem;
   cursor: pointer;
 }
-.fogline button:hover {
+.fogline button {
+  padding: 5px 10px;
+}
+.fogline button:hover,
+.fogline select:hover {
+  background: var(--wash);
   border-color: var(--accent);
-  background: var(--tint);
 }
 .fogline button:disabled {
-  opacity: 0.4;
   cursor: default;
+  opacity: 0.46;
 }
 .fogline :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fogline kbd,
+.fogline code {
+  font-family: var(--mono);
+}
+.fogline kbd {
+  font-size: 11px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 1px 5px;
+  line-height: 16px;
+  color: var(--muted);
 }
 .fogline .atlas {
-  max-width: 1800px;
-  margin: auto;
-  padding: 0 clamp(16px, 3.7vw, 70px) 24px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+  position: relative;
 }
-.fogline .mast,
-.fogline .overview,
-.fogline .workspace-head,
-.fogline .toolbar,
+.fogline .atlas:has(.data-status) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+}
+.fogline .mast {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding: 0 clamp(12px, 2vw, 30px);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.fogline .mast-divider {
+  height: 22px;
+  border-left: 1px solid var(--rule);
+}
+.fogline .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 23px / 1 var(--serif);
+  letter-spacing: -1.1px;
+}
+.fogline .brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 29px;
+  font:
+    700 35px / 0.65 Georgia,
+    serif;
+  color: var(--paper);
+  background: var(--accent);
+  border-radius: 50% 48% 44% 52%;
+  padding-bottom: 4px;
+  transform: rotate(-8deg);
+}
+.fogline .repo-lockup,
+.fogline .mast-actions,
+.fogline .map-settings,
+.fogline .breadcrumbs,
+.fogline .view-switch,
 .fogline .legend,
-.fogline .history-strip,
-.fogline .details-head,
-.fogline .pagination {
+.fogline .ramp,
+.fogline .history-name,
+.fogline .timeline,
+.fogline .list-head,
+.fogline .pagination,
+.fogline .reader-meta,
+.fogline .reader-tabs,
+.fogline .code-legend,
+.fogline .search-field {
+  display: flex;
+  align-items: center;
+}
+.fogline .repo-lockup {
+  gap: 12px;
+  min-width: 0;
+}
+.fogline .repo-lockup strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fogline .repo-lockup span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 11px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fogline .repo-lockup code {
+  font-size: 10px;
+  background: var(--soft);
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+.fogline .mast-actions {
+  margin-left: auto;
+  gap: 12px;
+}
+.fogline .search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  padding: 5px 8px 5px 11px;
+  background: var(--page);
+  font-size: 12px;
+}
+.fogline .search-trigger kbd {
+  margin-left: 25px;
+}
+.fogline .magnifier {
+  display: inline-block;
+  border: 1.7px solid currentColor;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  position: relative;
+}
+.fogline .magnifier::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  height: 1.7px;
+  width: 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.fogline .info-trigger {
+  font:
+    italic bold 14px Georgia,
+    serif;
+  border-radius: 50%;
+  height: 24px;
+  width: 24px;
+  padding: 0;
+  color: var(--muted);
+}
+.fogline .map-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-}
-.fogline .mast {
-  min-height: 68px;
-  border-bottom: 1px solid var(--rule);
-}
-.fogline .brand {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  font:
-    600 26px / 1 Georgia,
-    serif;
-  letter-spacing: -1.3px;
+  padding: 12px clamp(12px, 2vw, 30px) 13px;
+  min-width: 0;
 }
-.fogline .brand-mark {
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: var(--page);
-  border-radius: 7px;
-  width: 30px;
-  height: 30px;
-  font:
-    700 30px / 0.7 Georgia,
-    serif;
-  padding-bottom: 3px;
-}
-.fogline .about-trigger {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-}
-.fogline .about-trigger span {
-  font-size: 16px;
-}
-.fogline .overview {
-  padding: 28px 0 26px;
-  align-items: end;
-  flex-wrap: wrap;
-}
-.fogline .ref,
-.fogline .ref code,
-.fogline .scale,
-.fogline .history-strip,
-.fogline .pagination,
-.fogline .filepath {
-  font-family: var(--mono);
-  font-size: 12px;
-}
-.fogline .ref {
-  color: var(--muted);
-}
-.fogline .ref span {
-  margin-right: 4px;
+.fogline .map-heading > div:first-child {
+  min-width: 0;
 }
 .fogline h1 {
-  font:
-    500 clamp(32px, 3.1vw, 54px) / 1.08 Georgia,
-    serif;
+  font: 500 clamp(26px, 2.55vw, 38px) / 1.05 var(--serif);
   letter-spacing: -0.045em;
-  margin-top: 7px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.fogline .metrics {
+.fogline .breadcrumbs {
+  gap: 4px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  color: var(--muted);
+  font: 11px var(--mono);
+  margin-bottom: 5px;
+}
+.fogline .breadcrumbs button {
+  border: 0;
+  padding: 2px;
+  background: transparent;
+}
+.fogline .breadcrumbs[data-scrolled] {
+  mask-image: linear-gradient(to right, transparent 8px, #000 20px);
+}
+.fogline .breadcrumbs button:hover {
+  text-decoration: underline;
+}
+.fogline .breadcrumbs em {
+  padding: 0 5px;
+  font-style: normal;
+  opacity: 0.7;
+}
+.fogline .map-settings {
+  gap: 12px;
+  flex: none;
+}
+.fogline .layer-select {
   display: flex;
-  align-items: end;
-  gap: clamp(18px, 3vw, 50px);
-}
-.fogline .metrics div {
-  border-left: 1px solid var(--rule);
-  padding-left: clamp(12px, 1.6vw, 24px);
-  display: flex;
-  flex-direction: column-reverse;
-}
-.fogline dt,
-.fogline .attribution,
-.fogline .map-help,
-.fogline .history-strip {
+  align-items: center;
+  gap: 7px;
   font-size: 12px;
   color: var(--muted);
 }
-.fogline .metrics dd {
-  font-size: clamp(19px, 2vw, 32px);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.05em;
-  line-height: 1.22;
+.fogline select {
+  font-weight: 600;
+  padding: 7px 5px;
+  color: var(--ink);
+}
+.fogline .view-switch {
+  gap: 1px;
+  padding: 2px;
+  background: var(--soft);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.fogline .view-switch button {
+  border-color: transparent;
+  background: transparent;
+  font-size: 12px;
+}
+.fogline .view-switch button[aria-pressed="true"] {
+  border-color: var(--rule);
+  background: var(--paper);
+  box-shadow: 0 1px 3px #162d2611;
+}
+.fogline .guide-trigger {
+  font-size: 18px;
+  line-height: 20px;
 }
 .fogline .workspace {
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.fogline .workspace-head,
-.fogline .toolbar,
-.fogline .legend {
-  padding: 12px clamp(12px, 1.5vw, 24px);
-  flex-wrap: wrap;
-}
-.fogline .workspace-head {
-  border-bottom: 1px solid var(--rule);
-}
-.fogline h2 {
-  font:
-    500 26px / 1.2 Georgia,
-    serif;
-  letter-spacing: -0.03em;
-}
-.fogline .tabs {
-  display: flex;
-  border: 1px solid var(--rule);
-  background: var(--page);
-  padding: 3px;
-  border-radius: 7px;
-}
-.fogline .tabs button {
-  border: 0;
-  background: transparent;
-  padding: 0.2rem 1rem;
-}
-.fogline .tabs button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-.fogline .layers,
-.fogline .scale,
-.fogline .scale > div,
-.fogline .map-controls {
-  display: flex;
-  align-items: center;
-}
-.fogline .layers {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.fogline .layers button {
-  border: 1px solid transparent;
-  background: transparent;
-  font-weight: 600;
-  color: var(--muted);
-}
-.fogline .layers button[aria-pressed="true"] {
-  background: var(--tint);
-  color: var(--accent);
-  border-color: var(--rule);
-}
-.fogline kbd {
-  font: 10px var(--mono);
-  border: 1px solid currentColor;
-  padding: 0 3px;
-  border-radius: 2px;
-  opacity: 0.85;
-}
-.fogline .history-note {
-  padding: 0 20px 12px;
-  color: var(--muted);
-}
-.fogline .content {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-block: 1px solid var(--rule);
+  min-height: 0;
+  margin: 0 clamp(12px, 2vw, 30px);
+  column-gap: 20px;
 }
-.fogline .with-details {
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 22%);
+.fogline .workspace.guide-open {
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 18vw, 292px);
 }
-.fogline .primary {
+.fogline .map-pane {
   min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 .fogline .map-stage {
   position: relative;
-  margin: 6px;
-  height: clamp(330px, 52vh, 780px);
+  isolation: isolate;
+  min-height: 0;
   overflow: hidden;
+  background: var(--soft);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
 }
-.fogline canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-  cursor: grab;
-}
-.fogline .map-fills {
+.fogline .map-stage canvas {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-}
-.fogline .map-fills[hidden] {
-  display: none;
+  width: 100%;
+  height: 100%;
 }
 .fogline .map-interaction {
-  position: relative;
+  touch-action: none;
+  cursor: crosshair;
 }
-.fogline canvas:active {
+.fogline .map-interaction:active {
   cursor: grabbing;
 }
-.fogline .map-controls {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  border-radius: 6px;
-  border: 1px solid var(--rule);
-  box-shadow: 0 2px 9px #0002;
-  background: var(--paper);
-  overflow: hidden;
-}
-.fogline .map-controls button {
-  border: 0;
-  border-radius: 0;
-  min-width: 34px;
-}
-.fogline .map-controls button:focus-visible {
-  outline-offset: -3px;
-}
-.fogline .map-controls :where(button + button) {
-  border-left: 1px solid var(--rule);
-}
-.fogline .map-tip,
-.fogline .map-empty {
-  position: absolute;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  padding: 10px 13px;
-  border-radius: 5px;
-}
 .fogline .map-tip {
-  width: max-content;
-  max-width: min(260px, 90%);
   pointer-events: none;
-  font-size: 12px;
-  box-shadow: 0 3px 14px #0002;
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: min(250px, 95%);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 8px 11px;
+  border-radius: 5px;
+  box-shadow: 0 2px 12px #0002;
 }
 .fogline .map-tip strong,
 .fogline .map-tip span {
   display: block;
+}
+.fogline .map-tip strong {
+  font: 600 12px var(--mono);
   overflow-wrap: anywhere;
 }
-.fogline .map-empty {
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  max-width: 350px;
-}
-.fogline .legend strong {
-  font-size: 12px;
-}
-.fogline .scale {
-  gap: 6px;
-  flex-wrap: wrap;
-  color: var(--muted);
+.fogline .map-tip span {
+  font-size: 11px;
   margin-top: 3px;
 }
-.fogline .scale > div,
-.fogline .scale .swatch {
-  outline: 1px solid currentColor;
+.fogline .map-controls {
+  display: flex;
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 2px;
+  border-radius: 6px;
+  align-items: center;
+  box-shadow: 0 2px 6px #162d2622;
 }
-.fogline .scale i {
-  height: 9px;
-  width: 14px;
-  display: inline-block;
+.fogline .map-controls button {
+  background: transparent;
+  border: 0;
+  padding: 4px 9px;
+  font-size: 15px;
 }
-.fogline .legend-missing {
+.fogline .map-controls button:last-child {
+  font: 11px var(--mono);
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  margin-left: 2px;
+}
+.fogline .map-controls output {
+  font: 10px var(--mono);
+  color: var(--muted);
+  min-width: 20px;
+  text-align: center;
+}
+.fogline .map-caption {
+  padding: 9px 1px 10px;
+  min-height: 32px;
+}
+.fogline .legend {
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.fogline .metric-title {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 5px;
+}
+.fogline .ramp {
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.fogline .ramp i {
+  width: 8px;
+  height: 8px;
+}
+.fogline .no-data {
+  margin-left: 5px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  gap: 4px;
 }
-.fogline .scale .swatch {
-  width: 10px;
-  height: 10px;
+.fogline .no-data::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #caccce;
+  border: 1px solid #79838a;
 }
-.fogline .details {
-  border-left: 1px solid var(--rule);
-  padding: 18px;
-  background: var(--page);
+.fogline .guide {
+  min-height: 0;
+  overflow: auto;
+  padding: 3px 0 8px 2px;
+  scrollbar-width: thin;
 }
-.fogline .details h3 {
+.fogline .guide > header,
+.fogline .reader-title,
+.fogline .about header,
+.fogline .palette footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.fogline .guide > header {
+  margin-bottom: 6px;
+}
+.fogline .mini-mark {
   font:
-    500 20px Georgia,
+    700 26px / 0.9 Georgia,
     serif;
+  color: var(--accent);
 }
-.fogline .details-head button {
+.fogline .guide > header button {
+  font-size: 17px;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+}
+.fogline .guide h2,
+.fogline .about h2 {
+  font: 500 26px / 1.15 var(--serif);
+  letter-spacing: -0.045em;
+}
+.fogline .guide p,
+.fogline .reader-body p {
+  margin: 6px 0 13px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fogline .guide ol {
+  list-style: none;
+  padding: 0;
+}
+.fogline .guide li {
+  border-top: 1px solid var(--rule);
+}
+.fogline .guide li button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 10px;
+  align-items: baseline;
   border: 0;
   background: transparent;
+  padding: 12px 3px 13px;
+  border-radius: 0;
+}
+.fogline .guide li button:hover,
+.fogline .list-action:hover {
+  background: var(--wash);
+}
+.fogline .rank {
+  font: 10px var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.fogline .guide li b,
+.fogline .guide li small,
+.fogline .guide li em {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fogline .guide li b {
+  font: 600 13px / 1.35 var(--mono);
+}
+.fogline .guide li small {
+  font: 10px / 1.45 var(--mono);
+  color: var(--muted);
+  margin: 3px 0 5px;
+}
+.fogline .guide li em {
+  font: 11px / 1.4 inherit;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+.fogline .guide-notes,
+.fogline .scope {
+  border-top: 1px solid var(--rule);
+  padding: 12px 2px;
+  font-size: 12px;
+}
+.fogline .guide-notes summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.fogline .scope {
+  display: grid;
+  gap: 6px;
+}
+.fogline .scope span,
+.fogline .scope small {
+  color: var(--muted);
+}
+.fogline .scope label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.fogline input {
+  accent-color: var(--accent);
+}
+.fogline .timeline {
+  min-width: 0;
+  gap: 14px;
+  padding: 9px clamp(12px, 2vw, 30px);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+.fogline .timeline .play {
+  height: 31px;
+  width: 32px;
+  padding: 4px;
+  line-height: 18px;
+  color: var(--accent);
+}
+.fogline .play span {
+  font: 13px / 1 system-ui;
+}
+.fogline .history-name {
+  align-items: start;
+  flex-direction: column;
+  min-width: 93px;
+}
+.fogline .history-name b {
+  font-size: 12px;
+}
+.fogline .history-name small,
+.fogline .time-edge {
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+.fogline .time-track {
+  position: relative;
+  flex: 1;
+  height: 27px;
+  min-width: 25px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .time-track svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--rule);
+}
+.fogline .time-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: ew-resize;
+}
+.fogline .time-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 6px;
+  height: 28px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  border-radius: 2px;
+}
+.fogline .time-track input::-moz-range-thumb {
+  width: 5px;
+  height: 26px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 2px;
+}
+.fogline .history-bar {
+  background: var(--paper);
+}
+.fogline .timeline-note {
+  margin: 0;
+  padding: 0 clamp(10px, 2vw, 30px) 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.fogline .time-current {
+  /* Native macOS menulists otherwise force an 18px box even in touch viewports. */
+  appearance: none;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 10px) center,
+    calc(100% - 6px) center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 0 22px 0 7px;
+  font: 11px var(--mono);
+  min-width: 66px;
+  min-height: 32px;
+}
+@media (max-width: 620px) {
+  .fogline .time-current {
+    min-height: 44px;
+  }
+}
+.fogline .no-play,
+.fogline .data-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.fogline .data-status {
+  overflow-wrap: anywhere;
+  max-height: 25dvh;
+  overflow: auto;
+  padding: 2px 2vw;
+  background: var(--soft);
+}
+.fogline .reader {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 34px;
+  right: 0;
+  width: clamp(420px, 46vw, 820px);
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  box-shadow: -5px 3px 24px #172e322a;
+}
+.fogline .reader-title {
+  padding: 14px 16px 3px;
+  align-items: start;
+}
+.fogline .reader-title > div {
+  min-width: 0;
+}
+.fogline .reader-title small {
+  font: 10px var(--mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.fogline .reader-title h2 {
+  font: 600 18px / 1.3 var(--mono);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.fogline .icon-button {
+  font: 18px / 1 var(--mono);
+}
+.fogline .reader-meta {
+  color: var(--muted);
+  font-size: 11px;
+  padding: 1px 16px 11px;
+  gap: 5px;
+}
+.fogline .reader-tabs {
+  padding: 0 12px;
+  gap: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .reader-tabs button {
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.fogline .reader-tabs .reader-copy {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.fogline .reader-link-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.fogline .reader-link-field input {
+  flex: 1;
+  min-width: 0;
+}
+.fogline .reader-tabs [aria-pressed="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 650;
+}
+.fogline .reader-body {
+  padding: 16px;
+  overflow: auto;
+  min-height: 0;
+}
+.fogline .reader-body h3,
+.fogline .about h3 {
+  font-size: 14px;
+  margin: 12px 0 5px;
+}
+.fogline .reader-body h3:first-child {
+  margin-top: 0;
+}
+.fogline .list-action {
+  padding: 8px 0;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 9px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  font: 12px / 1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+.fogline .list-action small {
+  color: var(--muted);
+  flex: none;
+  font-size: 10px;
+}
+.fogline .code-legend {
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 6px 15px;
+  color: var(--muted);
+  font-size: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .code-legend span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.fogline .code-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--origin);
+}
+.fogline .origin-agent-attributed {
+  --origin: light-dark(#94631b, #eaba70);
+}
+.fogline .origin-human {
+  --origin: light-dark(#05755a, #6bd6aa);
+}
+.fogline .origin-mixed {
+  --origin: light-dark(#774f8d, #ceaae3);
+}
+.fogline .origin-bot {
+  --origin: light-dark(#547aa4, #99bfeb);
+}
+.fogline .origin-unsigned {
+  --origin: light-dark(#829890, #829f93);
+}
+.fogline .origin-unknown {
+  --origin: light-dark(#9a9a97, #8a9294);
+}
+.fogline .code-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  background: var(--paper);
+  tab-size: 4;
+  overscroll-behavior: contain;
+}
+.fogline .code-lines {
+  min-width: 100%;
+  width: max-content;
+}
+.fogline .code-row {
+  display: flex;
+  align-items: center;
+  font: 12px / 24px var(--mono);
+  white-space: pre;
+  background: color-mix(in srgb, var(--origin) 4%, var(--paper));
+  border-left: 4px solid var(--origin);
+}
+.fogline .code-row[data-active="true"] {
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fogline .code-row button {
+  position: sticky;
+  left: 0;
+  min-width: 5ch;
+  background: var(--paper);
+  line-height: 24px;
+  font-size: 10px;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  padding: 0 5px;
+  color: var(--muted);
+  border-radius: 0;
+}
+.fogline .code-row code {
+  padding: 0 12px;
+  color: var(--ink);
+  white-space: pre;
+}
+.fogline .wrap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.fogline .wrap-toggle input {
+  margin: 0;
+}
+.fogline .wrapped .code-lines {
+  width: 100%;
+}
+.fogline .wrapped .code-row {
+  align-items: flex-start;
+  min-height: 24px;
+}
+.fogline .wrapped .code-row button {
+  flex: none;
+}
+.fogline .wrapped .code-row code {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fogline .wrapped-pages {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-top: 1px solid var(--rule);
+  font: 10px var(--mono);
+}
+.fogline .origin-detail {
+  padding: 8px 12px;
+  font: 10px var(--mono);
+  color: var(--muted);
+  border-top: 1px solid var(--rule);
+}
+.fogline .facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--rule);
+  padding: 6px 0;
+  font-size: 12px;
+}
+.fogline .facts dd {
+  font-family: var(--mono);
+  text-align: right;
 }
 .fogline .filepath {
   overflow-wrap: anywhere;
-  margin: 16px 0;
+  font-family: var(--mono);
 }
-.fogline .details dl div {
-  padding: 8px 0;
-  border-top: 1px solid var(--rule);
+.fogline .file-list {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow: hidden;
 }
-.fogline .details [role="status"] {
-  display: block;
+.fogline .list-head,
+.fogline .pagination {
+  justify-content: space-between;
+  padding: 8px 12px;
+  gap: 6px;
   font-size: 12px;
+  color: var(--muted);
+}
+.fogline .list-head input,
+.fogline .search-field input {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 6px 9px;
+  border-radius: 4px;
+  min-width: 0;
 }
 .fogline .table-wrap {
   overflow: auto;
-}
-.fogline .table-wrap:focus-visible {
-  outline-offset: -3px;
+  min-height: 0;
 }
 .fogline table {
-  width: 100%;
   border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
   text-align: left;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.fogline caption {
-  text-align: left;
-  padding: 12px 16px;
-  color: var(--muted);
-}
-.fogline th,
-.fogline td {
-  padding: 7px 14px;
-  border-bottom: 1px solid var(--rule);
 }
 .fogline th {
-  background: var(--page);
-  font-size: 12px;
+  white-space: nowrap;
+  background: var(--soft);
+  position: sticky;
+  top: 0;
+  font-size: 11px;
 }
-.fogline td :where(button) {
+.fogline :is(td, th) {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline td:first-child {
+  min-width: 180px;
+}
+.fogline td button {
+  padding: 2px 0;
   border: 0;
-  padding: 0;
-  text-align: left;
   background: transparent;
-  color: var(--accent);
-  white-space: normal;
+  text-align: left;
+  font: 11px var(--mono);
   overflow-wrap: anywhere;
-  font: 12px var(--mono);
 }
-.fogline .pagination {
-  justify-content: center;
-  padding: 14px;
+.fogline .map-empty {
+  position: absolute;
+  inset: 20% 10% auto;
+  text-align: center;
 }
-.fogline .history-strip {
-  justify-content: flex-start;
-  margin-top: 12px;
-  gap: 9px;
+.fogline dialog {
+  z-index: 10;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  max-width: calc(100vw - 24px);
+  box-shadow: 0 15px 70px #0c1b1838;
 }
-.fogline .spark {
-  display: flex;
-  gap: 2px;
-  align-items: end;
-  height: 20px;
-}
-.fogline .spark i {
-  width: 4px;
-  background: var(--accent);
+.fogline dialog::backdrop {
+  background: #14241e66;
 }
 .fogline .about {
-  position: fixed;
-  max-width: min(520px, 92vw);
-  max-height: 82vh;
-  overflow: auto;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  padding: 24px;
+  width: 590px;
+  padding: 20px;
+  max-height: 85dvh;
 }
-.fogline .about::backdrop {
-  background: #11262577;
-}
-.fogline .about form {
-  float: right;
-}
+.fogline .about p,
 .fogline .about li {
-  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.fogline .about ul {
+  padding-left: 19px;
+}
+.fogline .palette {
+  width: 620px;
+  padding: 0;
+  max-height: 80dvh;
+}
+.fogline .search-field {
+  gap: 10px;
+  padding: 12px;
+}
+.fogline .search-field input {
+  flex: 1;
+  border: 0;
+  font-size: 15px;
+}
+.fogline .search-field button {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.fogline #search-results {
+  max-height: 50dvh;
+  overflow: auto;
+  border-top: 1px solid var(--rule);
+}
+.fogline #search-results [role="option"] {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font: 12px var(--mono);
+}
+.fogline [role="option"][aria-selected="true"] {
+  background: var(--wash);
+}
+.fogline #search-results [role="option"] > span:last-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.fogline #search-results small {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.fogline .result-kind {
+  min-width: 6em;
+  max-width: 9em;
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+.fogline .palette footer {
+  justify-content: end;
+  border-top: 1px solid var(--rule);
+  padding: 6px 12px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.fogline .palette > p {
+  padding: 15px;
 }
 .fogline .notice {
-  max-width: 48rem;
-  margin: auto;
-  padding: 14vh 24px;
+  padding: clamp(24px, 8vw, 90px);
+  display: grid;
+  gap: 16px;
+  align-content: center;
+  min-height: 100%;
 }
-.fogline .notice h1 {
-  margin: 2rem 0 1rem;
-}
-@media (max-width: 760px) {
-  .fogline .metrics {
-    width: 100%;
-  }
-  .fogline .metrics div:first-child {
-    border: 0;
-    padding-left: 0;
-  }
-  .fogline .with-details {
+@media (max-width: 899px) {
+  .fogline .workspace.guide-open {
     grid-template-columns: minmax(0, 1fr);
   }
-  .fogline :is(th, td):first-child {
-    min-width: 11rem;
+  .fogline .guide {
+    position: absolute;
+    z-index: 3;
+    right: 0;
+    top: 0;
+    bottom: 34px;
+    background: var(--paper);
+    padding: 12px 16px;
+    width: min(320px, 100%);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    box-shadow: -4px 2px 18px #1233;
   }
-  .fogline .details {
-    border-top: 1px solid var(--rule);
-    border-left: 0;
+}
+@media (max-width: 620px) {
+  .fogline .mast {
+    min-height: 46px;
+    gap: 10px;
   }
-  .fogline .toolbar {
-    gap: 0.4rem;
-  }
-  .fogline .layers button {
-    padding: 0.3rem 0.4rem;
-  }
-  .fogline .map-help {
+  .fogline .repo-lockup span,
+  .fogline .search-trigger > span:nth-child(2),
+  .fogline .search-trigger kbd,
+  .fogline .layer-select > span,
+  .fogline .time-edge {
     display: none;
+  }
+  .fogline .mast-actions {
+    gap: 8px;
+  }
+  .fogline .search-trigger {
+    height: 31px;
+    width: 31px;
+    padding: 7px;
+  }
+  .fogline .brand {
+    font-size: 20px;
+  }
+  .fogline .brand-mark {
+    width: 24px;
+    height: 24px;
+    font-size: 28px;
+  }
+  .fogline .repo-lockup strong {
+    font-size: 12px;
+  }
+  .fogline .map-heading {
+    align-items: flex-end;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 7px;
+  }
+  .fogline .map-settings {
+    gap: 5px;
+  }
+  .fogline .map-heading h1 {
+    font-size: 24px;
+  }
+  .fogline .map-settings select,
+  .fogline .view-switch button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .fogline .guide-trigger {
+    padding: 3px 6px;
+  }
+  .fogline .workspace {
+    margin: 0 8px;
+  }
+  .fogline .map-caption {
+    padding: 5px 0;
+  }
+  .fogline .legend {
+    gap: 4px;
+  }
+  .fogline .metric-title {
+    flex-basis: 100%;
+  }
+  .fogline .reader {
+    width: 100%;
+    bottom: 0;
+  }
+  .fogline .timeline {
+    padding: 6px 10px;
+    gap: 7px;
+  }
+  .fogline .history-name {
+    min-width: 65px;
+  }
+  .fogline .history-name small {
+    font-size: 9px;
+  }
+  .fogline .time-current {
+    min-width: 54px;
+    font-size: 10px;
+  }
+  .fogline .map-controls {
+    left: 7px;
+    bottom: 7px;
+  }
+  .fogline .code-row {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fogline .reader,
+  .fogline dialog[open] {
+    animation: appear 0.14s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.4;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+.fogline .guide-label {
+  margin-left: 5px;
+  font-size: 12px;
+  vertical-align: 2px;
+}
+.fogline .pinned-note,
+.fogline .encoding-note {
+  font-size: 11px;
+  color: var(--muted);
+  display: block;
+  margin: 6px 0;
+}
+.fogline .encoding-note {
+  padding: 0 12px;
+}
+.fogline .hatch-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fogline .hatch-key::before {
+  content: "";
+  width: 13px;
+  height: 10px;
+  background: repeating-linear-gradient(135deg, #596b70, #596b70 3px, #b1c5c4 3px, #b1c5c4 4px);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+.fogline .table-wrap td button :is(strong, small) {
+  display: block;
+}
+.fogline .table-wrap td button small {
+  font-size: 10px;
+  color: var(--muted);
+}
+@media (max-width: 620px) {
+  .fogline .table-wrap table,
+  .fogline .table-wrap tbody {
+    display: block;
+    width: 100%;
+  }
+  .fogline .table-wrap tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    align-items: baseline;
+    padding: 6px 9px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .fogline .table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .fogline .table-wrap td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .fogline .table-wrap td:first-child {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .fogline .table-wrap td button {
+    padding: 4px 0;
+    width: 100%;
+  }
+  .fogline .table-wrap td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+  }
+  .fogline .table-wrap td button strong {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .fogline .mast {
+    min-height: 33px;
+    padding-block: 2px;
+  }
+  .fogline .brand {
+    font-size: 18px;
+  }
+  .fogline .brand-mark {
+    width: 22px;
+    height: 21px;
+    font-size: 26px;
+  }
+  .fogline .map-heading {
+    padding-block: 4px;
+  }
+  .fogline .map-heading h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .fogline .breadcrumbs {
+    margin: 0;
+  }
+  .fogline .timeline,
+  .fogline .pagination,
+  .fogline .list-head {
+    padding-block: 2px;
+  }
+}
+.fogline .history-context {
+  padding: 5px 16px;
+  color: var(--ink);
+  background: var(--wash);
+  font-size: 12px;
+}
+.fogline .outline {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fogline .outline-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .outline-switch button {
+  font-size: 12px;
+  padding: 4px 7px;
+}
+.fogline .outline-switch button[aria-pressed="true"] {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.fogline .outline-switch span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.fogline .outline-switch {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .outline-map {
+  align-self: flex-start;
+  margin: 8px 16px 0;
+  font-size: 12px;
+}
+
+.fogline .outline-filter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .outline-filter input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font: inherit;
+}
+.fogline .outline-filter span,
+.fogline .outline-pin {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fogline .outline-filter span {
+  color: var(--muted);
+}
+.fogline .outline-result {
+  display: flex;
+  align-items: stretch;
+}
+.fogline .outline-result .list-action {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.fogline .outline-pin {
+  align-self: center;
+  padding: 4px 6px;
+}
+.fogline .connection-names .choose-connection {
+  min-width: 0;
+  max-width: 45%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font: 12px var(--mono);
+}
+@media (max-width: 620px), (orientation: landscape) and (max-height: 500px) {
+  .fogline .outline-filter input,
+  .fogline .outline-pin,
+  .fogline .choose-connection {
+    min-height: 44px;
   }
 }
 
-.fogline fieldset {
-  padding: 0;
-  margin: 0;
-  border: 0;
+.fogline .map-pane.with-connection {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.fogline .connection-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+  padding: 0 0 9px;
+  flex-wrap: wrap;
+}
+.fogline .connection-bar > button {
+  padding: 6px 10px;
+}
+.fogline .connection-area-note {
+  flex-basis: 100%;
+  color: var(--ink);
+}
+.fogline .connection-paths {
+  flex: 1;
+  min-width: 0;
+  max-height: min(24dvh, 8rem);
+  overflow-y: auto;
+}
+.fogline .connection-paths dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 3px 10px;
+  font-size: 12px;
+}
+.fogline .connection-paths dt {
+  color: var(--muted);
+}
+.fogline .connection-paths dd {
+  font: 12px / 1.4 var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.fogline .path-choice {
+  font: inherit;
+  color: var(--ink);
+  padding: 0 5px;
+  min-height: 30px;
+  white-space: nowrap;
+}
+.fogline .path-choice::after {
+  content: "";
+  display: inline-block;
+  margin-left: 4px;
+  border: 3px solid transparent;
+  border-top-color: currentColor;
+  vertical-align: middle;
+}
+@media (max-width: 620px) {
+  .fogline .path-choice {
+    min-height: 44px;
+  }
+}
+.fogline .connection-names {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+.fogline .connection-names strong,
+.fogline .connection-names select {
+  font: 12px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 45%;
+}
+.fogline .connection-names select {
+  padding: 5px;
+}
+.fogline .connection-names span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fogline .connection-names b {
+  color: var(--ink);
+  font-size: 16px;
+}
+@media (max-width: 620px) {
+  .fogline .connection-bar {
+    gap: 6px;
+  }
+  .fogline .connection-paths {
+    flex-basis: 100%;
+  }
+  .fogline .connection-names {
+    flex-basis: 100%;
+    gap: 5px;
+  }
+  .fogline .connection-names strong,
+  .fogline .connection-names select {
+    font-size: 11px;
+  }
+  .fogline .map-controls button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.fogline .guide-placeholder {
+  height: 77px;
+  padding-block: 17px;
+}
+.fogline .guide-placeholder::before,
+.fogline .guide-placeholder::after {
+  content: "";
+  display: block;
+  margin: 0 0 6px 20px;
+  height: 8px;
+  width: 53%;
+  border-radius: 2px;
+  background: var(--rule);
+  opacity: 0.5;
+}
+.fogline .guide-placeholder::after {
+  width: 74%;
+  height: 6px;
+  opacity: 0.25;
+}
+.fogline .map-controls .range-focus {
+  order: 5;
+  max-width: min(42vw, 280px);
+  margin-left: 5px;
+  padding: 4px 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  text-align: left;
+  border-left: 1px solid var(--rule);
+  font: 11px / 1.25 var(--mono);
+}
+.fogline .with-connection .map-stage canvas {
+  height: calc(100% - 48px);
+}
+.fogline .with-connection .map-controls {
+  inset: auto 0 0;
+  height: 48px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0 8px;
+  box-shadow: none;
+  justify-content: flex-end;
+}
+/* In a focused range, every phone tile is a destination. Leave a row for
+   navigation so the Fit button cannot conceal a file along the lower edge. */
+@media (max-width: 620px) {
+  .fogline .range-map canvas {
+    height: calc(100% - 48px);
+  }
+  .fogline .range-map .map-controls {
+    inset: auto 0 0;
+    height: 48px;
+    padding: 0 8px;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .fogline .range-map .range-focus {
+    margin-left: auto;
+  }
+}
+.fogline .connection-key {
+  margin-right: auto;
+  color: var(--ink);
+  font: 11px var(--mono);
+}
+@media (max-width: 620px) {
+  .fogline .map-settings {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .fogline .layer-select,
+  .fogline .layer-select select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .fogline .layer-select {
+    flex: 0 1 auto;
+    overflow: hidden;
+  }
+  .fogline .layer-select select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+  .fogline .guide-trigger,
+  .fogline .view-switch {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 440px) {
+  .fogline .history-bar .timeline {
+    display: grid;
+    grid-template: "play caption month" auto "play track track" 22px / 35px minmax(0, 1fr) auto;
+    gap: 2px 7px;
+  }
+  .fogline .timeline .play {
+    grid-area: play;
+    width: 35px;
+    height: 44px;
+  }
+  .fogline .history-name {
+    grid-area: caption;
+    align-items: baseline;
+    flex-flow: row wrap;
+    gap: 1px 6px;
+  }
+  .fogline .time-current {
+    grid-area: month;
+  }
+  .fogline .time-track {
+    grid-area: track;
+    height: 22px;
+  }
+}
+.fogline .map-key-ring {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px solid #fff1a9;
+  box-shadow:
+    inset 0 0 0 2px #283929,
+    0 0 0 1px #283929;
+}
+.fogline .map-key-caption {
+  position: absolute;
+  z-index: 3;
+  right: 8px;
+  pointer-events: none;
+  max-width: min(380px, calc(100% - 16px));
+  padding: 7px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 2px 6px #162d2622;
+}
+.fogline .map-key-caption strong {
+  display: block;
+  font: 600 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+.fogline .map-key-caption span {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+/* Give the interactive elements the hit area themselves. Adjacent actions
+   stay disjoint even when a native phone menulist has a smaller default. */
+@media (max-width: 620px), (orientation: landscape) and (max-height: 500px) and (max-width: 900px) {
+  .fogline .mast-actions {
+    gap: 4px;
+  }
+  .fogline
+    :is(
+      .search-trigger,
+      .info-trigger,
+      .guide-trigger,
+      .view-switch button,
+      .reader-tabs button,
+      .reader-title .icon-button,
+      .timeline .play,
+      .guide header button,
+      .about header button,
+      .search-field button
+    ) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .fogline .search-trigger,
+  .fogline .info-trigger {
+    width: 44px;
+    height: 44px;
+    position: relative;
+    display: grid;
+    place-content: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    padding: 0;
+  }
+  .fogline .search-trigger::before,
+  .fogline .info-trigger::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    pointer-events: none;
+  }
+  .fogline .info-trigger::before {
+    inset: 9px;
+    border-radius: 50%;
+  }
+  .fogline .map-settings {
+    gap: 5px;
+  }
+  .fogline .view-switch {
+    gap: 2px;
+    padding: 1px;
+  }
+  .fogline .map-heading {
+    padding-block: 2px;
+    row-gap: 2px;
+  }
+  .fogline .layer-select select,
+  .fogline .connection-names select {
+    appearance: none;
+    min-height: 44px;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+    background-position:
+      calc(100% - 10px) center,
+      calc(100% - 6px) center;
+    padding-right: 20px;
+  }
+  .fogline .reader-title {
+    padding: 3px 9px 0 12px;
+    align-items: center;
+  }
+  .fogline .reader-meta {
+    padding-block: 0 4px;
+  }
+  .fogline .reader-tabs {
+    gap: 5px;
+  }
+  .fogline .guide header button,
+  .fogline .about header button,
+  .fogline .reader-title .icon-button {
+    flex-shrink: 0;
+  }
+  .fogline .time-current {
+    min-height: 44px;
+  }
+}
+@media (max-width: 440px) {
+  .fogline .history-bar .timeline {
+    grid-template: "play caption month" auto "play track track" 24px / 44px minmax(0, 1fr) auto;
+  }
+  .fogline .time-track {
+    height: 24px;
+  }
+}
+
+/* Short landscape screens have room for one toolbar across. Keeping the
+   breadcrumb, search, view and guide on that row returns the second row's
+   height to the map and the source reader. */
+@media (orientation: landscape) and (min-width: 500px) and (max-width: 900px) and (
+    max-height: 500px
+  ) {
+  .fogline .atlas {
+    grid-template-columns: 32px minmax(36px, 1fr) auto minmax(0, max-content);
+    grid-template-rows: 48px minmax(0, 1fr) auto;
+  }
+  .fogline .atlas:has(.data-status) {
+    grid-template-rows: 48px minmax(0, 1fr) auto auto;
+  }
+  .fogline .mast,
+  .fogline .map-heading {
+    display: contents;
+  }
+  .fogline .mast-divider,
+  .fogline .repo-lockup,
+  .fogline .search-trigger > span:nth-child(2),
+  .fogline .search-trigger kbd,
+  .fogline .layer-select > span {
+    display: none;
+  }
+  .fogline .mast .brand {
+    grid-area: 1 / 1;
+    align-self: center;
+    justify-self: center;
+    gap: 0;
+    font-size: 0;
+  }
+  .fogline .map-heading > div:first-child {
+    grid-area: 1 / 2;
+    align-self: center;
+    min-width: 0;
+  }
+  .fogline .mast-actions {
+    grid-area: 1 / 3;
+    align-self: center;
+    margin: 0 4px 0 0;
+  }
+  .fogline .map-settings {
+    grid-area: 1 / 4;
+    align-self: center;
+    margin-right: 6px;
+  }
+  .fogline .layer-select select {
+    max-width: 128px;
+  }
+  .fogline .workspace,
+  .fogline .history-bar,
+  .fogline .data-status,
+  .fogline .no-play {
+    grid-column: 1 / -1;
+  }
+  .fogline .reader-title {
+    padding: 3px 52px 0 10px;
+  }
+  .fogline .reader-title > div {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .fogline .reader-title .icon-button {
+    position: absolute;
+    right: 4px;
+    top: 0;
+  }
+  .fogline .reader-meta {
+    padding: 0 50px 1px 10px;
+  }
+  .fogline .reader-tabs {
+    padding: 0 8px;
+  }
+  .fogline .code-legend {
+    padding: 2px 8px;
+  }
+  .fogline .origin-detail {
+    padding: 3px 8px;
+  }
+}
+/* Give short phone readers the screen, including when historical context adds a row. */
+@media (max-width: 620px) and (max-height: 700px),
+  (orientation: landscape) and (min-width: 500px) and (max-width: 900px) and (max-height: 500px) {
+  .fogline .atlas:has(.reader) > :is(.mast, .map-heading, .timeline, .history-bar, .data-status),
+  .fogline .workspace:has(.reader) > :is(.scene, .guide) {
+    visibility: hidden;
+  }
+  .fogline .workspace .reader {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    border-radius: 0;
+  }
+}
+@media (max-width: 620px), (orientation: landscape) and (max-height: 500px) {
+  .fogline .connection-bar > button,
+  .fogline .connection-names select {
+    min-height: 44px;
+  }
+}
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 500px) {
+  .fogline .connection-bar {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 6px;
+    padding-block-end: 4px;
+  }
+  .fogline .connection-paths dl {
+    gap: 1px 6px;
+    font-size: 11px;
+  }
+  .fogline .connection-paths dd {
+    font-size: 11px;
+  }
+  .fogline .connection-bar > small {
+    grid-column: 1 / -1;
+  }
 }

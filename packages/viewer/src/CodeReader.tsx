@@ -1,0 +1,494 @@
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Bundle, Files } from "./bundle/data";
+import { FileStructure } from "./FileStructure";
+import { evidencePoints, formatDate, num } from "./facts";
+import type { OutlineRoute } from "./map/route";
+import { classes, evidenceLabels, originAt, readSource, type Source } from "./source";
+import type { Structure } from "./structure";
+
+const ROW = 24;
+const WRAPPED_PAGE = 120;
+const authorTones = [
+  ["45% 38%", "48% 68%"],
+  ["65% 30%", "65% 76%"],
+  ["55% 43%", "62% 60%"],
+  ["38% 32%", "38% 80%"],
+] as const;
+function authorColour(id: number | null | undefined): CSSProperties {
+  if (!id) return { "--origin": "var(--muted)" } as CSSProperties;
+  // The original 137.5-degree palette repeats after 144 authors. Rotate each
+  // subsequent band and vary its tone. The number remains the exact identifier.
+  const band = Math.floor((id - 1) / 144);
+  const hue = (id * 137.5 + 34 + band * 67.29) % 360;
+  const [light, dark] = authorTones[band % authorTones.length] ?? authorTones[0];
+  return { "--origin": `light-dark(hsl(${hue} ${light}), hsl(${hue} ${dark}))` } as CSSProperties;
+}
+
+export function CodeReader({
+  data,
+  files,
+  id,
+  line,
+  panel,
+  setPanel,
+  sourceAvailable,
+  bundleUrl,
+  structure,
+  structureLoading,
+  historyMonth,
+  outline,
+  onOutline,
+  score,
+  colour,
+  wrap,
+  setWrap,
+  setColour,
+  onLine,
+  onFile,
+  onMap,
+  onClose,
+}: {
+  data: Bundle;
+  files: Files;
+  id: number;
+  line: number;
+  panel: "code" | "structure" | "facts";
+  setPanel: (panel: "code" | "structure" | "facts") => void;
+  sourceAvailable: boolean;
+  bundleUrl: URL;
+  structure: Structure | null;
+  structureLoading: boolean;
+  historyMonth: string;
+  outline: OutlineRoute;
+  onOutline: (patch: Partial<OutlineRoute>, replace?: boolean) => void;
+  score: number | null;
+  colour: "origin" | "author";
+  wrap: boolean;
+  setWrap: (wrap: boolean) => void;
+  setColour: (colour: "origin" | "author") => void;
+  onLine: (n: number) => void;
+  onFile: (id: number) => void;
+  onMap: (direction: "imports" | "incoming", target: number) => void;
+  onClose: () => void;
+}) {
+  const path = files.path[id] ?? "";
+  const [source, setSource] = useState<Source | null>(null);
+  const [copied, setCopied] = useState("");
+  const [copiedView, setCopiedView] = useState("");
+  const [manualLink, setManualLink] = useState("");
+  const linkField = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (manualLink) {
+      linkField.current?.focus();
+      linkField.current?.select();
+    }
+  }, [manualLink]);
+  const content = useRef<HTMLElement>(null);
+  const requestedFocus = useRef<number | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [scroll, setScroll] = useState(0);
+  const [viewport, setViewport] = useState({ height: 680, width: 0 });
+  const { height } = viewport;
+  const count = files.lines[id] ?? 0;
+  const selected = Math.max(1, Math.min(count, line));
+  useEffect(() => {
+    // Shared links and the origin footer should identify the same physical line.
+    const address = new URLSearchParams(location.hash.slice(1));
+    const requested = address.get("line");
+    const number = Number(requested);
+    const parsed = Number.isSafeInteger(number) && number > 0 ? number : 1;
+    if (
+      address.get("file") === path &&
+      parsed === line &&
+      requested !== null &&
+      requested !== String(selected)
+    )
+      onLine(selected);
+  }, [line, path, selected, onLine]);
+  const history = data.manifest.options.history === "all";
+  const head = data.manifest.repo.head.sha;
+  const region = data.timeline.regions?.[id];
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    if (!sourceAvailable) return;
+    const abort = new AbortController();
+    fetch(new URL(`source/${id}.json`, bundleUrl), { signal: abort.signal, redirect: "error" })
+      .then(async (r) => {
+        if (!r.ok) throw Error("The server could not load this file.");
+        return readSource(await r.json(), { head, id, count, history });
+      })
+      .then(
+        (s) => {
+          if (!abort.signal.aborted) setSource(s);
+        },
+        (e) => {
+          if (!abort.signal.aborted) setSource({ reason: String(e.message || e) });
+        },
+      );
+    return () => abort.abort();
+  }, [id, bundleUrl, sourceAvailable, count, history, head]);
+  const code = sourceAvailable && source && "lines" in source ? source : null;
+  const classKeys = useMemo(() => [...new Set(code?.ranges.map((r) => r.class))], [code]);
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!el || !code || panel !== "code") return;
+    const ro = new ResizeObserver(() => {
+      const width = el.clientWidth,
+        height = el.clientHeight;
+      setViewport((prev) =>
+        prev.height === height && prev.width === width ? prev : { width, height },
+      );
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [panel, code]);
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!el || !code || panel !== "code" || !viewport.width) return;
+    if (wrap) {
+      // Wrapped rows have natural heights. Measure the selected physical
+      // line in its bounded page instead of estimating its visual offset.
+      const row = el.querySelector('[data-active="true"]')?.getBoundingClientRect();
+      const viewport = el.getBoundingClientRect();
+      if (row && (row.top < viewport.top || row.bottom > viewport.bottom))
+        el.scrollTop += row.top - viewport.top - Math.min(ROW, viewport.height / 4);
+      return;
+    }
+    const y = (selected - 1) * ROW;
+    if (y < el.scrollTop || y + ROW > el.scrollTop + el.clientHeight)
+      el.scrollTop = Math.max(0, y - el.clientHeight / 3);
+    setScroll(el.scrollTop);
+  }, [selected, code, panel, wrap, viewport]);
+  const start = wrap
+    ? Math.floor((selected - 1) / WRAPPED_PAGE) * WRAPPED_PAGE
+    : Math.max(0, Math.floor(scroll / ROW) - 6);
+  const stop = Math.min(count, start + (wrap ? WRAPPED_PAGE : Math.ceil(height / ROW) + 14));
+  // The new row may only mount after the scroll effect advances the virtual window.
+  useLayoutEffect(() => {
+    if (
+      !code ||
+      panel !== "code" ||
+      requestedFocus.current !== selected ||
+      selected <= start ||
+      selected > stop
+    )
+      return;
+    const button = content.current?.querySelector<HTMLButtonElement>('[data-active="true"] button');
+    if (button) {
+      button.focus({ preventScroll: true });
+      requestedFocus.current = null;
+    }
+  }, [code, panel, selected, start, stop]);
+  const origin = code ? originAt(code.ranges, selected) : undefined;
+  return (
+    <aside className="reader" aria-label="File details">
+      <header className="reader-title">
+        <div>
+          <small>
+            {path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "Repository root"}
+          </small>
+          <h2 ref={title} tabIndex={-1}>
+            {path.split("/").at(-1)}
+          </h2>
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label="Close file details"
+          title="Close (Esc)"
+        >
+          ×
+        </button>
+      </header>
+      <div className="reader-meta">
+        {files.langs[files.lang[id] ?? -1] ?? "File"} ·{" "}
+        {count < 0 ? "Binary" : `${num(count)} lines`} ·{" "}
+        <code>{data.manifest.repo.head.sha.slice(0, 8)}</code>
+      </div>
+      {historyMonth && (
+        <p className="history-context">
+          Reading the current revision · {formatDate(data.manifest.repo.head.committed_at)}. Map
+          history is at {historyMonth}.
+        </p>
+      )}
+      <nav className="reader-tabs" aria-label="File views">
+        {(["code", "structure", "facts"] as const).map((k) => (
+          <button type="button" aria-pressed={panel === k} key={k} onClick={() => setPanel(k)}>
+            {k === "code" ? "Source" : k === "structure" ? "Structure" : "Evidence"}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="reader-copy"
+          title="Copy a link to this file view and selected line"
+          onClick={async () => {
+            const url = location.href;
+            try {
+              await navigator.clipboard.writeText(url);
+              setManualLink("");
+              setCopiedView(url);
+            } catch {
+              setManualLink(url);
+              linkField.current?.focus();
+              linkField.current?.select();
+            }
+          }}
+        >
+          {copiedView === location.href ? "Link copied" : "Copy link"}
+        </button>
+      </nav>
+      {manualLink === location.href && (
+        <label className="reader-link-field">
+          Copy this address{" "}
+          <input
+            ref={linkField}
+            readOnly
+            value={manualLink}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+      )}
+      {panel === "code" &&
+        (code?.lines.length ? (
+          <>
+            {code.escaped && (
+              <p className="encoding-note">
+                Byte view · Non-UTF-8 bytes appear as hexadecimal escapes. Literal backslashes are
+                doubled.
+              </p>
+            )}
+            <div className="code-legend" title="Line provenance">
+              <label className="wrap-toggle">
+                <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} />
+                Wrap lines
+              </label>
+              {code.ranges.length > 0 && (
+                <select
+                  aria-label="Colour source lines by"
+                  value={colour}
+                  onChange={(e) => setColour(e.target.value === "author" ? "author" : "origin")}
+                >
+                  <option value="origin">Provenance</option>
+                  <option value="author">Commit author</option>
+                </select>
+              )}
+              {colour === "author" && <span>Authors numbered within this file</span>}
+              {colour === "origin" &&
+                classKeys.map((c) => (
+                  <span key={c} className={`origin-${c}`}>
+                    <i />
+                    {classes[c]}
+                  </span>
+                ))}
+            </div>
+            <section
+              ref={content}
+              className={wrap ? "code-scroll wrapped" : "code-scroll"}
+              aria-label="Source lines"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: The code pane supports scrolling and keyboard line selection.
+              tabIndex={0}
+              onScroll={wrap ? undefined : (e) => setScroll(e.currentTarget.scrollTop)}
+              onKeyDown={(e) => {
+                const page = wrap ? WRAPPED_PAGE : Math.max(1, Math.floor(height / ROW) - 1);
+                const target = {
+                  ArrowUp: selected - 1,
+                  ArrowDown: selected + 1,
+                  PageUp: selected - page,
+                  PageDown: selected + page,
+                  Home: 1,
+                  End: count,
+                }[e.key];
+                if (target === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+                e.preventDefault();
+                const next = Math.max(1, Math.min(count, target));
+                if (next === selected) {
+                  content.current
+                    ?.querySelector<HTMLButtonElement>('[data-active="true"] button')
+                    ?.focus();
+                } else {
+                  requestedFocus.current = next;
+                  onLine(next);
+                }
+              }}
+            >
+              <div
+                className="code-lines"
+                style={wrap ? undefined : { height: code.lines.length * ROW }}
+              >
+                <div style={wrap ? undefined : { paddingTop: start * ROW }}>
+                  {code.lines.slice(start, stop).map((s, k) => {
+                    const n = start + k + 1;
+                    const r = originAt(code.ranges, n);
+                    const author = r?.author ? `Author ${r.author}` : "Author unavailable";
+                    const label = colour === "author" ? author : classes[r?.class ?? "unknown"];
+                    return (
+                      <div
+                        className={`code-row origin-${r?.class ?? "unknown"}`}
+                        key={n}
+                        data-active={n === selected}
+                        style={{
+                          height: wrap ? undefined : ROW,
+                          ...(colour === "author" && authorColour(r?.author)),
+                        }}
+                      >
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          aria-label={`Line ${n}, ${label}`}
+                          aria-current={n === selected ? "location" : undefined}
+                          aria-describedby={`source-line-${n}`}
+                          onClick={(event) => {
+                            event.currentTarget.focus({ preventScroll: true });
+                            onLine(n);
+                          }}
+                          title={`Line ${n} · ${label} · ${r?.commit.slice(0, 8) ?? "No history"}`}
+                        >
+                          {n}
+                        </button>
+                        <code id={`source-line-${n}`}>{s.replace(/\r$/, "") || " "}</code>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+            {wrap && count > WRAPPED_PAGE && (
+              <nav className="wrapped-pages" aria-label="Source pages">
+                <button
+                  type="button"
+                  disabled={start === 0}
+                  aria-label="Previous source page"
+                  onClick={() => {
+                    content.current?.focus();
+                    onLine(start - WRAPPED_PAGE + 1);
+                  }}
+                >
+                  Previous
+                </button>
+                <span>
+                  Lines {num(start + 1)}–{num(stop)}
+                </span>
+                <button
+                  type="button"
+                  disabled={stop === count}
+                  aria-label="Next source page"
+                  onClick={() => {
+                    content.current?.focus();
+                    onLine(stop + 1);
+                  }}
+                >
+                  Next
+                </button>
+              </nav>
+            )}
+            <footer className="origin-detail">
+              L{selected} ·{" "}
+              {origin
+                ? `${classes[origin.class]} · ${origin.author ? `Author ${origin.author} · ` : ""}${origin.commit.slice(0, 8)} · ${evidenceLabels[origin.evidence ?? "commit"]}${origin.revision && origin.revision !== origin.commit ? ` at ${origin.revision.slice(0, 8)}` : ""}`
+                : "Origin unavailable"}
+            </footer>
+          </>
+        ) : (
+          <div className="reader-body">
+            <h3>
+              {!sourceAvailable
+                ? "Source was omitted"
+                : code
+                  ? "Empty file"
+                  : source
+                    ? "Source unavailable"
+                    : "Opening source…"}
+            </h3>
+            <p>
+              {!sourceAvailable
+                ? "Open this repository locally with fogline open, or export it with --include-source."
+                : source && "reason" in source
+                  ? source.reason
+                  : ""}
+            </p>
+          </div>
+        ))}
+      {panel === "structure" && structureLoading && (
+        <p className="reader-body" role="status">
+          Reading symbols and imports…
+        </p>
+      )}
+      {panel === "structure" && !structureLoading && (
+        <FileStructure
+          structure={structure}
+          id={id}
+          paths={files.path}
+          route={outline}
+          go={onOutline}
+          onSymbol={(line) => {
+            requestedFocus.current = line;
+            title.current?.focus({ preventScroll: true });
+            setPanel("code");
+            onLine(line);
+          }}
+          onMap={onMap}
+          onFile={onFile}
+        />
+      )}
+      {panel === "facts" && (
+        <div className="reader-body">
+          <h3>Evidence at the current revision</h3>
+          <p>
+            {score === null
+              ? "No score is available for this file."
+              : `Each line identified as human by a local attribution record receives full weight. For the rest, the model takes the stronger of an unsigned replacement edit (up to 45 points) and a recorded review by a separate reviewer (up to 35). Both lose half their weight each year. Ages are measured at the pinned revision on ${formatDate(data.manifest.repo.head.committed_at)} UTC.`}
+          </p>
+          {score !== null && !files.surviving_agent && (
+            <p>
+              {data.manifest.repo.shallow
+                ? "This shallow clone shows only changes with an available parent revision."
+                : "The edit estimate uses historical additions until surviving-line counts are available."}
+            </p>
+          )}
+          <dl className="facts">
+            {[
+              [
+                "Estimated evidence",
+                score === null ? "Unavailable" : `${evidencePoints(score)} / 100`,
+              ],
+              ["Recorded human lines", region ? num(region.human_lines) : "Unavailable"],
+              ...(region?.agent_lines ? [["Recorded agent lines", num(region.agent_lines)]] : []),
+              ["Latest independent review trailer", formatDate(region?.review_at)],
+              ["Latest unsigned edit", formatDate(region?.edit_at)],
+              ["Changing commits", history ? num(files.commits[id] ?? 0) : "Unavailable"],
+              [
+                "Agent-attributed surviving lines",
+                files.surviving_agent ? num(files.surviving_agent[id] ?? 0) : "Unavailable",
+              ],
+              [
+                "Estimated agent-attributed additions",
+                history ? num(files.added_agent[id] ?? 0) : "Unavailable",
+              ],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="filepath">{path}</p>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(path);
+                setCopied("Copied");
+              } catch {
+                setCopied("Select the path above to copy it.");
+              }
+            }}
+          >
+            Copy path
+          </button>{" "}
+          <span role="status">{copied}</span>
+        </div>
+      )}
+    </aside>
+  );
+}

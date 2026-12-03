@@ -1,19 +1,18 @@
 import { rgb } from "./colors";
-import type { Cell } from "./layout";
+import type { Rect } from "./layout";
 
 const vertexSource = `#version 300 es
 layout(location = 0) in vec2 corner;
 layout(location = 1) in vec4 rect;
 layout(location = 2) in vec3 fill;
-uniform vec4 camera;
-uniform float scale;
+uniform vec2 viewport;
 out vec3 tint;
 
 void main() {
-  vec2 size = rect.zw * scale;
-  float gap = min(0.8, min(size.x, size.y) * 0.07);
-  vec2 pixel = camera.xy + rect.xy * scale + corner * max(vec2(0.15), size - gap);
-  vec2 clip = 2.0 * pixel / camera.zw - 1.0;
+  vec2 size = rect.zw;
+  float gap = min(1.5, min(size.x, size.y) * 0.06);
+  vec2 pixel = rect.xy + corner * (size - gap);
+  vec2 clip = 2.0 * pixel / viewport - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
   tint = fill;
 }`;
@@ -27,13 +26,12 @@ void main() {
 }`;
 
 export class WebGLFills {
-  private indices: number[] = [];
+  private colorsByHex = new Map<string, readonly [number, number, number]>();
   private buffers: WebGLBuffer[] = [];
   private program: WebGLProgram | null = null;
   private rects!: WebGLBuffer;
   private colors!: WebGLBuffer;
-  private camera: WebGLUniformLocation | null = null;
-  private scale: WebGLUniformLocation | null = null;
+  private viewport: WebGLUniformLocation | null = null;
 
   private constructor(private gl: WebGL2RenderingContext) {}
 
@@ -48,6 +46,16 @@ export class WebGLFills {
         failIfMajorPerformanceCaveat: true,
       });
       if (!gl || gl.isContextLost()) return null;
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      if (
+        info &&
+        /swiftshader|llvmpipe|software|basic render/i.test(
+          String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
+        )
+      ) {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        return null;
+      }
       fills = new WebGLFills(gl);
       fills.initialize();
       return fills;
@@ -82,8 +90,7 @@ export class WebGLFills {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error("Cannot link WebGL program");
     // biome-ignore lint/correctness/useHookAtTopLevel: useProgram is a WebGL method.
     gl.useProgram(program);
-    this.camera = gl.getUniformLocation(program, "camera");
-    this.scale = gl.getUniformLocation(program, "scale");
+    this.viewport = gl.getUniformLocation(program, "viewport");
     this.attribute(0, 2, gl.FLOAT, false, 0);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     this.rects = this.attribute(1, 4, gl.FLOAT, false, 1);
@@ -109,48 +116,37 @@ export class WebGLFills {
     return buffer;
   }
 
-  setCells(cells: Cell[]) {
-    const { gl } = this;
-    const rects = new Float32Array(cells.length * 4);
-    this.indices = [];
-    for (const { x, y, w, h, node } of cells) {
-      if (node.index === null) continue;
-      rects.set([x, y, w, h], this.indices.length * 4);
-      this.indices.push(node.index);
-    }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.rects);
-    gl.bufferData(gl.ARRAY_BUFFER, rects.subarray(0, this.indices.length * 4), gl.STATIC_DRAW);
-  }
-
-  setColors(steps: Int8Array, palette: readonly string[], missing: string) {
-    const { gl } = this;
-    const colors = new Uint8Array(this.indices.length * 3);
-    const ramp = palette.map(rgb);
-    const missingRgb = rgb(missing);
-    for (const [i, index] of this.indices.entries()) {
-      colors.set(ramp[steps[index] ?? -1] ?? missingRgb, i * 3);
-    }
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.colors);
-    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
-  }
-
+  /** One instance per on-screen territory, including collapsed directories.
+   * Coordinates already reflect semantic zoom and viewport culling. */
   draw(
     canvas: HTMLCanvasElement,
-    x: number,
-    y: number,
     w: number,
     h: number,
-    scale: number,
+    marks: (Rect & { fill: string })[],
     background: string,
   ) {
     const { gl } = this;
+    const rects = new Float32Array(marks.length * 4);
+    const colors = new Uint8Array(marks.length * 3);
+    for (const [i, m] of marks.entries()) {
+      rects.set([m.x, m.y, m.w, m.h], 4 * i);
+      let color = this.colorsByHex.get(m.fill);
+      if (!color) {
+        color = rgb(m.fill);
+        this.colorsByHex.set(m.fill, color);
+      }
+      colors.set(color, 3 * i);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.rects);
+    gl.bufferData(gl.ARRAY_BUFFER, rects, gl.STREAM_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.colors);
+    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.STREAM_DRAW);
     const [r, g, b] = rgb(background);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(r / 255, g / 255, b / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform4f(this.camera, x, y, w, h);
-    gl.uniform1f(this.scale, scale);
-    if (this.indices.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.indices.length);
+    gl.uniform2f(this.viewport, w, h);
+    if (marks.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, marks.length);
   }
 
   destroy() {

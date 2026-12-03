@@ -4,7 +4,7 @@ Fogline maps which parts of a codebase have evidence that a person understands t
 
 Coding agents now write code faster than people can read it. Fogline is meant to make that gap visible, then help close it with tours and exercises whose answers come from the repository's own tests and history, never from a language model. The reasoning and the research behind it are in the [plan](docs/plan.md).
 
-> **Status: pre-alpha.** The map shows current-line attribution, historical additions and churn. [Phase 2 spec](docs/specs/phase-2.md) · [How the engine works](docs/engine-guide.md)
+> **Status: pre-alpha.** The repository atlas shows where there is little recorded evidence of human understanding. Open a folder or a suggested file to read its code and inspect the evidence. [Map guide](docs/ui.md) · [Evidence model](docs/evidence-model.md) · [How the engine works](docs/engine-guide.md)
 
 ## v0.1 quickstart
 
@@ -22,15 +22,19 @@ Fogline scans the repository and opens its map in your default browser. Choose *
 |---|---|
 | `fogline version` | Works. Prints the version, or build and environment details with `--json`. |
 | `fogline scan` | Finds the repository from any folder inside it, bare and shallow repositories included, and prints a summary: how many files, lines and binary files HEAD has, and how many commits, merges and added and deleted lines its history has. The lines are counted the way `git log --numstat` counts them. History is read by several git processes at once (`--jobs`), and the result does not depend on how many; `--history none` skips it. It says how many commits are agent-attributed, as "at least" a number, and which tools left their mark on them. With `--out <folder>` it also writes the bundle, the files the viewer will read: to a new or empty folder outside the repository. For a non-bare repository, pass a work-tree path when writing a bundle. `--json` prints the manifest to stdout. `--timings` adds scan timings and the history worker count to the summary on stderr. Each thing that can go wrong has its own exit code: 3 for no repository, no commits, or a partial clone that lacks what the scan needs (a scan never downloads), 4 for git missing or older than 2.25. |
-| `fogline [PATH]` or `fogline open [PATH]` | Opens a local treemap with surviving-line attribution (key 3), historical additions (key 1), churn (key 2), file details, an accessible file table and the scan’s caveats. `--no-browser` leaves the URL on stderr. `--json` also prints it on stdout. Ctrl-C stops serving. |
-| `fogline who FILE --repo DIR` | Prints JSON with the origin commit and attribution evidence for each line range. Reads local Git AI notes and an optional `--agent-trace FILE.json` at their recorded revisions. Includes ownership concentration, co-change and file age. |
-| `fogline export [PATH] --out <folder>` | Writes the viewer and its bundle together outside the repository. Serve the exported folder with any static HTTP server. |
+| `fogline [PATH]` or `fogline open [PATH]` | Opens the local evidence map. Explore folders, press / to find a file or symbol, open source with per-line provenance, or play the history of agent-attributed additions. The reading guide ranks files by evidence, changes and incoming imports. Supply a local `--agent-trace FILE.json` to include its line-level records. `--no-browser` leaves the URL on stderr. `--json` also prints it on stdout. Ctrl-C stops serving. |
+| `fogline who FILE --repo DIR` | Prints the origin commit and attribution evidence for each line range. JSON is the default. Use `--format terminal` or `--format markdown` for a readable report. Reads local Git AI notes and an optional `--agent-trace FILE.json` at their recorded revisions. Includes ownership concentration, co-change and file age. |
+| `fogline export [PATH] --out <folder>` | Writes the viewer and its bundle together outside the repository. Add `--agent-trace FILE.json` to include its attribution evidence. Source text stays local by default. Add `--include-source` to include the pinned text and its per-line provenance. Serve the exported folder with any static HTTP server. |
 | npm launcher | Finds the binary for the machine and runs it. It is tested, and nothing is published to npm yet. |
 | Test kit | Builds small git repositories that have the same commit ids on every machine. |
 
+Explore the [ten-repository atlas gallery](bench/showcase/README.md), or [compare the maps at two revisions](bench/compare/README.md). Both tools build local, source-free sites.
+
+The project includes a [Claude Code skill](.claude/skills/fogline/SKILL.md) for reading the map and line reports with the local CLI. From this checkout, invoke `/fogline` with a repository or a file and a question.
+
 ## Build and test
 
-You need git, [rustup](https://rustup.rs) (it installs the Rust version pinned in `rust-toolchain.toml`), and, for the viewer and the npm packaging, Node 26 with pnpm.
+You need git, a C compiler for the native language parsers, [rustup](https://rustup.rs) (it installs the Rust version pinned in `rust-toolchain.toml`), and, for the viewer and the npm packaging, Node 26 with pnpm. The Unix CI checks for revision comparisons also use Python 3.
 
 Run the local CI checks, including a native package install:
 
@@ -38,7 +42,7 @@ Run the local CI checks, including a native package install:
 cargo xtask ci
 ```
 
-The first browser run installs the pinned Chromium build. On Linux, install its system dependencies once with `pnpm --filter @fogline/viewer exec playwright install --with-deps chromium`. CI runs a browser against both the static bundle and the actual CLI. Its final step installs the packed binary into an empty project and scans a fixture, which needs the npm registry.
+The browser suite uses pinned Chromium, Firefox and WebKit builds. On Linux, install their system dependencies once with `pnpm --filter @fogline/viewer exec playwright install --with-deps chromium firefox webkit`. CI checks screenshots in all three engines and exercises the actual CLI in Chromium. Its final step installs the packed binary into an empty project and scans a fixture, which needs the npm registry.
 
 Leave out everything that needs Node:
 

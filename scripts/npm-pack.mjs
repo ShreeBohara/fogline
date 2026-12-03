@@ -183,6 +183,7 @@ export function plan({ version, template, artifacts, allowMissing }) {
       files: [
         { to: `bin/${binary}`, from: source, executable: true },
         { to: "README.md", text: platformReadme(platform, template) },
+        { to: "PARSER-NOTICES.txt", from: path.join(ROOT, "PARSER-NOTICES.txt") },
         licence,
       ],
     });

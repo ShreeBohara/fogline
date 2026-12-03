@@ -1,0 +1,451 @@
+{
+  "rustfmt": "rustfmt 1.11.0-stable (0ef1bc3860 2026-11-09)",
+  "jdk": "openjdk 19.0.2 2023-01-17",
+  "go": "go1.27.4",
+  "python": "3.12.8",
+  "typescript": "Version 7.0.2",
+  "sample_limit_per_repo_language": 128,
+  "repositories": {
+    "codebaseqa": {
+      "pin": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+      "inventory": 244,
+      "coverage": {
+        "Go": {
+          "inventory": 7,
+          "indexed": 7,
+          "partial": 0,
+          "symbols": 167,
+          "sites": 42,
+          "no_target": 39,
+          "multiple_targets": 1,
+          "one_target": 2
+        },
+        "JavaScript": {
+          "inventory": 4,
+          "indexed": 4,
+          "partial": 0,
+          "symbols": 4,
+          "sites": 6,
+          "no_target": 6
+        },
+        "Python": {
+          "inventory": 92,
+          "indexed": 92,
+          "partial": 0,
+          "symbols": 746,
+          "sites": 531,
+          "no_target": 334,
+          "one_target": 188,
+          "multiple_targets": 9
+        },
+        "TypeScript": {
+          "inventory": 44,
+          "indexed": 44,
+          "partial": 0,
+          "symbols": 241,
+          "sites": 182,
+          "no_target": 114,
+          "one_target": 68
+        }
+      },
+      "python": {
+        "sites": {
+          "sample_files": 92,
+          "import_spellings": 543,
+          "without_local_module": 346,
+          "ambiguous_root_lines": 0,
+          "unscored_lines": 0,
+          "both": 215,
+          "fogline_only": 0,
+          "native_only": 0
+        },
+        "symbols": {
+          "both": 746,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 7,
+          "modules": 1,
+          "active_files": 7,
+          "sites": 42,
+          "unresolved_sites": 14,
+          "standard_library_sites": 25,
+          "both": 4,
+          "fogline_only": 0,
+          "native_only": 0,
+          "local_sites": 3
+        },
+        "symbols": {
+          "both": 167,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "rust_modules": {},
+      "jdk": {},
+      "typescript_compiler": {
+        "TypeScript": {
+          "sample_files": 44,
+          "fogline_only_assets": 1,
+          "both": 67,
+          "fogline_only": 0,
+          "native_only": 0,
+          "probes": 181,
+          "unresolved": 114
+        },
+        "JavaScript": {
+          "sample_files": 4,
+          "fogline_only_assets": 0,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0,
+          "probes": 6,
+          "unresolved": 6
+        }
+      }
+    },
+    "codegraph": {
+      "pin": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+      "inventory": 1942,
+      "coverage": {
+        "Go": {
+          "inventory": 20,
+          "indexed": 20,
+          "partial": 0,
+          "symbols": 207,
+          "sites": 59,
+          "no_target": 48,
+          "one_target": 8,
+          "multiple_targets": 3
+        },
+        "Java": {
+          "inventory": 2,
+          "indexed": 2,
+          "partial": 0,
+          "symbols": 48,
+          "sites": 7,
+          "no_target": 7
+        },
+        "JavaScript": {
+          "inventory": 51,
+          "indexed": 51,
+          "partial": 0,
+          "symbols": 334,
+          "sites": 141,
+          "no_target": 133,
+          "one_target": 8
+        },
+        "Python": {
+          "inventory": 4,
+          "indexed": 4,
+          "partial": 0,
+          "symbols": 46,
+          "sites": 21,
+          "no_target": 21
+        },
+        "Rust": {
+          "inventory": 29,
+          "indexed": 29,
+          "partial": 0,
+          "symbols": 1325,
+          "sites": 455,
+          "no_target": 127,
+          "one_target": 328
+        },
+        "TypeScript": {
+          "inventory": 1421,
+          "indexed": 1421,
+          "partial": 29,
+          "symbols": 13631,
+          "sites": 8211,
+          "no_target": 4259,
+          "one_target": 3952
+        }
+      },
+      "python": {
+        "sites": {
+          "sample_files": 4,
+          "import_spellings": 20,
+          "without_local_module": 20,
+          "relative_without_package": 1,
+          "ambiguous_root_lines": 0,
+          "unscored_lines": 1,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0
+        },
+        "symbols": {
+          "both": 46,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 20,
+          "modules": 1,
+          "active_files": 20,
+          "sites": 59,
+          "standard_library_sites": 43,
+          "unresolved_sites": 5,
+          "both": 16,
+          "fogline_only": 0,
+          "native_only": 0,
+          "local_sites": 11
+        },
+        "symbols": {
+          "both": 207,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "rust_modules": {
+        "sample_files": 3,
+        "declarations": 26,
+        "both": 26,
+        "fogline_only": 0,
+        "native_only": 0
+      },
+      "jdk": {
+        "sites": {
+          "sample_files": 2,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0,
+          "sites": 7,
+          "without_local_type": 7
+        },
+        "symbols": {
+          "both": 48,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "typescript_compiler": {
+        "TypeScript": {
+          "sample_files": 128,
+          "fogline_only_assets": 0,
+          "both": 396,
+          "fogline_only": 0,
+          "native_only": 0,
+          "probes": 745,
+          "unresolved": 349
+        },
+        "JavaScript": {
+          "sample_files": 51,
+          "fogline_only_assets": 0,
+          "both": 8,
+          "fogline_only": 0,
+          "native_only": 0,
+          "probes": 141,
+          "unresolved": 133
+        }
+      }
+    },
+    "django": {
+      "pin": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+      "inventory": 7102,
+      "coverage": {
+        "JavaScript": {
+          "inventory": 111,
+          "indexed": 45,
+          "partial": 2,
+          "symbols": 73,
+          "excluded": 66,
+          "sites": 22,
+          "no_target": 4,
+          "one_target": 18
+        },
+        "Python": {
+          "inventory": 2943,
+          "indexed": 2943,
+          "partial": 1,
+          "symbols": 44179,
+          "sites": 12032,
+          "one_target": 7759,
+          "multiple_targets": 1274,
+          "no_target": 2999
+        }
+      },
+      "python": {
+        "sites": {
+          "sample_files": 128,
+          "import_spellings": 463,
+          "without_local_module": 88,
+          "ambiguous_root_lines": 0,
+          "unscored_lines": 0,
+          "both": 445,
+          "fogline_only": 0,
+          "native_only": 0,
+          "invalid_relative_level": 1
+        },
+        "symbols": {
+          "both": 1920,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 0
+        },
+        "symbols": {}
+      },
+      "rust_modules": {},
+      "jdk": {},
+      "typescript_compiler": {
+        "TypeScript": {
+          "probes": 0,
+          "unresolved": 0
+        },
+        "JavaScript": {
+          "sample_files": 45,
+          "fogline_only_assets": 0,
+          "both": 2,
+          "fogline_only": 0,
+          "native_only": 0,
+          "syntax_skipped_files": 2,
+          "probes": 5,
+          "unresolved": 3
+        }
+      }
+    },
+    "graphify": {
+      "pin": "f51d46c63d6280a5906277b29b118dc2dd119991",
+      "inventory": 1272,
+      "coverage": {
+        "Go": {
+          "inventory": 1,
+          "indexed": 1,
+          "partial": 0,
+          "symbols": 12,
+          "sites": 2,
+          "no_target": 2
+        },
+        "Java": {
+          "inventory": 1,
+          "indexed": 1,
+          "partial": 0,
+          "symbols": 12,
+          "sites": 2,
+          "no_target": 2
+        },
+        "JavaScript": {
+          "inventory": 1,
+          "indexed": 1,
+          "partial": 0,
+          "symbols": 1,
+          "sites": 3,
+          "no_target": 3
+        },
+        "Python": {
+          "inventory": 728,
+          "indexed": 728,
+          "partial": 0,
+          "symbols": 13885,
+          "sites": 5685,
+          "no_target": 2971,
+          "one_target": 2562,
+          "multiple_targets": 152
+        },
+        "Rust": {
+          "inventory": 3,
+          "indexed": 3,
+          "partial": 0,
+          "symbols": 21,
+          "sites": 1,
+          "no_target": 1
+        },
+        "TypeScript": {
+          "inventory": 10,
+          "indexed": 10,
+          "partial": 0,
+          "symbols": 51,
+          "sites": 20,
+          "no_target": 16,
+          "one_target": 4
+        }
+      },
+      "python": {
+        "sites": {
+          "sample_files": 128,
+          "import_spellings": 1101,
+          "without_local_module": 660,
+          "ambiguous_root_lines": 0,
+          "unscored_lines": 1,
+          "both": 463,
+          "fogline_only": 0,
+          "native_only": 0,
+          "relative_without_package": 1
+        },
+        "symbols": {
+          "both": 2333,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "go_build": {
+        "sites": {
+          "sample_files": 1,
+          "modules": 0,
+          "active_files": 1,
+          "sites": 2,
+          "standard_library_sites": 2,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0
+        },
+        "symbols": {
+          "both": 12,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "rust_modules": {
+        "sample_files": 2,
+        "declarations": 0,
+        "both": 0,
+        "fogline_only": 0,
+        "native_only": 0
+      },
+      "jdk": {
+        "sites": {
+          "sample_files": 1,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0,
+          "sites": 2,
+          "without_local_type": 2
+        },
+        "symbols": {
+          "both": 12,
+          "fogline_only": 0,
+          "native_only": 0
+        }
+      },
+      "typescript_compiler": {
+        "TypeScript": {
+          "sample_files": 10,
+          "fogline_only_assets": 0,
+          "both": 4,
+          "fogline_only": 0,
+          "native_only": 0,
+          "probes": 21,
+          "unresolved": 17
+        },
+        "JavaScript": {
+          "sample_files": 1,
+          "fogline_only_assets": 0,
+          "both": 0,
+          "fogline_only": 0,
+          "native_only": 0,
+          "probes": 3,
+          "unresolved": 3
+        }
+      }
+    }
+  }
+}

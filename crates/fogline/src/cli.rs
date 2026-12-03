@@ -46,9 +46,18 @@ pub enum Command {
         source: Source,
         #[arg(long, value_name = "DIR")]
         out: PathBuf,
+        /// Include the pinned source text and line provenance for the code reader
+        #[arg(long)]
+        include_source: bool,
+        /// Local Agent Trace JSON for the scanned commit or a reachable ancestor
+        #[arg(long, value_name = "FILE")]
+        agent_trace: Option<PathBuf>,
     },
-    /// Print JSON explaining the origins, attribution records and history of one text file
+    /// Explain the origins, attribution records and history of one text file
     Who {
+        /// Output format
+        #[arg(long, value_enum, default_value_t = ReportFormat::Json)]
+        format: ReportFormat,
         /// Exact Git path from the repository root, with / between directories
         file: std::ffi::OsString,
         /// Repository to read
@@ -84,6 +93,9 @@ pub struct Source {
 pub struct OpenArgs {
     #[command(flatten)]
     pub source: Source,
+    /// Local Agent Trace JSON for the scanned commit or a reachable ancestor
+    #[arg(long, value_name = "FILE")]
+    pub agent_trace: Option<PathBuf>,
     /// Local port to listen on (0 chooses a free port)
     #[arg(long, default_value_t = 0)]
     pub port: u16,
@@ -93,6 +105,13 @@ pub struct OpenArgs {
     /// Print the URL as JSON on stdout
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ReportFormat {
+    Json,
+    Terminal,
+    Markdown,
 }
 
 /// What `--history` accepts.

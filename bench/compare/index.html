@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark"><title>Revision comparison · Fogline</title>
+  <link rel="stylesheet" href="compare.css"><script defer src="compare.js"></script>
+</head>
+<body>
+  <header><div class="mast"><strong>Fogline</strong><span>Revision comparison</span></div>
+    <nav aria-label="Repository maps"><a href="base/">Base atlas</a><a href="head/">Head atlas</a></nav>
+  </header>
+  <main>
+    <h1 id="name">Revision comparison</h1>
+    <p id="revisions" class="revisions"></p>
+    <p id="status" role="status">Loading the comparison…</p>
+    <section id="report" hidden>
+      <div id="totals" class="totals"></div>
+      <section class="folders" aria-labelledby="directory-title">
+        <h2 id="directory-title">Changes by directory</h2>
+        <p class="hint">Added and removed lines across each top-level directory.</p>
+        <div id="directories"></div>
+      </section>
+      <section aria-labelledby="paths-title">
+        <div class="list-title"><h2 id="paths-title">Changed paths</h2><span id="matches" role="status"></span></div>
+        <search><form id="filters">
+          <label>Find a path<input id="query" type="search" placeholder="Search changed paths"></label>
+          <label>Directory<select id="folder"><option value="">All directories</option></select></label>
+          <label>Change<select id="kind"><option value="">All changes</option></select></label>
+          <label class="check"><input id="generated" type="checkbox">Include generated and vendor</label>
+        </form></search>
+        <div id="rows"></div>
+        <nav id="pages" aria-label="Changed paths pages"></nav>
+      </section>
+    </section>
+    <noscript>Enable JavaScript to explore the comparison, or open either linked static atlas.</noscript>
+  </main>
+</body></html>

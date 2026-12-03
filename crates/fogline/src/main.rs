@@ -6,6 +6,8 @@
 mod cli;
 mod out;
 mod scan;
+mod source;
+mod trace;
 mod version;
 mod viewer;
 mod who;
@@ -55,19 +57,32 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<(), Failure> {
-    let (source, mode) = match cli.command.unwrap_or(Command::Open(cli.default_open)) {
+    let (source, mode, trace) = match cli.command.unwrap_or(Command::Open(cli.default_open)) {
         Command::Who {
             file,
             repo,
             agent_trace,
-        } => return who::run(&repo, &file, agent_trace.as_deref()),
+            format,
+        } => return who::run(&repo, &file, agent_trace.as_deref(), format),
         Command::Version { json } => {
             return version::write(&mut io::stdout().lock(), json).map_err(|err| {
                 Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
             });
         }
-        Command::Scan { source, out, json } => (source, scan::Mode::Scan { out, json }),
-        Command::Export { source, out } => (source, scan::Mode::Export { out }),
+        Command::Scan { source, out, json } => (source, scan::Mode::Scan { out, json }, None),
+        Command::Export {
+            source,
+            out,
+            include_source,
+            agent_trace,
+        } => (
+            source,
+            scan::Mode::Export {
+                out,
+                include_source,
+            },
+            agent_trace,
+        ),
         Command::Open(args) => (
             args.source,
             scan::Mode::Open {
@@ -75,6 +90,7 @@ fn run(cli: Cli) -> Result<(), Failure> {
                 no_browser: args.no_browser,
                 json: args.json,
             },
+            args.agent_trace,
         ),
     };
     scan::run(
@@ -83,5 +99,6 @@ fn run(cli: Cli) -> Result<(), Failure> {
         source.jobs.map(usize::from),
         mode,
         cli.timings,
+        trace.as_deref(),
     )
 }

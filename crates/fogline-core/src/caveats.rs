@@ -115,7 +115,9 @@ impl Caveat {
                  after the rename, can be missing from the file's history. \
                  Git versions can pair short files differently when the final line has no line break."
             }
-            Caveat::ShallowClone => "This clone holds only part of the history.",
+            Caveat::ShallowClone => {
+                "This clone holds only part of the history. Lines at the shallow boundary have unknown origins, and surviving-line totals are unavailable."
+            }
             Caveat::LossyPaths => "Some paths are not valid UTF-8 and were converted.",
             Caveat::AttributesFromWorkTree => {
                 "This git is older than 2.41, so which files count as binary follows the \
@@ -196,6 +198,7 @@ mod tests {
                 .map(|&parents| Commit {
                     id: "0".repeat(40),
                     parents,
+                    shallow_boundary: false,
                     author_time: 1_770_000_000,
                     author_name: "Ada Example".to_owned(),
                     author_email: "ada@example.com".to_owned(),

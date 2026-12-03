@@ -56,6 +56,7 @@ If `notes/maintainer.md` exists, it is the maintainer's private log. Git ignores
 
 ## Git and pull requests
 
+- For every commit Codex creates, including a squash commit, end the message with a blank line and the trailer `Co-authored-by: Codex <codex@openai.com>`. Fogline recognises this exact trailer.
 - Work on short-lived branches from `main` and open pull requests. Squash merges, with conventional-commit subjects.
 - Commit, push, merge, or change a repository setting only when the maintainer says so. That means one direct question for each pull request, not one yes for everything. Never turn on auto-merge unless asked.
 - CI is required on `main`, but branch protection is not on yet, so a merge does not wait for the checks by itself. Look at the checks once, merge only when every one has passed, and pin the merge to the tested commit: `gh pr merge <n> --squash --match-head-commit <sha>`.

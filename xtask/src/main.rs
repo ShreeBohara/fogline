@@ -25,7 +25,7 @@ Commands:
   synth --files N --seed N --out DIR
                        Generate 5000, 50000 or 200000 files in a new directory.
   bench scan          Measure the release scan on the pinned corpus.
-  bench e2e          Exercise and time the embedded viewer in Chromium.
+  bench e2e          Exercise and time the embedded viewer (Chromium by default).
 ";
 
 fn main() -> ExitCode {
@@ -151,21 +151,21 @@ fn ci(args: &[String]) -> Result<(), String> {
         node(&["--test", "scripts/npm-pack.test.mjs"]),
     )?;
 
+    let mut browsers = vec![
+        "--filter",
+        "@fogline/viewer",
+        "exec",
+        "playwright",
+        "install",
+        "firefox",
+        "webkit",
+    ];
     if env::var_os("FOGLINE_CHROME").is_none() {
-        step(
-            "viewer: install Chromium",
-            pnpm(&[
-                "--filter",
-                "@fogline/viewer",
-                "exec",
-                "playwright",
-                "install",
-                "chromium",
-            ]),
-        )?;
+        browsers.push("chromium");
     }
+    step("viewer: install browsers", pnpm(&browsers))?;
     step(
-        "viewer: static Chromium smoke",
+        "viewer: cross-browser interactions and screenshots",
         node(&["packages/viewer/test/browser.mjs", "tests/contract/f2"]),
     )?;
 
@@ -184,6 +184,21 @@ fn ci(args: &[String]) -> Result<(), String> {
         "viewer: serve and export",
         node(&["scripts/map-smoke.mjs", binary]),
     )?;
+    if cfg!(unix) {
+        step(
+            "gallery: protected repositories and concurrent output",
+            node(&["--test", "bench/showcase/output.test.mjs"]),
+        )?;
+        let mut comparison = Command::new("python3");
+        comparison
+            .arg("bench/compare/test.py")
+            .env("FOGLINE_BIN", binary)
+            .current_dir(&root);
+        step(
+            "comparison: pinned trees and source-free export",
+            comparison,
+        )?;
+    }
     step(
         "packaging: smoke",
         node(&["scripts/pack-smoke.mjs", binary]),

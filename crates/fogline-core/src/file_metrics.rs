@@ -82,10 +82,9 @@ pub fn for_file<'a>(
     let path = spelling.unwrap_or_default();
 
     for commit in &history.commits {
-        let email = commit.author_email.as_str();
-        if let Some(count) = origin_counts.get(commit.id.as_str())
-            && !email.is_empty()
-            && !email.contains(char::REPLACEMENT_CHARACTER)
+        if !commit.shallow_boundary
+            && let Some(count) = origin_counts.get(commit.id.as_str())
+            && let Some(email) = commit.author_identity()
         {
             *authors.entry(email).or_default() += count;
             identified += count;
@@ -172,6 +171,7 @@ mod tests {
         Commit {
             id: id.to_owned(),
             parents,
+            shallow_boundary: false,
             author_time: day * SECONDS_PER_DAY as i64,
             author_name: "Private Name".to_owned(),
             author_email: author.to_owned(),

@@ -143,18 +143,22 @@ jobs:
 
       - name: Verify seeded renderer bundles
         run: node --test scripts/synth.test.mjs
-      - name: Check the built map in Chromium
-        run: |
-          pnpm --filter @fogline/viewer exec playwright install --with-deps chromium
-          node packages/viewer/test/browser.mjs tests/contract/f2 target/bench/e2e/screenshots
+      - name: Check the built map in Chromium, Firefox and WebKit
+        run: sh scripts/viewer-browser-ci.sh
       - name: Install the toolchain pinned in rust-toolchain.toml
         run: rustup toolchain install
       - name: Build the release binary with the viewer
         env:
           FOGLINE_REQUIRE_VIEWER: 1
         run: cargo build --locked --release --package fogline
+      - name: Check gallery output boundaries and source-free revision comparisons
+        run: |
+          node --test bench/showcase/output.test.mjs
+          python3 bench/compare/test.py
       - name: Verify the viewer through the release binary
-        run: cargo run --locked --quiet --package xtask -- bench e2e --runs 2
+        run: |
+          pnpm --filter @fogline/viewer exec playwright install --with-deps chromium
+          cargo run --locked --quiet --package xtask -- bench e2e --runs 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -221,6 +225,13 @@ jobs:
         run: |
           rustup toolchain install
           rustup target add "$TARGET"
+      - name: Install the native musl C compiler for tree-sitter
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes musl-tools
+          echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}

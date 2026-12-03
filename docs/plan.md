@@ -114,7 +114,7 @@ Inside a coding agent, `/drill` checks a mission out into a worktree and the age
 
 ### 4.5 The hero screen
 
-A zoomable territory map laid out by directory, stable between commits so spatial memory works. Unknown territory is hatched like the unexplored parts of an old chart. Layers switch between evidence, provenance, risk, churn and ownership. A time slider shows the fog spreading as agents write more. Clicking a region opens the code with a per-line provenance gutter and offers an exercise or a tour.
+A zoomable map groups files by directory. Hatching marks little recorded evidence of human engagement. Readers can switch between evidence, provenance, risk, churn and ownership, then open a file at its pinned revision with a per-line provenance gutter. A time slider holds the current tree in place and shows the cumulative share of agent-attributed additions to each path. Reading a historical evidence score would require evidence snapshots at that date. Verified exercises and tours join the reader when their respective phases supply them. [Map specification](specs/phase-4.md) · [Visual decision](adr/0007-map-visual-direction.md)
 
 ### 4.6 How it relates to its neighbors
 
@@ -272,6 +272,8 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 
 ### Phase 3 — Evidence model, CLI report, first study
 
+The map draft includes the [evidence model](evidence-model.md), file reports in all three formats and a [Claude Code skill](../.claude/skills/fogline/SKILL.md). The [truck factor comparison](specs/truck-factor.md) and [Study 1 protocol](specs/study-1.md) specify the remaining reproduction and collection work.
+
 **Goal.** The central idea in a form people can run in ten seconds.
 
 **Build.**
@@ -292,7 +294,7 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 
 **Build.**
 - A visual identity first, in two or three explorations, before any component work.
-- Stable territory layout by directory, computed in the engine.
+- Stable directory territories within a revision. The browser adapts their geometry and label detail to the viewport and camera. The engine supplies file facts and paths.
 - Semantic zoom: districts, files, symbols, then real code in a side panel with a per-line provenance gutter.
 - Layers on number keys: evidence, provenance, risk, churn, ownership.
 - Dependency edges bundled along the directory tree, shown only for the hovered or selected node.

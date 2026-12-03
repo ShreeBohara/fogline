@@ -1,25 +1,42 @@
-# The viewer: what good looks like
+# Exploring the repository atlas
 
-The map is the product's face (plan section 4.5, "the hero screen"). The engine can be right and the project still fail if the map is slow, cluttered or dated. This page is the bar every change to the viewer is held to. How to meet it is up to whoever builds it; write the choices into the spec or an ADR.
+Run `fogline open PATH`. The header names the repository and the exact revision. The map opens on **Evidence**. Dark, hatched territory has little recorded evidence that someone engaged with the code. Clear territory has stronger evidence. The neutral swatch means the model lacks data. None of these colours determines what a person knows. [Evidence model](evidence-model.md)
 
-## The bar
+## Find your way
 
-- **Fast.** These targets come from spec section 11 and plan Phase 4. The first frame shows within 500 ms of the bundle arriving, at 7,000 files. Pan and zoom run at 60 frames per second at 7,000 files in Phase 1, and at 50,000 by Phase 4 (30 on integrated graphics). The skeleton appears in under 1 s, and the page is interactive in under 2.5 s. The JavaScript stays under 700 kB gzipped. Each one is measured in CI, not judged by eye.
-- **Clean.** One screen: the map, a header with the essentials, and a side panel on demand. Labels never collide. Colour carries one meaning at a time, and a legend gives it in plain units. Nothing is on screen that nobody uses.
-- **Modern.** A visual identity of its own, not a template: its own typeface (not Inter), colour tokens in OKLCH, light or dark from the system, and motion that shows what changed and stops when the system asks for reduced motion. Keyboard first: number keys switch layers, `0` resets the view, and a command palette searches.
-- **Honest.** The caveats are one click away at all times. Estimates look like estimates, "no data" has a colour of its own, and the wording is "agent-attributed".
-- **Accessible.** Colour ramps that colour-blind people can read, contrast that passes, a table as the accessible alternative to the map, and every action reachable by keyboard.
-- **Self-contained.** The page asks for nothing but its own files and the bundle, so it works from a static folder with no network.
+- **Start with a file.** Open **Guide** (or **Start here** on a phone) and choose a suggestion under **Look here first**. Each entry shows its path and the change or import counts behind its rank. Entering a folder narrows the suggestions to that folder. On a phone the guide starts closed.
+- **Follow the map.** Select a named directory to enter it. A range of names represents a group of siblings. Open it to explore exactly those paths in the map, Files and reading guide. Its name and parent are in the breadcrumb. Touch and hold a territory to preview its full name, boundaries and metric. Release to keep reading the preview, then tap to open. Drag to pan, scroll or pinch to zoom, and select a file to read it. The breadcrumb goes directly to an ancestor. Browser Back and Forward retrace your path.
+- **Read code.** The source reader opens over the map. Select a line number to see its origin. Switch the gutter from Provenance to Commit author to distinguish contributors by a number and colour. Author numbers are local to the file. Choose Wrap lines to read long lines on a narrow screen. In landscape on a phone the reader uses the full display. Rotating the screen keeps the selected line in sight. Structure has separate lists for declarations, local imports and importing files. Long lists can be filtered by symbol name or full path. Open a result to read it, or choose its Map button to see the connection. The address remembers the filter, page and result. On shorter lists, choose Show on map. Select the other endpoint on the map to change which connection is shown. Full paths names both ends. A dashed line reaches a labelled strip when a file has no area or lies outside the current view. The Evidence tab explains the score, its inputs and the pinned date used for aging. **Copy link** in the reader copies the current file, panel and physical line, including on a full-screen phone. When clipboard access is unavailable, the reader selects the address for manual copying. Source, structure and evidence refer to the pinned revision in the header.
+- **Find any path.** Press `/`, `Ctrl K` or `⌘ K` to search for a file, folder or symbol. Use the arrow keys and Enter to open a result. **Files** gives a keyboard-accessible list with the same folder and generated-file scope. Every tracked path is searchable, including binary and generated files.
+- **Revisit a view.** Copy the address, or choose **About this data → Copy link to this view**. The link restores the selected file, line, tab, folder, filter, page, camera, layer and month. A loopback link works while that local server runs. A static export can have a permanent address. Exported source requires the explicit `--include-source` option.
 
-## How it is built: the plan, open to better ideas
+Generated and vendored files start hidden. Use **Map scope** in the guide to include them. Text files occupy area in proportion to the square root of their line count. Binary, empty and linked files have no drawable area and can still be inspected from search or Files.
 
-- The first map uses WebGL2 instanced rectangles and Canvas 2D labels. [Renderer decision](adr/0003-map-renderer.md) The production map falls back to Canvas 2D fills when WebGL2 is unavailable. Revisit the choice when Phase 4 has a representative edge overlay.
-- React 19 owns the shell. Camera state stays outside React. Stable URLs for layer and focus arrive with the Phase 4 gallery.
-- Keys `1` and `2` select estimated additions and churn. Key `3` selects the share of surviving lines attributed to agent-marked commits when those counts are available. The live viewer paints the initial map before requesting those counts and selects the surviving-line layer when they arrive if the reader has yet to choose a layer.
-- The scoped stylesheet sets the first map’s type, spacing, focus states, colour ramps and light and dark tokens. The broader component system and command palette arrive in Phase 4.
-- Keep the reader’s zoom and centered file when opening or closing details resizes the map. If paging disables the focused button, move focus to the first file on the new page. Check both behaviors in Playwright.
+## Layers and time
 
-## How a change is checked
+| Key | Layer | What it shows |
+|---|---|---|
+| 1 | Added lines | Estimated agent-attributed share of historical additions |
+| 2 | Churn | Changing commits on a logarithmic scale |
+| 3 | Surviving lines | Current lines whose origin commit is agent-attributed |
+| 4 | Evidence | Estimated evidence of human engagement |
+| 5 | Risk | Priority from weak evidence, changing commits and incoming local imports |
+| 6 | Ownership | Largest recorded contributor address’s share of changing commits |
 
-- Playwright, as spec section 7 lists it: the `fogline:ready` event, cells drawn, the tooltip, a layer switch, the caveats listed, no outside requests, and one screenshot baseline. Check delayed provenance, failed provenance, and the static layer. Record initial map startup and surviving-line availability as separate timings. Add a performance trace on a synthetic bundle of 50,000 files (`cargo xtask synth`, task 4.1).
-- Screenshots in the pull request, light and dark, at two zoom levels.
+Only layers supported by the bundle appear. Tab to the map to focus one territory. The arrow keys move through visible folder headers, ranges, files and file previews in reading order. Home and End jump to the first and last targets. Enter opens the focused territory. Opening a symbol moves keyboard focus to its source line. Closing the reader restores focus to its file or guide recommendation, including after a visit to a connection map. With focus on a map navigation control, use arrows to pan and the zoom buttons to change scale. `Escape` closes a dialog or file, then moves up one range or folder. `0` returns to the repository. In the reader, the up and down arrows move focus to the selected line. Page Up and Page Down move by a page. Home and End jump to the first and last lines.
+
+The history bar shows monthly commit counts on a calendar scale. A month without commits has no bar and keeps the preceding cumulative share. Choose a month or press Play to colour today's paths by cumulative historical additions through that month. The geography stays fixed as the colours change. The guide and source reader keep the scanned revision. The month selector jumps directly to a specific month. Choosing **Present** restores the selected present-day layer.
+
+## Viewer checks
+
+The first map frame has a 500 ms budget from the last core bundle response. On the pinned Django checkout the end-to-end budget for surviving-line colours is 10 seconds from starting the CLI. The renderer targets 60 frames per second while panning or zooming at 50,000 files and 30 on integrated graphics. The JavaScript budget is 700 kB gzipped. Reproduction commands and machine details accompany the [benchmark results](../bench/README.md).
+
+`cargo xtask ci` runs the browser suite in Chromium, Firefox and WebKit. It exercises keyboard focus and links, phone layouts, light and dark themes, reduced motion, missing data, context loss and source-free exports. Screenshot checks cover an overview, a zoomed view and a phone reader. The viewer serves its own assets and makes no third-party requests. [Browser checks](../packages/viewer/test/browser.mjs) · [Design decision](adr/0007-map-visual-direction.md)
+
+To reproduce the hosted screenshot checks, run these commands from the checkout root with Docker running. The pinned Linux image supplies the same browsers and system fonts on each run. Full-size screenshots from all three engines go to `target/bench/e2e/screenshots/`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @fogline/viewer run build
+sh scripts/viewer-browser-ci.sh
+```

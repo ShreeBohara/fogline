@@ -1,0 +1,76 @@
+{
+  "scenario": "django",
+  "commit": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+  "platform": "darwin arm64",
+  "chromium": "159.0.8154.6",
+  "target": {
+    "djangoReadyMs": 8000,
+    "djangoCeilingMs": 15000,
+    "djangoSurvivingMs": 10000,
+    "sevenThousandFilesPaintMs": 500,
+    "interactionFps": 60,
+    "jsGzipBytes": 700000
+  },
+  "medianReadyMs": 3164.989013671875,
+  "medianPaintMs": 89.29999995231628,
+  "samples": [
+    {
+      "listenMs": 3566.96923828125,
+      "readyMs": 3690.80029296875,
+      "paintMs": 98.90000003576279,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98904,
+      "survivingReadyMs": 3779.50048828125,
+      "sourceReadyMs": 4578.700439453125,
+      "authorReadyMs": 4612.400390625
+    },
+    {
+      "listenMs": 3392.6708984375,
+      "readyMs": 3511.41796875,
+      "paintMs": 87.09999996423721,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98904,
+      "survivingReadyMs": 3594.81787109375,
+      "sourceReadyMs": 4393.617919921875,
+      "authorReadyMs": 4427.81787109375
+    },
+    {
+      "listenMs": 3057.0400390625,
+      "readyMs": 3164.989013671875,
+      "paintMs": 89.5,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98904,
+      "survivingReadyMs": 3233.989013671875,
+      "sourceReadyMs": 4033.089111328125,
+      "authorReadyMs": 4067.089111328125
+    },
+    {
+      "listenMs": 2968.873779296875,
+      "readyMs": 3075.323974609375,
+      "paintMs": 87.30000001192093,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98904,
+      "survivingReadyMs": 3160.1240234375,
+      "sourceReadyMs": 3959.323974609375,
+      "authorReadyMs": 3993.02392578125
+    },
+    {
+      "listenMs": 2965.664306640625,
+      "readyMs": 3075.601806640625,
+      "paintMs": 89.29999995231628,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98904,
+      "survivingReadyMs": 3158.001708984375,
+      "sourceReadyMs": 3956.3017578125,
+      "authorReadyMs": 3991.20166015625
+    }
+  ],
+  "medianSurvivingReadyMs": 3233.989013671875,
+  "medianSourceReadyMs": 4033.089111328125,
+  "medianAuthorReadyMs": 4067.089111328125
+}

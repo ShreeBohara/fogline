@@ -105,6 +105,8 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
 /// Starts a git invocation with the pinned environment and configuration.
 ///
 /// - `GIT_OPTIONAL_LOCKS=0`: never write to the repository just to read it.
+/// - An empty `core.fsmonitor` disables the built-in monitor. Git 2.25
+///   interprets even "false" as a hook name, so give it no program name.
 /// - `GIT_TERMINAL_PROMPT=0`: fail instead of asking for input.
 /// - `LC_ALL=C`: messages and sorting do not depend on the user's locale.
 /// - `core.quotepath=false`, `i18n.logOutputEncoding=UTF-8`: paths and
@@ -144,6 +146,7 @@ pub fn command() -> Command {
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_ATTR_NOSYSTEM", "1")
         .env("LC_ALL", "C")
+        .args(["-c", "core.fsmonitor="])
         .args(["-c", "core.quotepath=false"])
         .args(["-c", "i18n.logOutputEncoding=UTF-8"])
         .args(["-c", "core.attributesFile=/dev/null"])
@@ -343,6 +346,8 @@ mod tests {
             args,
             [
                 "-c",
+                "core.fsmonitor=",
+                "-c",
                 "core.quotepath=false",
                 "-c",
                 "i18n.logOutputEncoding=UTF-8",
@@ -377,6 +382,21 @@ mod tests {
         let output =
             output_in(&here, &["rev-parse", "--verify", "--quiet", "no-such-ref"]).unwrap();
         assert!(!output.status.success());
+    }
+
+    #[test]
+    fn scanner_overrides_both_kinds_of_repository_file_monitor() {
+        let fixture = fogline_testkit::f1::build().unwrap();
+        for setting in ["fixture-file-monitor", "true"] {
+            fixture.git(["config", "core.fsmonitor", setting]).unwrap();
+            let before = fixture.snapshot().unwrap();
+            let repo = crate::repo::discover(&fixture.path()).unwrap();
+            assert!(!crate::files::list(&repo).unwrap().entries.is_empty());
+            let args = ["config", "--get", "core.fsmonitor"];
+            let effective = succeeded(&args, output_in(&repo.root, &args).unwrap()).unwrap();
+            assert_eq!(effective.stdout, b"\n");
+            assert_eq!(fixture.snapshot().unwrap(), before);
+        }
     }
 
     #[test]

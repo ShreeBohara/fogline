@@ -1,13 +1,16 @@
-export type Layer = "surviving" | "share" | "churn";
+export type Layer = "fog" | "risk" | "ownership" | "surviving" | "share" | "churn";
 
 const shareRamp = ["#e7edcf", "#c3dca9", "#8dbb91", "#589a85", "#327779", "#195a69", "#123c51"];
 
 export const ramps = {
+  fog: ["#596b70", "#748589", "#93a29d", "#adbdac", "#c4cfac", "#dfdfb6", "#f3edca"],
+  risk: ["#ebe9d5", "#ddd7b7", "#cfbf99", "#c4a17d", "#b18167", "#925c53", "#713e43"],
+  ownership: ["#eceddf", "#cddbd3", "#abc5c1", "#8aafaf", "#729395", "#557679", "#38585d"],
   surviving: shareRamp,
   share: shareRamp,
   churn: ["#fbebcd", "#f4d69f", "#e9b977", "#d8945f", "#b86f53", "#944c4e", "#63384b"],
 };
-export const missingColor = "#969ba5";
+export const missingColor = "#caccce";
 
 export function rgb(hex: string): readonly [number, number, number] {
   const color = Number.parseInt(hex.slice(1), 16);

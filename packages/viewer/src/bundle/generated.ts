@@ -62,6 +62,17 @@ export interface Options {
   history: string;
   live_origins?: boolean;
   renames: string;
+  source?: boolean;
+  structure?: boolean;
+}
+
+export interface Region {
+  agent_lines?: number;
+  edit_at: number | null;
+  human_lines: number;
+  months: number[];
+  review_at: number | null;
+  top_commits: number;
 }
 
 export interface Repo {
@@ -93,6 +104,7 @@ export interface Timeline {
   bucket: string;
   commits: number[];
   commits_agent: number[];
+  regions?: Region[];
   t: string[];
 }
 

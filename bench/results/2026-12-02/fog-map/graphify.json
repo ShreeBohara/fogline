@@ -1,0 +1,46 @@
+{
+  "scenario": "repository",
+  "commit": "f51d46c63d6280a5906277b29b118dc2dd119991",
+  "platform": "darwin arm64",
+  "chromium": "159.0.8154.6",
+  "target": {
+    "djangoReadyMs": 8000,
+    "djangoCeilingMs": 15000,
+    "djangoSurvivingMs": 10000,
+    "sevenThousandFilesPaintMs": 500,
+    "interactionFps": 60,
+    "jsGzipBytes": 700000
+  },
+  "medianReadyMs": 650.1416015625,
+  "medianPaintMs": 71.19999998807907,
+  "samples": [
+    {
+      "listenMs": 565.732421875,
+      "readyMs": 650.1416015625,
+      "paintMs": 71.19999998807907,
+      "cells": 136,
+      "inputFiles": 1272,
+      "jsGzipBytes": 93124,
+      "survivingReadyMs": 2328.041748046875
+    },
+    {
+      "listenMs": 589.9736328125,
+      "readyMs": 664.114501953125,
+      "paintMs": 56.89999997615814,
+      "cells": 136,
+      "inputFiles": 1272,
+      "jsGzipBytes": 93124,
+      "survivingReadyMs": 2314.514404296875
+    },
+    {
+      "listenMs": 522.52294921875,
+      "readyMs": 600.25634765625,
+      "paintMs": 74.5,
+      "cells": 136,
+      "inputFiles": 1272,
+      "jsGzipBytes": 93124,
+      "survivingReadyMs": 2247.25634765625
+    }
+  ],
+  "medianSurvivingReadyMs": 2314.514404296875
+}

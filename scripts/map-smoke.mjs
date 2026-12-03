@@ -1,9 +1,9 @@
 // Compare the embedded site served by a real CLI process with its static
 // export. The URL remains in memory. Both invocations scan committed files.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -43,7 +43,9 @@ try {
       const paths = [
         "",
         ...assets.map((name) => `assets/${name}`),
-        ...["files", "manifest", "timeline", "run"].map((name) => `bundle/${name}.json`),
+        ...["files", "manifest", "timeline", "run", "structure"].map(
+          (name) => `bundle/${name}.json`,
+        ),
       ];
       for (const path of paths) {
         const dest = new URL(path, url);
@@ -59,7 +61,12 @@ try {
         assert.equal(head.headers.get("content-length"), String(body.length));
         assert.equal((await head.arrayBuffer()).byteLength, 0);
         if (path === "bundle/run.json") assert.equal(JSON.parse(body).processes, 0);
-        else assert(body.equals(await readFile(join(out, path || "index.html"))), path);
+        else if (path === "bundle/manifest.json") {
+          const live = JSON.parse(body);
+          assert.equal(live.options.source, true);
+          delete live.options.source;
+          assert.deepEqual(live, JSON.parse(await readFile(join(out, path))));
+        } else assert(body.equals(await readFile(join(out, path || "index.html"))), path);
       }
     } finally {
       clearTimeout(timeout);
@@ -71,14 +78,158 @@ try {
   // the browser asks. Two clients can request the same calculation at once.
   const fixture = join(scratch, "fixture");
   makeFixture(fixture);
+  const sampleOrigin = execFileSync("git", ["-C", fixture, "rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+  const nestedLine = "export const privateNestedFlag = 813947;";
+  await mkdir(join(fixture, "zz", "nested"), { recursive: true });
+  await writeFile(join(fixture, "zz", "nested", "private.js"), `${nestedLine}\n`);
+  execFileSync("git", ["-C", fixture, "add", "--", "zz/nested/private.js"]);
+  execFileSync("git", [
+    "-C",
+    fixture,
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=private@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "--quiet",
+    "-m",
+    "add nested text",
+  ]);
+  const headId = execFileSync("git", ["-C", fixture, "rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+  const attribution = join(scratch, "trace.json");
+  const traceSecret = "private-trace-metadata-must-stay-local";
+  const trace = {
+    version: "0.1.0",
+    id: "fixture-trace",
+    timestamp: "2026-01-01T00:00:00Z",
+    vcs: { type: "git", revision: headId },
+    metadata: { private: traceSecret },
+    files: [
+      {
+        path: "sample.js",
+        conversations: [
+          {
+            contributor: { type: "human" },
+            ranges: [
+              { start_line: 1, end_line: 1 },
+              { start_line: 2, end_line: 2, contributor: { type: "unknown" } },
+            ],
+          },
+        ],
+      },
+      {
+        path: "zz/nested/private.js",
+        conversations: [
+          { contributor: { type: "human" }, ranges: [{ start_line: 1, end_line: 1 }] },
+        ],
+      },
+    ],
+  };
+  const invalidSite = join(scratch, "invalid-site");
+  const traceExport = ["export", fixture, "--agent-trace", attribution, "--out", invalidSite];
+  function rejectsTrace(args, status, reason) {
+    const result = spawnSync(binary, args, { encoding: "utf8" });
+    assert.equal(result.status, status);
+    assert.match(result.stderr, reason);
+    assert(!result.stderr.includes(traceSecret));
+  }
+  const unpinned = { ...trace, vcs: { type: "git", revision: "f".repeat(40) } };
+  await writeFile(attribution, JSON.stringify(unpinned));
+  rejectsTrace(traceExport, 2, /reachable ancestor/);
+  const badRange = structuredClone(trace);
+  badRange.files[0].conversations[0].ranges[0].end_line = 100;
+  await writeFile(attribution, JSON.stringify(badRange));
+  rejectsTrace(traceExport, 1, /range is outside the pinned file/);
+  await writeFile(attribution, JSON.stringify(trace));
+  rejectsTrace([...traceExport, "--history", "none"], 2, /requires history/);
+  assert(!(await readdir(scratch)).includes("invalid-site"));
+  const note =
+    "sample.js\n  0123456 1-2\nzz/nested/private.js\n  h_0123456789abcd 1\n---\n" +
+    JSON.stringify({
+      schema_version: "authorship/3.0.0",
+      base_commit_sha: headId,
+      prompts: { "0123456": {} },
+      humans: { h_0123456789abcd: {} },
+    });
+  const addNote = [
+    "-C",
+    fixture,
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.invalid",
+    "notes",
+    "--ref=refs/notes/ai",
+    "add",
+    "-f",
+    "-m",
+  ];
+  execFileSync("git", [...addNote, note.replace("authorship/3.0.0", "authorship/99.0.0"), headId]);
+  const skipped = join(scratch, "skipped-note");
+  const fallback = spawnSync(
+    binary,
+    ["export", fixture, "--agent-trace", attribution, "--include-source", "--out", skipped],
+    { encoding: "utf8" },
+  );
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.equal(fallback.stderr.match(/skipped Git AI note/g)?.length, 1);
+  assert(fallback.stderr.includes(headId));
+  const skippedTimeline = JSON.parse(await readFile(join(skipped, "bundle", "timeline.json")));
+  assert.equal(skippedTimeline.regions[0].human_lines, 1);
+  assert.equal(skippedTimeline.regions[0].agent_lines, undefined);
+  const skippedSource = JSON.parse(await readFile(join(skipped, "bundle", "source", "0.json")));
+  assert.equal(skippedSource.ranges[0].evidence, "agent-trace");
+  execFileSync("git", [...addNote, note, headId], { stdio: "pipe" });
   const exported = join(scratch, "complete");
-  execFileSync(binary, ["export", fixture, "--out", exported]);
+  execFileSync(binary, ["export", fixture, "--agent-trace", attribution, "--out", exported]);
   const saved = JSON.parse(await readFile(join(exported, "bundle", "files.json")));
-  assert.deepEqual(saved.surviving_agent, [0]);
-  assert.deepEqual(saved.surviving_automation, [0]);
-  const child = spawn(binary, ["open", fixture, "--json", "--no-browser"], {
-    stdio: ["ignore", "pipe", "ignore"],
-  });
+  assert.deepEqual(saved.surviving_agent, [0, 0]);
+  assert.deepEqual(saved.surviving_automation, [0, 0]);
+  assert(
+    !(await readdir(join(exported, "bundle"))).includes("source"),
+    "default export omits source",
+  );
+  const sourceLines = (await readFile(join(fixture, "sample.js"), "utf8")).trimEnd().split("\n");
+  sourceLines.push(nestedLine, traceSecret);
+  const timeline = JSON.parse(await readFile(join(exported, "bundle", "timeline.json")));
+  assert.equal(timeline.regions[0].agent_lines, 1);
+  assert.equal(timeline.regions[0].human_lines, 0);
+  assert.equal(timeline.regions[1].human_lines, 1);
+  // Inspect every published file, including nested directories and assets.
+  async function audit(dir) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await audit(path);
+        continue;
+      }
+      const contents = await readFile(path);
+      for (const line of sourceLines) assert(!contents.includes(line), `source leaked in ${path}`);
+    }
+  }
+  await audit(exported);
+  const included = join(scratch, "with-source");
+  execFileSync(
+    binary,
+    ["export", fixture, "--agent-trace", attribution, "--include-source", "--out", included],
+    {
+      stdio: "pipe",
+    },
+  );
+  const sourceFile = await readFile(join(included, "bundle", "source", "0.json"));
+  const child = spawn(
+    binary,
+    ["open", fixture, "--agent-trace", attribution, "--json", "--no-browser"],
+    {
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  );
   const closed = once(child, "close");
   const timeout = setTimeout(() => child.kill(), 15000);
   try {
@@ -89,6 +240,7 @@ try {
     const dest = new URL("bundle/surviving.json", url);
     const manifest = await (await fetch(new URL("bundle/manifest.json", url))).json();
     assert.equal(manifest.options.live_origins, true);
+    await writeFile(attribution, "replaced after opening");
     execFileSync("git", ["-C", fixture, "rm", "--quiet", "sample.js"]);
     execFileSync("git", [
       "-C",
@@ -104,6 +256,37 @@ try {
       "-m",
       "remove file",
     ]);
+    const sourceUrl = new URL("bundle/source/0.json", url);
+    assert.equal((await fetch(sourceUrl, { method: "POST" })).status, 405);
+    for (const name of ["2.json", "-1.json", "00.json", "sample.js", "%2e%2e%2fconfig"]) {
+      assert.equal((await fetch(new URL(`bundle/source/${name}`, url))).status, 404);
+    }
+    assert.equal((await fetch(new URL("/bundle/source/0.json", url))).status, 404);
+    const sourceResponse = await fetch(sourceUrl);
+    assert.equal(sourceResponse.status, 200);
+    assert.deepEqual(Buffer.from(await sourceResponse.arrayBuffer()), sourceFile);
+    const first = JSON.parse(sourceFile);
+    assert.equal(first.head, manifest.repo.head.sha);
+    assert.equal(first.id, 0);
+    assert.equal(first.ranges[0].commit, sampleOrigin);
+    assert.deepEqual(
+      first.ranges.map(({ class: kind, evidence }) => [kind, evidence]),
+      [
+        ["unknown", "conflicting-records"],
+        ["agent-attributed", "git-ai"],
+      ],
+    );
+    const nested = await (await fetch(new URL("bundle/source/1.json", url))).json();
+    assert.equal(nested.head, manifest.repo.head.sha);
+    assert.equal(nested.id, 1);
+    assert.equal(nested.ranges[0].evidence, "both-records");
+    assert.equal(nested.ranges[0].class, "human");
+    assert.equal(nested.text, `${nestedLine}\n`);
+    assert.deepEqual(
+      nested,
+      JSON.parse(await readFile(join(included, "bundle", "source", "1.json"))),
+    );
+
     assert.equal((await fetch(dest, { method: "POST" })).status, 405);
     const results = await Promise.all([fetch(dest), fetch(dest)]);
     for (const response of results) {

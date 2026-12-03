@@ -1,4 +1,61 @@
 {
+  "$defs": {
+    "Region": {
+      "properties": {
+        "agent_lines": {
+          "description": "Lines explicitly described as AI by those records. Absent from earlier maps.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edit_at": {
+          "description": "Latest eligible non-merge unsigned edit replacing text (both adds and deletes).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "human_lines": {
+          "description": "Lines explicitly described as human by the resolved records at HEAD.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "months": {
+          "description": "Triples: month index, additions, agent-attributed additions.",
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "review_at": {
+          "description": "Latest eligible text change with a distinct reviewer in its trailing entries.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "top_commits": {
+          "description": "Largest number of distinct changing commits by one known email.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "human_lines",
+        "edit_at",
+        "review_at",
+        "top_commits",
+        "months"
+      ],
+      "type": "object"
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "`timeline.json`: what each month added up to, for the sparkline in the\nviewer's header. Columns of equal length again.",
   "properties": {
@@ -36,6 +93,13 @@
         "format": "uint64",
         "minimum": 0,
         "type": "integer"
+      },
+      "type": "array"
+    },
+    "regions": {
+      "description": "Per-file history inputs in files.json order. Absent from earlier maps.",
+      "items": {
+        "$ref": "#/$defs/Region"
       },
       "type": "array"
     },

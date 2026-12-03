@@ -16,6 +16,7 @@ fn entry(path: &str, lines: i64) -> FileEntry {
     FileEntry {
         path: path.to_owned(),
         raw_path: None,
+        blob_id: String::new(),
         bytes: 100,
         lines,
         language: None,

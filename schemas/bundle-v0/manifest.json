@@ -84,6 +84,14 @@
         "renames": {
           "description": "How alike a deleted file and an added file have to be to count as\none renamed file.",
           "type": "string"
+        },
+        "source": {
+          "description": "Source sidecars are available locally or through an explicit export.",
+          "type": "boolean"
+        },
+        "structure": {
+          "description": "The structure sidecar contains parser-derived symbols and import edges.",
+          "type": "boolean"
         }
       },
       "required": [

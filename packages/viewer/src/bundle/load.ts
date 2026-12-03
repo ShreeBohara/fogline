@@ -116,7 +116,7 @@ export async function loadBundle(bundleUrl: URL, signal?: AbortSignal): Promise<
     const [files, timeline] = await Promise.all([read(manifest.files), read(manifest.timeline)]);
     if (!isFiles(files, manifest.totals.files))
       throw Error("files.json has invalid values or inconsistent column lengths.");
-    if (!isTimeline(timeline))
+    if (!isTimeline(timeline, files))
       throw Error("timeline.json has invalid values or inconsistent column lengths.");
     return { kind: "ready", bundle: { manifest, files, timeline } };
   } catch (error) {

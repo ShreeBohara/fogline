@@ -1,0 +1,76 @@
+{
+  "scenario": "django",
+  "commit": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+  "platform": "darwin arm64",
+  "chromium": "159.0.8154.6",
+  "target": {
+    "djangoReadyMs": 8000,
+    "djangoCeilingMs": 15000,
+    "djangoSurvivingMs": 10000,
+    "sevenThousandFilesPaintMs": 500,
+    "interactionFps": 60,
+    "jsGzipBytes": 700000
+  },
+  "medianReadyMs": 3798.99755859375,
+  "medianPaintMs": 99.69999998807907,
+  "samples": [
+    {
+      "listenMs": 5883.32861328125,
+      "readyMs": 5998.5498046875,
+      "paintMs": 100.60000002384186,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98820,
+      "survivingReadyMs": 6096.749755859375,
+      "sourceReadyMs": 6894.649658203125,
+      "authorReadyMs": 6930.0498046875
+    },
+    {
+      "listenMs": 4000.9296875,
+      "readyMs": 4106.96923828125,
+      "paintMs": 83.89999997615814,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98820,
+      "survivingReadyMs": 4193.26904296875,
+      "sourceReadyMs": 4993.26904296875,
+      "authorReadyMs": 5026.569091796875
+    },
+    {
+      "listenMs": 3683.220703125,
+      "readyMs": 3798.99755859375,
+      "paintMs": 102.60000002384186,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98820,
+      "survivingReadyMs": 3897.3974609375,
+      "sourceReadyMs": 4695.197509765625,
+      "authorReadyMs": 4728.297607421875
+    },
+    {
+      "listenMs": 3278.3984375,
+      "readyMs": 3394.219482421875,
+      "paintMs": 99.69999998807907,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98820,
+      "survivingReadyMs": 3489.619384765625,
+      "sourceReadyMs": 4289.219482421875,
+      "authorReadyMs": 4322.51953125
+    },
+    {
+      "listenMs": 3271.130126953125,
+      "readyMs": 3372.94189453125,
+      "paintMs": 86.60000002384186,
+      "cells": 325,
+      "inputFiles": 7102,
+      "jsGzipBytes": 98820,
+      "survivingReadyMs": 3446.44189453125,
+      "sourceReadyMs": 4246.44189453125,
+      "authorReadyMs": 4279.5419921875
+    }
+  ],
+  "medianSurvivingReadyMs": 3897.3974609375,
+  "medianSourceReadyMs": 4695.197509765625,
+  "medianAuthorReadyMs": 4728.297607421875
+}

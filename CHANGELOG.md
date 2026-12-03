@@ -4,9 +4,19 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Fixed
+
+- Scans disable Git filesystem monitors and exclude boundary snapshots from shallow history totals. Edited renames retain their origins in large moves. Unreadable optional attribution notes produce a warning, and deeply nested inline Rust modules no longer trigger repeated ancestor walks.
+
 ### Added
 
-- `fogline who FILE --repo DIR` reports a text file’s line origins and local attribution records, aggregate ownership, co-change and age. Pass `--agent-trace FILE.json` to include a trace for HEAD or an origin commit. [File report semantics](docs/specs/phase-2.md#follow-on--explain-one-file)
+- The repository atlas opens on evidence of human engagement. Enter a folder, follow a ranked file, or press / to find a symbol and read its pinned source. Copying the URL preserves the folder, camera, layer, file, line and historical month. [Map guide](docs/ui.md)
+- The map hides generated and vendored files initially, including generated tree-sitter parsers. The guide can include them. Structural search and import links cover TypeScript/JavaScript, Python, Go, Rust and Java. [Structure](docs/specs/structure.md)
+- Monthly playback shows how the share of agent-attributed additions changed on the paths present at the pinned revision. The evidence and risk layers share a documented model. [Model card](docs/evidence-model.md)
+- Build a ten-repository static [gallery](bench/showcase/README.md) or a [comparison](bench/compare/README.md) of two revisions, with source-free maps at both endpoints.
+- `fogline export --include-source` opts into shipping source and per-line attribution. Default exports contain map facts, symbol names and import references. [Phase 4 spec](docs/specs/phase-4.md)
+
+- `fogline who FILE --repo DIR` reports a text file’s line origins and local attribution records, aggregate ownership, co-change and age. JSON is the default. Terminal and Markdown formats display the line ranges and file history for reading or sharing. The [Claude Code skill](.claude/skills/fogline/SKILL.md) uses these local CLI commands. Pass `--agent-trace FILE.json` to include a trace for HEAD or an origin commit. [File report semantics](docs/specs/phase-2.md#follow-on--explain-one-file)
 
 - The map traces current text lines to their origin commits. Key 3 shows their agent-attributed share, with bot and unsigned counts in file details. Local maps load these counts after opening. Static exports include the counts in the bundle. [Phase 2 spec](docs/specs/phase-2.md)
 

@@ -153,6 +153,10 @@ test("packs the launcher and all five platform packages", { skip: ON_WINDOWS }, 
     assert.ok(isExecutable(binary), `${binary} should be executable`);
     assert.ok(fs.existsSync(path.join(folder, "README.md")));
     assert.ok(fs.existsSync(path.join(folder, "LICENSE")));
+    assert.deepEqual(
+      fs.readFileSync(path.join(folder, "PARSER-NOTICES.txt")),
+      fs.readFileSync(path.join(ROOT, "PARSER-NOTICES.txt")),
+    );
   }
 
   const launcher = path.join(out, "launcher", "fogline");

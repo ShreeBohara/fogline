@@ -68,6 +68,8 @@ export function isManifest(x: unknown): x is Manifest {
     typeof x.options.renames === "string" &&
     (x.options.history === "all" || x.options.history === "none") &&
     (x.options.live_origins === undefined || typeof x.options.live_origins === "boolean") &&
+    (x.options.source === undefined || typeof x.options.source === "boolean") &&
+    (x.options.structure === undefined || typeof x.options.structure === "boolean") &&
     record(x.totals) &&
     [
       "added",
@@ -127,11 +129,44 @@ export function isSurvivingColumns(x: unknown, lines: number[]): x is SurvivingC
   }
   return true;
 }
-export function isTimeline(x: unknown): x is Timeline {
+export function isTimeline(x: unknown, files?: Files): x is Timeline {
   if (!record(x) || x.bucket !== "month" || !strings(x.t)) return false;
   for (const key of ["commits", "commits_agent", "added", "added_agent"]) {
     const col = x[key];
     if (!Array.isArray(col) || col.length !== x.t.length || !col.every(count)) return false;
+  }
+  if (x.regions !== undefined) {
+    if (!files || !Array.isArray(x.regions) || x.regions.length !== files.n) return false;
+    const months = x.t.length;
+    for (const [i, r] of x.regions.entries()) {
+      if (
+        !record(r) ||
+        !count(r.human_lines) ||
+        (r.agent_lines !== undefined && !count(r.agent_lines)) ||
+        Number(r.human_lines) + Number(r.agent_lines ?? 0) > Math.max(0, files.lines[i] ?? 0) ||
+        !count(r.top_commits) ||
+        Number(r.top_commits) > (files.commits[i] ?? 0) ||
+        !(r.edit_at === null || integer(r.edit_at)) ||
+        !(r.review_at === null || integer(r.review_at)) ||
+        !Array.isArray(r.months) ||
+        r.months.length % 3
+      )
+        return false;
+      let previous = -1;
+      for (let j = 0; j < r.months.length; j += 3) {
+        const [m, added, agent] = [r.months[j], r.months[j + 1], r.months[j + 2]];
+        if (
+          !count(m) ||
+          m <= previous ||
+          m >= months ||
+          !count(added) ||
+          !count(agent) ||
+          agent > added
+        )
+          return false;
+        previous = m;
+      }
+    }
   }
   return true;
 }

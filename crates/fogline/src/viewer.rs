@@ -1,4 +1,4 @@
-//! Serve one immutable snapshot, entirely from memory. Static exports reuse
+//! Serve one immutable snapshot from memory and its pinned Git objects. Static exports reuse
 //! this same build-time list so both modes load identical relative URLs.
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -15,6 +15,7 @@ use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode, header};
 use hyper_util::rt::TokioIo;
 
+use crate::source::SourceReader;
 use crate::{EXIT_FAILURE, Failure};
 
 pub const ASSETS: &[(&str, &str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/viewer_assets.rs"));
@@ -31,13 +32,13 @@ pub fn require_assets() -> Result<(), Failure> {
 /// A line trace owns the pinned scan inputs and runs once, on first request.
 pub type Trace = Box<dyn FnOnce() -> Result<Vec<u8>, String> + Send>;
 
-struct LiveLines {
+struct LazyJson {
     start: Arc<tokio::sync::Notify>,
     result: tokio::sync::watch::Receiver<Option<Bytes>>,
 }
 
-impl LiveLines {
-    fn new(trace: Trace) -> Self {
+impl LazyJson {
+    fn new(label: &'static str, trace: Trace) -> Self {
         let start = Arc::new(tokio::sync::Notify::new());
         let requested = Arc::clone(&start);
         let (sender, result) = tokio::sync::watch::channel(None);
@@ -47,8 +48,8 @@ impl LiveLines {
                 Ok(Ok(bytes)) => {
                     sender.send_replace(Some(Bytes::from(bytes)));
                 }
-                Ok(Err(err)) => eprintln!("fogline: could not trace current lines: {err}"),
-                Err(err) => eprintln!("fogline: line tracing worker failed: {err}"),
+                Ok(Err(err)) => eprintln!("fogline: could not read {label}: {err}"),
+                Err(err) => eprintln!("fogline: {label} worker failed: {err}"),
             }
             // Dropping the sender also wakes waiting clients on an error.
         });
@@ -62,14 +63,23 @@ impl LiveLines {
     }
 }
 
+pub struct Data {
+    pub trace: Option<Trace>,
+    pub structure: Trace,
+    pub source: SourceReader,
+}
+
 struct Site {
-    live: Option<LiveLines>,
+    live: Option<LazyJson>,
+    structure: LazyJson,
+    source: Arc<SourceReader>,
+    readers: Arc<tokio::sync::Semaphore>,
     hosts: [String; 2],
     prefix: String,
     files: HashMap<&'static str, (&'static str, Bytes)>,
 }
 impl Site {
-    fn new(bundle: Bundle, run: Vec<u8>, trace: Option<Trace>, port: u16) -> Result<Self, Failure> {
+    fn new(bundle: Bundle, run: Vec<u8>, data: Data, port: u16) -> Result<Self, Failure> {
         let mut random = [0; 16];
         getrandom::fill(&mut random)
             .map_err(|err| failed(format!("could not create a private map URL: {err}")))?;
@@ -88,7 +98,10 @@ impl Site {
             files.insert(name, ("application/json", Bytes::from(data)));
         }
         Ok(Self {
-            live: trace.map(LiveLines::new),
+            live: data.trace.map(|run| LazyJson::new("surviving lines", run)),
+            structure: LazyJson::new("code structure", data.structure),
+            source: Arc::new(data.source),
+            readers: Arc::new(tokio::sync::Semaphore::new(4)),
             hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
             prefix,
             files,
@@ -111,12 +124,22 @@ async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
         .header(header::CONTENT_SECURITY_POLICY, CSP)
         .header(header::REFERRER_POLICY, "no-referrer");
     let path = request.uri().path().strip_prefix(&site.prefix);
-    let live = path == Some("bundle/surviving.json") && site.live.is_some();
+    let live = match path {
+        Some("bundle/surviving.json") => site.live.as_ref(),
+        Some("bundle/structure.json") => Some(&site.structure),
+        _ => None,
+    };
+    let source_id = path
+        .and_then(|path| path.strip_prefix("bundle/source/"))
+        .and_then(|name| name.strip_suffix(".json"))
+        .filter(|id| *id == "0" || (!id.starts_with('0') && id.bytes().all(|c| c.is_ascii_digit())))
+        .and_then(|s| s.parse::<usize>().ok())
+        .filter(|&i| i < site.source.len());
     let file = path.and_then(|name| site.files.get(name));
     let method = request.method();
     let (status, body) = if !allowed {
         (StatusCode::FORBIDDEN, Body::default())
-    } else if !live && file.is_none() {
+    } else if live.is_none() && file.is_none() && source_id.is_none() {
         (StatusCode::NOT_FOUND, Body::default())
     } else if method != Method::GET && method != Method::HEAD {
         response = response.header(header::ALLOW, "GET, HEAD");
@@ -124,8 +147,22 @@ async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
     } else {
         let content = if let Some((mime, bytes)) = file {
             Some((*mime, bytes.clone()))
-        } else if let Some(lines) = &site.live {
-            lines.get().await.map(|bytes| ("application/json", bytes))
+        } else if let Some(data) = live {
+            data.get().await.map(|bytes| ("application/json", bytes))
+        } else if let Some(i) = source_id {
+            let reader = Arc::clone(&site.source);
+            let permit = Arc::clone(&site.readers)
+                .acquire_owned()
+                .await
+                .expect("open reader pool");
+            tokio::task::spawn_blocking(move || {
+                let _permit = permit;
+                reader.read(i)
+            })
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .map(|bytes| ("application/json", Bytes::from(bytes)))
         } else {
             None
         };
@@ -154,7 +191,7 @@ async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
 pub fn serve(
     bundle: Bundle,
     run: Vec<u8>,
-    trace: Option<Trace>,
+    data: Data,
     port: u16,
     no_browser: bool,
     json: bool,
@@ -172,7 +209,7 @@ pub fn serve(
                 ))
             })?;
         let port = listener.local_addr().map_err(failed)?.port();
-        let site = Arc::new(Site::new(bundle, run, trace, port)?);
+        let site = Arc::new(Site::new(bundle, run, data, port)?);
         let url = format!("http://{}{}", site.hosts[0], site.prefix);
         if json {
             writeln!(io::stdout().lock(), "{}", serde_json::json!({"url":url})).map_err(failed)?;

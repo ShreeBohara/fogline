@@ -107,7 +107,14 @@ pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
     publish(dir, |stage| write_bundle(stage, bundle, run))
 }
 
-pub fn write_export(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
+pub fn write_export(
+    dir: &Path,
+    bundle: &Bundle,
+    run: &[u8],
+    structure: &[u8],
+    source: Option<&crate::source::SourceReader>,
+    jobs: usize,
+) -> Result<(), Failure> {
     publish(dir, |stage| {
         for &(name, _, bytes) in crate::viewer::ASSETS {
             let target = stage.join(name);
@@ -118,7 +125,12 @@ pub fn write_export(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failu
         }
         let data = stage.join("bundle");
         fs::create_dir(&data)?;
-        write_bundle(&data, bundle, run)
+        write_bundle(&data, bundle, run)?;
+        fs::write(data.join("structure.json"), structure)?;
+        if let Some(source) = source {
+            source.write_all(&data.join("source"), jobs)?;
+        }
+        Ok(())
     })
 }
 

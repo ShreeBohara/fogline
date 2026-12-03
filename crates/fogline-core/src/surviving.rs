@@ -13,6 +13,8 @@ use crate::repo::Repository;
 pub enum Error {
     #[error(transparent)]
     Replay(#[from] origins::Error),
+    #[error("surviving-line totals require complete history")]
+    ShallowHistory,
     #[error("line origins disagree with the pinned history or file listing")]
     InconsistentSnapshot,
 }
@@ -24,19 +26,85 @@ pub fn count(
     files: &Files,
     history: &History,
 ) -> Result<SurvivingCounts, Error> {
-    let origins = origins::replay(repo, &files.entries)?;
-    let classes: HashMap<_, _> = history
+    count_classes(repo, files, &commit_index(history))
+}
+
+/// The loopback server shares this lookup between its overview and file
+/// reader. It can discard complete commit messages and author identities.
+pub struct OriginCommit {
+    pub class: Class,
+    pub shallow_boundary: bool,
+    /// Process-local grouping key. Each file renumbers its authors before
+    /// serialization. This key and the grouping email must never be exported.
+    pub author_group: Option<usize>,
+}
+
+pub type CommitIndex = HashMap<String, OriginCommit>;
+
+pub fn commit_index(history: &History) -> CommitIndex {
+    let mut authors = HashMap::new();
+    history
         .commits
         .iter()
-        .map(|c| (c.id.as_str(), attribution::of(c).class))
-        .collect();
+        .map(|c| {
+            let author_group = c.author_identity().map(|email| {
+                let next = authors.len();
+                *authors.entry(email).or_insert(next)
+            });
+            (
+                c.id.clone(),
+                OriginCommit {
+                    class: attribution::of(c).class,
+                    shallow_boundary: c.shallow_boundary,
+                    author_group: author_group.filter(|_| !c.shallow_boundary),
+                },
+            )
+        })
+        .collect()
+}
+
+pub fn count_classes(
+    repo: &Repository,
+    files: &Files,
+    classes: &CommitIndex,
+) -> Result<SurvivingCounts, Error> {
+    // The two published counts imply that all remaining lines are unsigned.
+    // They cannot represent the lines whose origins lie beyond a boundary.
+    if repo.shallow {
+        return Err(Error::ShallowHistory);
+    }
+    // Every origin is a reachable commit. If all reachable commits have
+    // the same class, its count follows exactly from each HEAD line count.
+    // Keep the full replay for mixed histories and for exact commit queries.
+    if let Some(only) = classes.values().next().map(|c| c.class)
+        && classes.values().all(|c| c.class == only)
+    {
+        let counts_for = |class| {
+            files
+                .entries
+                .iter()
+                .map(|f| {
+                    if only == class {
+                        f.lines.max(0) as u64
+                    } else {
+                        0
+                    }
+                })
+                .collect()
+        };
+        return Ok(SurvivingCounts {
+            surviving_agent: counts_for(Class::AgentAttributed),
+            surviving_automation: counts_for(Class::Automation),
+        });
+    }
+    let origins = origins::replay(repo, &files.entries)?;
     let indexed = origins
         .commits
         .iter()
         .map(|id| {
             classes
                 .get(id.as_str())
-                .copied()
+                .map(|commit| commit.class)
                 .ok_or(Error::InconsistentSnapshot)
         })
         .collect::<Result<Vec<_>, _>>()?;
