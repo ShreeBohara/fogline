@@ -415,6 +415,22 @@ try {
   assert.equal(entries["Bot lines"], "1");
   assert.equal(entries["Unsigned lines"], (lineCount - 2).toLocaleString("en-US"));
 
+  if (images && originalFiles.surviving_agent) {
+    // Capture the checked-in fixture's actual counts, in both themes.
+    scenario = "actual";
+    await page.reload();
+    await survivingButton.waitFor();
+    assert.equal(await survivingButton.getAttribute("aria-pressed"), "true");
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.keyboard.press("0");
+      await frame();
+      await snap(`surviving-${colorScheme}-overview`);
+      await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+      await frame();
+      await snap(`surviving-${colorScheme}-detail`);
+    }
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log(

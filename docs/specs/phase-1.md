@@ -221,7 +221,7 @@ A file's *agent-attributed share* is the added lines from agent-attributed commi
 | `signatures_undercount` | Agents that leave no signature are invisible here. Read commit counts as "at least". | History was read |
 | `added_not_surviving` | The additions layer includes lines later deleted or replaced. | History was read |
 | `merges_have_no_stats` | Historical addition and deletion counts exclude changes made while resolving merges. | The history has a merge commit |
-| `renames_by_similarity` | A file keeps its history through a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break. | History was read |
+| `renames_by_similarity` | Historical file statistics follow a rename that git detects, which it does by similarity. A file that was renamed and heavily edited in one commit counts as a new file. A change made under a file's old name, on a branch that was merged after the rename, can be missing from the file's history. Git versions can pair short files differently when the final line has no line break. | History was read |
 | `shallow_clone` | This clone holds only part of the history. | The clone is shallow |
 | `lossy_paths` | Some paths are not valid UTF-8 and were converted. | Such a path is among the files or in the history |
 | `attributes_from_work_tree` | This git is older than 2.41, so which files count as binary follows the `.gitattributes` in the work tree, not the one in the commit. | The git is older than 2.41 |

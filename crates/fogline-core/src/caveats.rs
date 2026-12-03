@@ -109,7 +109,7 @@ impl Caveat {
                 "Historical addition and deletion counts exclude changes made while resolving merges."
             }
             Caveat::RenamesBySimilarity => {
-                "A file keeps its history through a rename that git detects, which it does by \
+                "Historical file statistics follow a rename that git detects, which it does by \
                  similarity. A file that was renamed and heavily edited in one commit counts as \
                  a new file. A change made under a file's old name, on a branch that was merged \
                  after the rename, can be missing from the file's history. \
