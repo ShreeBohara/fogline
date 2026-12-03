@@ -20,22 +20,22 @@
       "dated_edits_without_unsigned_survivors": 0,
       "with_review_date": 0,
       "ranked": 224,
-      "distinct_priorities": 82,
+      "distinct_priorities": 83,
       "unavailable_with_history_off": 244,
       "sensitivity": [
         {
           "parameter": "edit",
           "value": 0.25,
-          "rho": 0.898564,
+          "rho": 0.941385,
           "top4": 4,
-          "top10": 8
+          "top10": 9
         },
         {
           "parameter": "edit",
           "value": 0.65,
-          "rho": 0.820836,
+          "rho": 0.884668,
           "top4": 4,
-          "top10": 8
+          "top10": 9
         },
         {
           "parameter": "review",
@@ -54,14 +54,14 @@
         {
           "parameter": "halfLifeDays",
           "value": 180,
-          "rho": 0.898825,
+          "rho": 0.941668,
           "top4": 4,
-          "top10": 8
+          "top10": 9
         },
         {
           "parameter": "halfLifeDays",
           "value": 730,
-          "rho": 0.935307,
+          "rho": 0.957841,
           "top4": 4,
           "top10": 9
         }
@@ -82,20 +82,20 @@
       "dated_edits_without_unsigned_survivors": 2,
       "with_review_date": 0,
       "ranked": 1868,
-      "distinct_priorities": 353,
+      "distinct_priorities": 354,
       "unavailable_with_history_off": 1942,
       "sensitivity": [
         {
           "parameter": "edit",
           "value": 0.25,
-          "rho": 0.992435,
+          "rho": 0.992452,
           "top4": 3,
           "top10": 10
         },
         {
           "parameter": "edit",
           "value": 0.65,
-          "rho": 0.986488,
+          "rho": 0.986521,
           "top4": 4,
           "top10": 10
         },
@@ -116,14 +116,14 @@
         {
           "parameter": "halfLifeDays",
           "value": 180,
-          "rho": 0.997342,
+          "rho": 0.997348,
           "top4": 4,
           "top10": 10
         },
         {
           "parameter": "halfLifeDays",
           "value": 730,
-          "rho": 0.995842,
+          "rho": 0.995853,
           "top4": 4,
           "top10": 10
         }

@@ -6,15 +6,15 @@ The renderer lays out visible territories as the camera moves. Small regions can
 
 | Input and browser | Operation | Median draws/s | Worst p95 interval (ms) | Worst p95 CPU (ms) | Rectangles per draw |
 |---|---|---:|---:|---:|---:|
-| 50,000 · Chromium | pan | 60.0 | 18.2 | 0.4 | 220.5 |
-| 50,000 · Chromium | zoom | 60.0 | 18.2 | 0.4 | 211 |
-| 50,000 · Chromium | zoom sweep | 60.0 | 18.3 | 0.7 | 151.433 |
-| 50,000 · Chrome / Metal | pan | 60.0 | 16.8 | 1.0 | 94 |
-| 50,000 · Chrome / Metal | zoom | 60.0 | 17.2 | 1.0 | 90 |
-| 50,000 · Chrome / Metal | zoom sweep | 59.9 | 17.6 | 2.2 | 278 |
-| 7,000 · Chromium | pan | 60.0 | 17.3 | 0.4 | 172.5 |
-| 7,000 · Chromium | zoom | 60.0 | 17.3 | 0.4 | 209.5 |
-| 7,000 · Chromium | zoom sweep | 60.0 | 17.3 | 0.4 | 126.011 |
+| 50,000 · Chromium | pan | 60.1 | 18.0 | 0.6 | 209.5 |
+| 50,000 · Chromium | zoom | 60.0 | 18.2 | 0.5 | 197.5 |
+| 50,000 · Chromium | zoom sweep | 60.0 | 18.2 | 0.6 | 150.833 |
+| 50,000 · Chrome / Metal | pan | 60.0 | 18.2 | 1.0 | 94 |
+| 50,000 · Chrome / Metal | zoom | 60.0 | 18.3 | 1.1 | 90 |
+| 50,000 · Chrome / Metal | zoom sweep | 60.0 | 18.6 | 1.1 | 278 |
+| 7,000 · Chromium | pan | 60.0 | 18.4 | 0.6 | 172.5 |
+| 7,000 · Chromium | zoom | 60.1 | 18.6 | 0.7 | 209.5 |
+| 7,000 · Chromium | zoom sweep | 59.9 | 18.5 | 0.7 | 126.011 |
 
 Draws/s counts production canvas submissions. Interval and synchronous CPU columns use the larger per-run 95th percentile. Monitor presentation timing is outside the probe. For packaged Chromium, rectangle count is the larger per-run average number of Canvas fill calls, including backgrounds and hatching. Canvas acceleration was unverified. Installed Chrome reported Apple M3 Pro through ANGLE Metal. Its rectangle count is the maximum number of GPU instances submitted in one draw. Each raw result also records first-frame timings, number of inputs and drawable cells at startup. [50,000 · Chromium per-run measurements](50000-chromium.json) · [50,000 · Chrome / Metal per-run measurements](50000-metal.json) · [7,000 · Chromium per-run measurements](7000-chromium.json)
 

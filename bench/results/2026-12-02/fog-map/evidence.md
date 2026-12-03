@@ -21,8 +21,8 @@ Each trial changes one default and holds the other two, the repository, structur
 
 | Repository | Ranked / distinct priority scores | ρ with edit 0.25 / 0.65 | ρ with decay 180 / 730 days | Fewest of the default top four retained |
 |---|---:|---:|---:|---:|
-| CodebaseQA | 224 / 82 | 0.899 / 0.821 | 0.899 / 0.935 | 4 |
-| codegraph | 1,868 / 353 | 0.992 / 0.986 | 0.997 / 0.996 | 3 |
+| CodebaseQA | 224 / 83 | 0.941 / 0.885 | 0.942 / 0.958 | 4 |
+| codegraph | 1,868 / 354 | 0.992 / 0.987 | 0.997 / 0.996 | 3 |
 | Graphify | 1,255 / 310 | 0.938 / 0.913 | 0.980 / 0.993 | 3 |
 | Django | 5,006 / 2,527 | 0.979 / 0.966 | 0.991 / 0.993 | 4 |
 
