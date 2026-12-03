@@ -51,7 +51,7 @@ const RENAMES: &str = "M50";
 
 /// The schemas describe each file as the writer serializes it.
 #[cfg(feature = "bundle-schema")]
-pub fn schemas() -> [(&'static str, schemars::Schema); 4] {
+pub fn schemas() -> [(&'static str, schemars::Schema); 6] {
     use schemars::generate::SchemaSettings;
 
     let settings = SchemaSettings::draft2020_12().for_serialize();
@@ -77,7 +77,26 @@ pub fn schemas() -> [(&'static str, schemars::Schema); 4] {
                 .into_generator()
                 .into_root_schema_for::<Timeline>(),
         ),
-        (RUN, settings.into_generator().into_root_schema_for::<Run>()),
+        (
+            RUN,
+            settings
+                .clone()
+                .into_generator()
+                .into_root_schema_for::<Run>(),
+        ),
+        (
+            "structure.json",
+            settings
+                .clone()
+                .into_generator()
+                .into_root_schema_for::<crate::structure::Structure>(),
+        ),
+        (
+            "source.json",
+            settings
+                .into_generator()
+                .into_root_schema_for::<crate::source_document::SourceDocument>(),
+        ),
     ]
 }
 
@@ -95,7 +114,7 @@ pub struct Bundle {
 }
 
 /// The two independent counts in the same sorted file order as the listing.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, serde::Deserialize)]
 pub struct SurvivingCounts {
     pub surviving_agent: Vec<u64>,
     pub surviving_automation: Vec<u64>,
@@ -473,6 +492,10 @@ impl FileColumns {
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Timeline {
+    /// Model that produced each region's optional score.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "bundle-schema", schemars(with = "String"))]
+    pub evidence_model: Option<&'static str>,
     /// Per-file history inputs in files.json order. Absent from earlier maps.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(
@@ -519,6 +542,7 @@ impl Timeline {
         }
 
         let mut timeline = Timeline {
+            evidence_model: regions.as_ref().map(|_| crate::evidence::MODEL),
             regions,
             bucket: "month",
             t: Vec::with_capacity(months.len()),
@@ -547,6 +571,12 @@ impl Timeline {
 /// too. The year is taken to start in March here, so that February, with
 /// its leap day, comes last.
 pub(crate) fn month_of(seconds: i64) -> (i64, u32) {
+    let (year, month, _) = utc_date(seconds);
+    (year, month)
+}
+
+/// Gregorian calendar day for a Unix timestamp in seconds.
+pub fn utc_date(seconds: i64) -> (i64, u32, u32) {
     let days = seconds.div_euclid(86_400);
     // Days since 0000-03-01, the start of an era.
     let days = days + 719_468;
@@ -563,7 +593,8 @@ pub(crate) fn month_of(seconds: i64) -> (i64, u32) {
         month_from_march - 9
     };
     let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month as u32)
+    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+    (year, month as u32, day as u32)
 }
 
 /// `run.json`: how one run went. The only file of the bundle that is

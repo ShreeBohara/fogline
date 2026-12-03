@@ -1,6 +1,8 @@
 //! Source-free outlines and local import edges for one Git tree.
 //! File IDs match the immutable file listing that accompanies the map.
+mod exercises;
 mod parse;
+pub use exercises::{Callable, Expectation, TestCase, callables, test_cases};
 mod resolve;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -18,12 +20,14 @@ use resolve::Resolver;
 const MAX_PARSE_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Structure {
     pub head: String,
     pub files: Vec<FileStructure>,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct FileStructure {
     pub id: usize,
     pub symbols: Vec<Symbol>,
@@ -33,6 +37,7 @@ pub struct FileStructure {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Symbol {
     pub name: String,
     pub kind: &'static str,
@@ -41,6 +46,7 @@ pub struct Symbol {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Import {
     pub line: usize,
     /// Local candidates the resolver can identify. Empty for external or unresolved imports.

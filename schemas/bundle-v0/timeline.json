@@ -39,6 +39,11 @@
             "null"
           ]
         },
+        "score": {
+          "description": "Evidence model v2 score before device-local exercises. Older maps omit it.",
+          "format": "double",
+          "type": "number"
+        },
         "top_commits": {
           "description": "Largest number of distinct changing commits by one known email.",
           "format": "uint64",
@@ -95,6 +100,10 @@
         "type": "integer"
       },
       "type": "array"
+    },
+    "evidence_model": {
+      "description": "Model that produced each region's optional score.",
+      "type": "string"
     },
     "regions": {
       "description": "Per-file history inputs in files.json order. Absent from earlier maps.",

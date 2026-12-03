@@ -14,6 +14,10 @@ use crate::records::{self, Contributor};
 #[derive(Debug, Default, Serialize)]
 #[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Region {
+    /// Evidence model v2 score before device-local exercises. Older maps omit it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "bundle-schema", schemars(with = "f64"))]
+    pub score: Option<f64>,
     /// Lines explicitly described as human by the resolved records at HEAD.
     pub human_lines: u64,
     /// Lines explicitly described as AI by those records. Absent from earlier maps.
@@ -27,6 +31,33 @@ pub struct Region {
     pub top_commits: u64,
     /// Triples: month index, additions, agent-attributed additions.
     pub months: Vec<u64>,
+}
+
+pub const MODEL: &str = "fogline.evidence/2";
+
+/// Full weight belongs to exact passed lines. A human line record describes
+/// authorship; a review trailer describes engagement with a file change.
+pub fn score(
+    lines: i64,
+    human: u64,
+    review_at: Option<i64>,
+    head: i64,
+    passed: u64,
+) -> Option<f64> {
+    let lines = u64::try_from(lines).ok().filter(|&n| n > 0)?;
+    let verified = passed.min(lines);
+    // Only aggregate human coverage is carried in the bundle. Assume all
+    // possible overlap to avoid awarding credit twice for the same line.
+    let human = human.min(lines).saturating_sub(verified);
+    let review = review_at.filter(|&t| t > 0 && t <= head).map_or(0.0, |t| {
+        0.35 * 2.0_f64.powf(-(head.abs_diff(t) as f64) / (86400.0 * 365.0))
+    });
+    Some(
+        (verified as f64
+            + human as f64 * 0.55_f64.max(review)
+            + (lines - verified - human) as f64 * review)
+            / lines as f64,
+    )
 }
 
 fn is_zero(count: &u64) -> bool {
@@ -150,7 +181,7 @@ fn review_identity(value: &str) -> Option<(&str, &str)> {
     valid_email(email).then_some((name.trim(), email))
 }
 
-pub(crate) fn regions<'a>(
+pub fn regions<'a>(
     history: &'a History,
     files: &Files,
     recorded: &[RecordedLines],
@@ -165,7 +196,7 @@ pub(crate) fn regions<'a>(
         .map(|(i, (f, _))| (f.path.as_str(), i))
         .collect();
     let mut regions: Vec<_> = entries
-        .into_iter()
+        .iter()
         .map(|(_, lines)| Region {
             human_lines: lines.human,
             agent_lines: lines.agent,
@@ -223,12 +254,58 @@ pub(crate) fn regions<'a>(
     for ((id, month), (added, agent)) in activity {
         regions[id].months.extend([month, added, agent]);
     }
+    for ((entry, _), region) in entries.iter().zip(&mut regions) {
+        if region.human_lines > 0 || paths.contains_key(entry.path.as_str()) {
+            region.score = score(
+                entry.lines,
+                region.human_lines,
+                region.review_at,
+                head_time,
+                0,
+            );
+        }
+    }
     (paths, regions)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn evidence_v2_matches_the_viewer_contract() {
+        #[derive(serde::Deserialize)]
+        struct Cases {
+            model: String,
+            head: i64,
+            cases: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            lines: i64,
+            human: u64,
+            review: Option<i64>,
+            passed: u64,
+            expected: Option<f64>,
+        }
+        let examples: Cases =
+            serde_json::from_str(include_str!("../../../tests/evidence-v2.json")).unwrap();
+        assert_eq!(examples.model, MODEL);
+        for case in examples.cases {
+            let actual = score(
+                case.lines,
+                case.human,
+                case.review,
+                examples.head,
+                case.passed,
+            );
+            match (actual, case.expected) {
+                (Some(a), Some(b)) => assert!((a - b).abs() < 1e-12, "{}", case.name),
+                (a, b) => assert_eq!(a, b, "{}", case.name),
+            }
+        }
+    }
+
     fn change(msg: &str) -> Commit {
         Commit {
             id: "a".repeat(40),

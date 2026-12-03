@@ -105,6 +105,13 @@ fn add_definition<'a>(
 // Bundle v0 uses records, arrays, references, primitive values and nullable
 // fields. Unsupported schema shapes fail so a new shape needs an explicit rule.
 fn ts_type(schema: &Value) -> Result<String, String> {
+    if let Some(variants) = schema["anyOf"].as_array() {
+        return variants
+            .iter()
+            .map(ts_type)
+            .collect::<Result<Vec<_>, _>>()
+            .map(|types| types.join(" | "));
+    }
     if let Some(reference) = schema["$ref"].as_str() {
         return reference
             .strip_prefix("#/$defs/")

@@ -1,28 +1,33 @@
 # Reading the fog
 
-Fogline estimates the strength of evidence that someone engaged with the code in a file. A low score points to a question worth asking. It cannot establish that nobody understands a file. Offline review, pairing, earlier work, aliases, and tools that omit attribution are invisible.
+Fog measures what the local records establish about a file at the scanned revision. An unsigned edit has no identifying signal. Signed agent work, older code and frequent edits all describe project history. A person who knows that code may never have left a record of it.
 
-## Inputs and weights
+## Signals in model v2
 
-The unit is one text file at the scanned revision. The clock is that revision’s committer date. For review and edit signals, Fogline independently chooses the latest positive author timestamp at or before this clock. The defaults are hypotheses about recorded engagement. They have not been calibrated against people’s understanding.
-
-| Signal | Weight | Source and scope |
+| Evidence | Credit | Scope |
 |---|---:|---|
-| Recorded human authorship | 1.00 per covered line | A human range in a Git AI note or explicitly supplied local Agent Trace at the scanned revision. It identifies specific current lines. Neither record supplies an age for the person’s understanding. |
-| Unsigned edit proxy | Up to 0.45 | A non-merge unsigned commit both added and deleted text in this file’s rename-followed history. The unsigned share of current origin commits, measured in lines, scales its weight. While origins load, the viewer uses the unsigned share of historical additions. Explicit AI coverage limits both estimates. Formatting, squashes, later rewrites and unmarked agent work can inflate this proxy. |
-| Recorded review trailer | Up to 0.35 | A non-merge commit that added or deleted text has a qualifying review trailer. It records a claim about a change and gives weak evidence for the file as a whole. |
-| No qualifying signal in observed history | 0 | An unsigned creation, automation, agent attribution or number of authors alone provides no positive signal. Zero leaves open who wrote, edited, reviewed or understands the code. |
-| History unavailable, no observed changing commit, binary or empty file | Unavailable | The map uses its no-data colour and excludes the file from rankings. A shallow clone can omit qualifying changes even when it has enough history to show a score. |
+| Passed exercise | 1 | Line range of a function named by a locally verified receipt for this repository, file and revision. Repeated or overlapping receipts count each line once. |
+| Recorded human authorship | 0.55 | Current lines explicitly marked human in a Git AI note or an imported Agent Trace. Writing code is indirect evidence of engagement. |
+| Separate review | Up to 0.35 | A qualifying review trailer on a text change in the file's rename-followed history. Its weight halves every 365 days as measured at the scanned revision. |
+| Unsigned changes, commit signatures and authorship dates alone | 0 | These support the provenance and activity views. They supply no evidence of current understanding. |
 
-For each dated signal, multiply its weight by `2^(-age_in_days / 365)`. Let `h` be the recorded human fraction. Of the remaining lines, only the fraction without an explicit AI statement can receive unsigned edit credit. Fogline caps the unsigned share at that fraction because the records and the origin totals do not identify their overlap. An explicit AI line can still have review evidence. Fogline resolves overlapping Git AI and Agent Trace ranges before counting. Agreement contributes once. Conflicting claims, mixed contributions and unknowns add nothing to either explicit total.
+These weights are hypotheses. A score of 0.55 does not predict a 55% chance that someone understands the file. The monitor's clock and the order the viewer loads its data have no effect on a score.
 
-The score is `h + (1-h) × max(edit proxy, review proxy)`. Taking the larger proxy avoids counting the same change twice. For example, an entirely AI-recorded file with a fresh qualifying review scores 0.35. The same file with only an unsigned edit scores zero. The weights measure relative evidence strength. They cannot estimate a probability that someone understands a file. Verified exercises require receipts bound to the scanned code in a later phase. [Scoring examples in the viewer tests](../packages/viewer/src/evidence.test.ts)
+For a file with `n` lines, let `p` be the number of distinct verified lines. Let `h` be the number of explicitly recorded human lines beyond possible overlap with those passes. Current bundles hold the number of human lines, so the conservative value is `max(0, human_lines − p)`. Let `r` be the review weight after decay, or zero when there is no eligible review. The file score is `(p + 0.55h + r(n − p − h)) / n`. Binary and empty files have no denominator. Scans without history or recorded changes show unavailable unless a receipt covers current lines. Conflicting, mixed and unknown line records contribute zero to human coverage.
+
+Rust emits the baseline score with model ID `fogline.evidence/2` in viewer bundles. File reports include both the baseline and the score after local receipts, plus the number of verified lines. Older maps retain their provenance columns and use the same v2 scoring rule in the viewer. Private exercise coverage is applied locally. Shared cases cover expired and future reviews, conflicting evidence and exact line counts. [Rust model](../crates/fogline-core/src/evidence.rs) · [Viewer model](../packages/viewer/src/evidence.ts) · [Shared cases](../tests/evidence-v2.json)
 
 A qualifying review has a single-line `Reviewed-by` or `Approved-by` entry in a final paragraph made entirely of trailer lines, after a blank line. Fogline checks the address and, when available, the name against the author and recorded coauthors. It excludes known agent identities and bot markers. Git trailers are editable text. Aliases or an unrecognized bot can pass these checks, and different people who use the same name can be excluded. A review elsewhere, including a hosting service, stays outside this estimate. [Git trailers](https://git-scm.com/docs/git-interpret-trailers) · [Git AI authorship format](https://github.com/git-ai-project/git-ai/blob/main/specs/git_ai_standard_v3.0.0.md)
 
+The Agent Trace RFC and Git AI v3 both attach contribution claims to revision-specific ranges. Fogline uses the existing local formats for authorship. A date can help a person interpret the history. Matching a line against private agent transcripts can also select unrelated, repeated code. Neither is a verified exercise. The scanner leaves private transcripts alone. An importer would need opt-in, revision-anchored edit replay and measured false matches before its output could support line attribution. [Agent Trace RFC](https://agent-trace.dev/) · [Git AI v3](https://github.com/git-ai-project/git-ai/blob/main/specs/git_ai_standard_v3.0.0.md)
+
+An exercise checks one behavior of one function. Its receipt highlights the function’s source interval so the map can represent its area. A pass does not establish that every branch ran or that the learner understands every behavior.
+
+A local pass also schedules the next practice for its function. `fogline reviews --repo DIR` shows due functions and `--all` includes future dates. [Scheduling policy](adr/0009-local-review-schedule.md)
+
 ## Where to look first
 
-For file evidence score `s`, changing-commit count `c`, and number of distinct locally resolved importing files `d`, priority is `(1-s) × (1+log2(1+c)) × (1+log2(1+d))`. If structure is unavailable, the ranking uses change frequency alone. On a live scan the guide can open before the surviving-line totals arrive. Its first order then uses the historical estimate. The list preserves the current choice while the visitor points at it or uses the keyboard. The list and the risk map use the same scores. Ties follow bundle path order. Generated, vendored, linked and binary entries are excluded from the suggested reading list. Missing parser coverage undercounts centrality. Recently maintained files, older code and framework entry points can all rank highly for different reasons.
+For file score `s`, changing-commit count `c` and distinct locally resolved importers `d`, priority is `(1−s) × (1+log₂(1+c)) × (1+log₂(1+d))`. When the structure index is unavailable the risk calculation uses change frequency. Generated, vendored, binary and linked files are excluded from suggestions. Missing parser coverage can understate centrality. Ties follow the path order in the bundle.
 
 ## Time and ownership
 
@@ -30,6 +35,6 @@ Playback sums actual monthly additions to paths present in the scanned tree, fol
 
 The ownership layer is the largest known contributor's share of a file's changing commits, grouped locally by recorded email. It conveys concentration of recorded changes. Names, addresses and cross-file contributor identifiers are discarded. Neither attribution nor the evidence model is a basis for employee assessment.
 
-## Corpus check
+## Corpus checks
 
-Across four pinned repositories, all 5,102 positive file scores came from unsigned edits. None of those checkouts supplied explicit human coverage or a qualifying review date. Changing the unsigned edit weight or half-life preserved three or four of the four root suggestions in every trial, while some rankings changed substantially below the top four. [Coverage, rank sensitivity and reproduction command](../bench/results/2026-12-02/fog-map/evidence.md)
+The earlier model awarded positive scores to 5,102 files solely from unsigned replacements. The current corpus run checks every file under both the Rust scores and a legacy bundle without persisted scores. It also asserts that every file lacking human records and a qualifying review has zero baseline credit. [December 2 comparison](../bench/results/2026-12-02/fog-map/evidence.md) · [December 3 results](../bench/results/2026-12-03/evidence/)
