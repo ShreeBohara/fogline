@@ -211,7 +211,7 @@ fn milliseconds(span: Duration) -> u64 {
 
 /// How many git processes read history when `--jobs` is not given. A system
 /// that cannot say how many cores it has gets one.
-fn default_jobs() -> usize {
+pub(crate) fn default_jobs() -> usize {
     thread::available_parallelism()
         .map_or(1, NonZero::get)
         .min(MOST_JOBS_BY_DEFAULT)
@@ -395,7 +395,7 @@ fn count(number: u64, noun: &str) -> String {
 }
 
 /// The same for an error from listing the files.
-fn explain_listing(error: files::Error, found: &Repository) -> Failure {
+pub(crate) fn explain_listing(error: files::Error, found: &Repository) -> Failure {
     match error {
         files::Error::MissingObjects { missing } => Failure::new(
             EXIT_NOT_A_REPOSITORY,
@@ -413,7 +413,7 @@ fn explain_listing(error: files::Error, found: &Repository) -> Failure {
 }
 
 /// The same for an error from reading the history.
-fn explain_history(error: history::Error, found: &Repository) -> Failure {
+pub(crate) fn explain_history(error: history::Error, found: &Repository) -> Failure {
     match error {
         history::Error::MissingObjects { missing } => Failure::new(
             EXIT_NOT_A_REPOSITORY,
@@ -432,7 +432,7 @@ fn explain_history(error: history::Error, found: &Repository) -> Failure {
 
 /// Turns an error into its exit code and a message that says what to do
 /// next (spec section 5.1, rules 3 and 6).
-fn explain(error: Error) -> Failure {
+pub(crate) fn explain(error: Error) -> Failure {
     let minimum = Version::MINIMUM;
     match error {
         Error::NoSuchPath(path) => Failure::new(

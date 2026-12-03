@@ -8,7 +8,9 @@
 //! git treats as binary.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::ffi::OsString;
+use std::process::Output;
 
 use crate::classify::{self, Flags};
 use crate::git::{self, Version};
@@ -86,6 +88,16 @@ pub enum Error {
 
 /// Lists the files at the repository's HEAD.
 pub fn list(repo: &Repository) -> Result<Files, Error> {
+    list_at(repo, None)
+}
+
+/// List selected exact Git paths at the pinned commit, preserving the full
+/// inventory's modes, attributes, binary detection, and line counts.
+pub fn list_paths(repo: &Repository, paths: &BTreeSet<&[u8]>) -> Result<Files, Error> {
+    list_at(repo, Some(paths))
+}
+
+fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, Error> {
     // The commit id, not the name HEAD: every command then reads the same
     // commit, even if someone commits while the scan runs.
     let head = repo.head.as_str();
@@ -102,8 +114,13 @@ pub fn list(repo: &Repository) -> Result<Files, Error> {
         }
     }
 
-    let tree_args = ["ls-tree", "-r", "-l", "-z", head];
-    let tree = git::succeeded(&tree_args, git::output_in(&repo.root, &tree_args)?)?.stdout;
+    let projected = paths.and_then(path_arguments);
+    let tree_args = ["ls-tree", "-r", "-l", "-z", "--full-tree", head];
+    let tree = git::succeeded(
+        &tree_args,
+        output_for_paths(repo, &tree_args, projected.as_deref(), &[])?,
+    )?
+    .stdout;
     let tree_entries = parse_tree(&tree).ok_or_else(|| git::unexpected(&tree_args, &tree))?;
 
     // The id of the empty tree. It differs between SHA-1 and SHA-256
@@ -132,7 +149,7 @@ pub fn list(repo: &Repository) -> Result<Files, Error> {
     let pin_attributes = [("GIT_ATTR_SOURCE", head)];
     let numstat = git::succeeded(
         &numstat_args,
-        git::output_in_with(&repo.root, &pin_attributes, &numstat_args)?,
+        output_for_paths(repo, &numstat_args, projected.as_deref(), &pin_attributes)?,
     )?
     .stdout;
     let line_counts =
@@ -145,6 +162,9 @@ pub fn list(repo: &Repository) -> Result<Files, Error> {
         attributes_from_commit: repo.git >= Version::ATTRIBUTES_FROM_COMMIT,
     };
     for entry in tree_entries {
+        if paths.is_some_and(|selected| !selected.contains(entry.path)) {
+            continue;
+        }
         if entry.kind == Kind::Submodule {
             files.submodules_skipped += 1;
             continue;
@@ -195,6 +215,48 @@ pub fn list(repo: &Repository) -> Result<Files, Error> {
     // keeps the order right after a path had to be converted.
     files.entries.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
+}
+
+fn output_for_paths(
+    repo: &Repository,
+    args: &[&str],
+    paths: Option<&[OsString]>,
+    env: &[(&str, &str)],
+) -> Result<Output, git::Error> {
+    let Some(paths) = paths else {
+        return git::output_in_with(&repo.root, env, args);
+    };
+    git::command()
+        .current_dir(&repo.root)
+        .envs(env.iter().copied())
+        .arg("--literal-pathspecs")
+        .args(args)
+        .arg("--")
+        .args(paths)
+        .output()
+        .map_err(|err| git::could_not_start(err, &repo.root))
+}
+
+fn path_arguments(paths: &BTreeSet<&[u8]>) -> Option<Vec<OsString>> {
+    // Avoid exec argument limits. The caller still filters the full listing.
+    let bytes = paths
+        .iter()
+        .try_fold(0_usize, |len, path| len.checked_add(path.len() + 3))?;
+    if paths.is_empty() || bytes > 8 * 1024 {
+        return None;
+    }
+    paths.iter().map(|path| path_argument(path)).collect()
+}
+
+#[cfg(unix)]
+fn path_argument(path: &[u8]) -> Option<OsString> {
+    use std::os::unix::ffi::OsStrExt;
+    Some(std::ffi::OsStr::from_bytes(path).to_owned())
+}
+
+#[cfg(not(unix))]
+fn path_argument(path: &[u8]) -> Option<OsString> {
+    Some(std::str::from_utf8(path).ok()?.into())
 }
 
 /// What an entry of a commit's tree is.
@@ -301,6 +363,57 @@ mod tests {
         1\t0\tlink\0\
         3\t0\trun.sh\0\
         1\t0\tvendor/sub\0";
+
+    #[cfg(unix)]
+    #[test]
+    fn historical_projection_matches_full_inventory_for_literal_paths() {
+        use fogline_testkit::{Identity, RepoBuilder};
+
+        let who = Identity {
+            name: "Fixture",
+            email: "fixture@example.test",
+        };
+        let mut builder = RepoBuilder::new().unwrap();
+        builder
+            .write("dir/:literal[*] 	\n.txt", "one\ntwo")
+            .unwrap();
+        builder.write("dir/other.txt", "unrelated\n").unwrap();
+        builder.write_bytes("binary", b"before\0after").unwrap();
+        builder.symlink("link", "dir/other.txt").unwrap();
+        let pinned = builder.commit(who, 1_767_603_600, "pinned").unwrap();
+        builder
+            .write("dir/:literal[*] 	\n.txt", "changed\n")
+            .unwrap();
+        builder.commit(who, 1_767_603_601, "new head").unwrap();
+        let fixture = builder.finish().unwrap();
+        let mut repo = crate::repo::discover(&fixture.path()).unwrap();
+        repo.head = pinned;
+        let names = BTreeSet::from([
+            b"dir/:literal[*] 	\n.txt".as_slice(),
+            b"binary".as_slice(),
+            b"link".as_slice(),
+        ]);
+        let full = list(&repo).unwrap();
+        let expected: Vec<_> = full
+            .entries
+            .into_iter()
+            .filter(|file| names.contains(file.git_path()))
+            .collect();
+        let actual = list_paths(&repo, &names).unwrap();
+        assert_eq!(actual.entries, expected);
+        let oversized = vec![b'x'; 8193];
+        let mut fallback = names;
+        fallback.insert(&oversized);
+        assert_eq!(list_paths(&repo, &fallback).unwrap().entries, expected);
+        assert_eq!(
+            actual
+                .entries
+                .iter()
+                .map(|file| file.lines)
+                .collect::<Vec<_>>(),
+            [-1, 2, 0]
+        );
+    }
 
     #[test]
     fn reads_a_tree_listing() {

@@ -8,6 +8,7 @@ mod out;
 mod scan;
 mod version;
 mod viewer;
+mod who;
 
 use std::io;
 use std::process::ExitCode;
@@ -55,6 +56,11 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), Failure> {
     let (source, mode) = match cli.command.unwrap_or(Command::Open(cli.default_open)) {
+        Command::Who {
+            file,
+            repo,
+            agent_trace,
+        } => return who::run(&repo, &file, agent_trace.as_deref()),
         Command::Version { json } => {
             return version::write(&mut io::stdout().lock(), json).map_err(|err| {
                 Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))

@@ -279,3 +279,51 @@ fn non_utf8_paths_that_display_the_same_keep_distinct_origins() {
         assert_eq!(&out.commits[lines[0] as usize], expected);
     }
 }
+
+#[test]
+fn original_positions_survive_a_rename_a_shift_and_a_merge() {
+    let b = RepoBuilder::new().unwrap();
+    b.write("before", "a\nb\nc\nd\ne\nf\ng\n").unwrap();
+    let root = b.commit(WHO, T, "initial file").unwrap();
+    b.rename("before", "after").unwrap();
+    b.write("after", "a\ninserted\nb\nc\nd\ne\nf\ng\n").unwrap();
+    let rename = b.commit(WHO, T + 1, "rename and insert").unwrap();
+    b.start_branch("side").unwrap();
+    b.write("after", "a\ninserted\nb\nc\nd\ne\nf\nside edit\n")
+        .unwrap();
+    let side = b.commit(WHO, T + 2, "replace final line").unwrap();
+    b.switch("main").unwrap();
+    b.write("after", "inserted\nb\nc\nd\ne\nf\ng\n").unwrap();
+    b.commit(WHO, T + 3, "delete initial line").unwrap();
+    b.merge(WHO, T + 4, "side", "combine").unwrap();
+    let f = b.finish().unwrap();
+    let r = repo::discover(&f.path()).unwrap();
+    let files = files::list(&r).unwrap();
+    let full = origins::replay(&r, &files.entries).unwrap();
+    let details = origins::replay_file_positions(&r, &files.entries[0]).unwrap();
+    assert_eq!(full.commits, details.origins.commits);
+    assert_eq!(full.lines, details.origins.lines);
+    let mut positions = Vec::new();
+    for span in &details.positions {
+        for head in span.head.clone() {
+            let commit = details.origins.lines[0][head] as usize;
+            positions.push((
+                &details.origins.commits[commit],
+                span.path.as_ref(),
+                span.start + head - span.head.start,
+            ));
+        }
+    }
+    assert_eq!(
+        positions,
+        [
+            (&rename, b"after".as_slice(), 1),
+            (&root, b"before", 1),
+            (&root, b"before", 2),
+            (&root, b"before", 3),
+            (&root, b"before", 4),
+            (&root, b"before", 5),
+            (&side, b"after", 7),
+        ]
+    );
+}

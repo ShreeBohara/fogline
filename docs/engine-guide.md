@@ -50,3 +50,11 @@ Cover the answers and draw the path from one final line back to a commit, then f
 | Git exits successfully but a response is truncated. Who detects it? | The parser checks record boundaries and expected structure. An error travels back through the library and the command reports it. |
 | Why compare commit IDs against blame before checking agent percentages? | Two distinct commits can both be unsigned. Equal percentages could hide incorrect origins. |
 | What can a published bundle reveal about a person who wrote a line? | It shows the file’s aggregate commit classes. It includes no per-line author names or emails, and gives no evidence that a person understands the code. |
+
+## Looking up one file
+
+From the repository root, run `fogline who src/example.rs` with a tracked text path in place of the example. The JSON groups consecutive lines that have the same origin and attribution. You can see which commit last changed them even when a more specific local record identifies human, agent or mixed work.
+
+Think of a rename from `old.rs` to `new.rs`, followed by an insertion at the top. Looking up today’s line 8 in an old record for line 8 could credit the wrong work. The file query asks replay for each range’s historical path and offset. It might find that today’s line 8 was line 7 of `old.rs` at the origin commit. It reads the record at that coordinate. A separate lookup checks whether there is an explicit statement for line 8 at the scanned commit. Without either, the commit’s signature supplies the estimate.
+
+Ownership counts how many of the surviving lines share a commit-author address. Two addresses can belong to one person. A shared address can stand for several. The report exposes the counts without the addresses. Co-change asks which paths were changed together, and age uses the earliest observed change under today’s path spelling. A file renamed yesterday can therefore show a short age while its lines have much older origins.

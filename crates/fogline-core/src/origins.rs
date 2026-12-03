@@ -7,7 +7,9 @@ mod patch;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::ops::Range;
 use std::process::Stdio;
+use std::sync::Arc;
 use std::thread;
 
 use crate::files::FileEntry;
@@ -20,6 +22,23 @@ use patch::{Delta, Edge, Hunk};
 pub struct LineOrigins {
     pub commits: Vec<String>,
     pub lines: Vec<Vec<u32>>,
+}
+
+/// Coordinates for a contiguous run from a single origin commit. The
+/// historical line at HEAD offset `i` is `start + (i - head.start)`.
+pub struct OriginSpan {
+    pub head: Range<usize>,
+    /// Raw path in the origin commit. It may have changed since then.
+    pub path: Arc<[u8]>,
+    /// Zero-based historical offset of the first line in this span.
+    pub start: usize,
+}
+
+pub struct FileOrigins {
+    pub origins: LineOrigins,
+    /// Sorted, disjoint spans covering the file. For each span the origin
+    /// commit index is `origins.lines[0][span.head.start]`.
+    pub positions: Vec<OriginSpan>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -50,6 +69,34 @@ type Pending = HashMap<Vec<u8>, Vec<Span>>;
 /// same traversal as a full scan. Binary files, links and empty files have
 /// no text lines in the inventory.
 pub fn replay(repo: &Repository, files: &[FileEntry]) -> Result<LineOrigins, Error> {
+    replay_inner(repo, files, None)
+}
+
+/// In addition to commit IDs, remember where each line was in that
+/// commit's tree. This is needed to look up a record written against the
+/// old file. The ordinary map does not allocate these extra spans.
+pub fn replay_file_positions(repo: &Repository, file: &FileEntry) -> Result<FileOrigins, Error> {
+    let mut positions = Vec::new();
+    let origins = replay_inner(repo, std::slice::from_ref(file), Some(&mut positions))?;
+    positions.sort_unstable_by_key(|span| span.head.start);
+    let mut next = 0;
+    for span in &positions {
+        if next != span.head.start {
+            return Err(Error::Invalid("incomplete or overlapping origin positions"));
+        }
+        next = span.head.end;
+    }
+    if next != origins.lines[0].len() {
+        return Err(Error::Invalid("missing final origin positions"));
+    }
+    Ok(FileOrigins { origins, positions })
+}
+
+fn replay_inner(
+    repo: &Repository,
+    files: &[FileEntry],
+    positions: Option<&mut Vec<OriginSpan>>,
+) -> Result<LineOrigins, Error> {
     if repo.partial_clone {
         let missing = repo.missing_objects(Reach::History)?;
         if missing > 0 {
@@ -76,8 +123,12 @@ pub fn replay(repo: &Repository, files: &[FileEntry]) -> Result<LineOrigins, Err
         }
     }
 
+    let mut assigned = Assignments {
+        lines: &mut lines,
+        positions,
+    };
     if !pending[0].is_empty() {
-        walk_patches(repo, &commits, &parents, &mut pending, &mut lines)?;
+        walk_patches(repo, &commits, &parents, &mut pending, &mut assigned)?;
     }
     if lines.iter().any(|file| file.contains(&u32::MAX)) {
         return Err(Error::Invalid("lines left without an origin"));
@@ -130,7 +181,7 @@ fn walk_patches(
     commits: &[String],
     parents: &[Vec<usize>],
     pending: &mut [Pending],
-    lines: &mut [Vec<u32>],
+    assigned: &mut Assignments,
 ) -> Result<(), Error> {
     let mut git = git::command()
         .current_dir(&repo.root)
@@ -163,7 +214,7 @@ fn walk_patches(
                     .iter()
                     .map(|&parent| patch::read_edge(&mut reader, &commits[child], &commits[parent]))
                     .collect::<Result<Vec<_>, _>>()?;
-                distribute(child, row, &edges, pending, lines)?;
+                distribute(child, row, &edges, pending, assigned)?;
             }
             if !reader.fill_buf()?.is_empty() {
                 return Err(Error::Invalid("extra parent diff"));
@@ -192,12 +243,12 @@ fn distribute(
     parents: &[usize],
     edges: &[Edge],
     pending: &mut [Pending],
-    lines: &mut [Vec<u32>],
+    assigned: &mut Assignments,
 ) -> Result<(), Error> {
     let mut here = std::mem::take(&mut pending[child]);
     let Some(first) = edges.first() else {
-        for spans in here.into_values() {
-            assign(&spans, child, lines);
+        for (path, spans) in here {
+            assigned.record(&spans, child, &path);
         }
         return Ok(());
     };
@@ -250,7 +301,7 @@ fn distribute(
                 break;
             }
         }
-        assign(&spans, child, lines);
+        assigned.record(&spans, child, path);
     }
 
     let destination = &mut pending[parents[0]];
@@ -263,9 +314,26 @@ fn distribute(
     Ok(())
 }
 
-fn assign(spans: &[Span], commit: usize, lines: &mut [Vec<u32>]) {
-    for span in spans {
-        lines[span.file][span.head..span.head + span.len].fill(commit as u32);
+struct Assignments<'a> {
+    lines: &'a mut [Vec<u32>],
+    positions: Option<&'a mut Vec<OriginSpan>>,
+}
+
+impl Assignments<'_> {
+    fn record(&mut self, spans: &[Span], commit: usize, path: &[u8]) {
+        for span in spans {
+            self.lines[span.file][span.head..span.head + span.len].fill(commit as u32);
+        }
+        if let Some(positions) = &mut self.positions
+            && !spans.is_empty()
+        {
+            let path: Arc<[u8]> = Arc::from(path);
+            positions.extend(spans.iter().map(|span| OriginSpan {
+                head: span.head..span.head + span.len,
+                path: Arc::clone(&path),
+                start: span.here,
+            }));
+        }
     }
 }
 

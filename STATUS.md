@@ -6,7 +6,7 @@ Last updated 2026-12-02.
 
 ## Now
 
-Phase 1's production viewer landed in PR 21. The Phase 2 branch adds a surviving-line layer and a beginner’s walkthrough. Replay matched Git blame on all 284,722 lines in the 1,000-file sample. On pinned Django the initial map was ready in 6.9 s and the current-line layer painted at 30.5 s in one measured run. [Accuracy](bench/README.md) · [Startup](bench/results/2026-12-02/viewer-startup.md) · [Engine guide](docs/engine-guide.md)
+Phase 1's production viewer landed in PR 21. [Draft PR 23](https://github.com/ShreeBohara/fogline/pull/23) adds a surviving-line layer and a beginner’s walkthrough. The follow-on file report resolves local Git AI and Agent Trace records at their recorded revisions and reports ownership, co-change and age. Replay matched Git blame on all 284,722 lines in the 1,000-file sample. On pinned Django the initial map was ready in 6.9 s and the current-line layer painted at 30.5 s in one measured run. [Accuracy](bench/README.md) · [Startup](bench/results/2026-12-02/viewer-startup.md) · [Engine guide](docs/engine-guide.md)
 
 ## Next
 

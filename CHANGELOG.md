@@ -6,6 +6,8 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
+- `fogline who FILE --repo DIR` reports a text file’s line origins and local attribution records, aggregate ownership, co-change and age. Pass `--agent-trace FILE.json` to include a trace for HEAD or an origin commit. [File report semantics](docs/specs/phase-2.md#follow-on--explain-one-file)
+
 - The map traces current text lines to their origin commits. Key 3 shows their agent-attributed share, with bot and unsigned counts in file details. Local maps load these counts after opening. Static exports include the counts in the bundle. [Phase 2 spec](docs/specs/phase-2.md)
 
 - `fogline open` and `fogline [PATH]` scan into memory and serve the embedded map on a private loopback URL. `fogline export` writes the same site and scan bundle to a new or empty folder outside the repository.
