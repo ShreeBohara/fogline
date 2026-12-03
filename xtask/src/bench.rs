@@ -8,7 +8,7 @@ use std::time::Instant;
 use fogline_core::{git, repo};
 use serde_json::Value;
 
-use crate::workspace_root;
+use crate::{cargo_program, workspace_root};
 
 const CORPUS: &str = include_str!("../../bench/corpus.toml");
 const SAMPLES: usize = 5;
@@ -67,7 +67,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         })
         .collect::<Result<Vec<_>, String>>()?;
 
-    let binary = build_release(&root)?;
+    let binary = build_release(&root, false)?;
     let version = git::detect_version().map_err(|err| err.to_string())?;
     println!(
         "\nWarm scan · {} {} · git {version} · default scan jobs · {SAMPLES} timed runs",
@@ -185,9 +185,12 @@ fn verify_head(path: &Path, sha: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn build_release(root: &Path) -> Result<PathBuf, String> {
+pub(super) fn build_release(root: &Path, require_viewer: bool) -> Result<PathBuf, String> {
     println!("==> build the release CLI");
-    let mut cargo = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    let mut cargo = Command::new(cargo_program());
+    if require_viewer {
+        cargo.env("FOGLINE_REQUIRE_VIEWER", "1");
+    }
     let output = checked(
         cargo
             .current_dir(root)

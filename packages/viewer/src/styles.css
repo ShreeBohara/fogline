@@ -1,52 +1,486 @@
-/*
- * Fogline viewer styles.
- *
- * Every rule is scoped under `.fogline`, and every color and font comes from
- * a custom property, so the viewer can sit inside another page and a later
- * phase can restyle it by changing the tokens.
- */
-
 .fogline {
   color-scheme: light dark;
-
-  --fl-surface: light-dark(#fafaf8, #151514);
-  --fl-surface-code: light-dark(#eeede9, #272725);
-  --fl-text: light-dark(#1d1c1a, #eceae5);
-  --fl-text-muted: light-dark(#63615c, #a5a39c);
-  --fl-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --fl-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  background: var(--fl-surface);
-  color: var(--fl-text);
-  font-family: var(--fl-font);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.fogline code {
-  padding: 0.1em 0.35em;
-  border-radius: 4px;
-  background: var(--fl-surface-code);
-  font-family: var(--fl-font-mono);
-  font-size: 0.9em;
-}
-
-.fogline-shell {
-  display: grid;
-  place-content: center;
+  --page: light-dark(oklch(97.6% 0.012 105), oklch(18% 0.015 195));
+  --paper: light-dark(oklch(99% 0.007 110), oklch(22% 0.017 195));
+  --ink: light-dark(oklch(24% 0.026 185), oklch(94% 0.016 110));
+  --muted: light-dark(oklch(42% 0.026 180), oklch(76% 0.026 170));
+  --rule: light-dark(oklch(83% 0.019 135), oklch(38% 0.02 184));
+  --accent: light-dark(oklch(35% 0.057 178), oklch(82% 0.07 160));
+  --tint: light-dark(oklch(93% 0.028 140), oklch(29% 0.03 180));
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  background: var(--page);
+  color: var(--ink);
   min-height: 100%;
-  padding: 2rem;
-  text-align: center;
+  font:
+    14px / 1.5 "Avenir Next",
+    "Segoe UI",
+    Verdana,
+    sans-serif;
 }
-
-.fogline-shell h1 {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
-  font-weight: 600;
+.fogline * {
+  box-sizing: border-box;
 }
-
-.fogline-shell p {
-  max-width: 32rem;
+.fogline [hidden] {
+  display: none;
+}
+.fogline h1,
+.fogline h2,
+.fogline h3,
+.fogline p,
+.fogline dl,
+.fogline dd {
   margin: 0;
-  color: var(--fl-text-muted);
+}
+.fogline button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--paper);
+  padding: 0.38rem 0.75rem;
+  cursor: pointer;
+}
+.fogline button:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.fogline button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fogline :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.fogline .atlas {
+  max-width: 1800px;
+  margin: auto;
+  padding: 0 clamp(16px, 3.7vw, 70px) 24px;
+}
+.fogline .mast,
+.fogline .overview,
+.fogline .workspace-head,
+.fogline .toolbar,
+.fogline .legend,
+.fogline .history-strip,
+.fogline .details-head,
+.fogline .pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.fogline .mast {
+  min-height: 68px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font:
+    600 26px / 1 Georgia,
+    serif;
+  letter-spacing: -1.3px;
+}
+.fogline .brand-mark {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--page);
+  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  font:
+    700 30px / 0.7 Georgia,
+    serif;
+  padding-bottom: 3px;
+}
+.fogline .about-trigger {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.fogline .about-trigger span {
+  font-size: 16px;
+}
+.fogline .overview {
+  padding: 28px 0 26px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.fogline .ref,
+.fogline .ref code,
+.fogline .scale,
+.fogline .history-strip,
+.fogline .pagination,
+.fogline .filepath {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.fogline .ref {
+  color: var(--muted);
+}
+.fogline .ref span {
+  margin-right: 4px;
+}
+.fogline h1 {
+  font:
+    500 clamp(32px, 3.1vw, 54px) / 1.08 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+}
+.fogline .metrics {
+  display: flex;
+  align-items: end;
+  gap: clamp(18px, 3vw, 50px);
+}
+.fogline .metrics div {
+  border-left: 1px solid var(--rule);
+  padding-left: clamp(12px, 1.6vw, 24px);
+  display: flex;
+  flex-direction: column-reverse;
+}
+.fogline dt,
+.fogline .attribution,
+.fogline .map-help,
+.fogline .history-strip {
+  font-size: 12px;
+  color: var(--muted);
+}
+.fogline .metrics dd {
+  font-size: clamp(19px, 2vw, 32px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 1.22;
+}
+.fogline .workspace {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.fogline .workspace-head,
+.fogline .toolbar,
+.fogline .legend {
+  padding: 12px clamp(12px, 1.5vw, 24px);
+  flex-wrap: wrap;
+}
+.fogline .workspace-head {
+  border-bottom: 1px solid var(--rule);
+}
+.fogline h2 {
+  font:
+    500 26px / 1.2 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+.fogline .tabs {
+  display: flex;
+  border: 1px solid var(--rule);
+  background: var(--page);
+  padding: 3px;
+  border-radius: 7px;
+}
+.fogline .tabs button {
+  border: 0;
+  background: transparent;
+  padding: 0.2rem 1rem;
+}
+.fogline .tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.fogline .layers,
+.fogline .scale,
+.fogline .scale > div,
+.fogline .map-controls {
+  display: flex;
+  align-items: center;
+}
+.fogline .layers {
+  gap: 6px;
+}
+.fogline .layers button {
+  border: 1px solid transparent;
+  background: transparent;
+  font-weight: 600;
+  color: var(--muted);
+}
+.fogline .layers button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--rule);
+}
+.fogline kbd {
+  font: 10px var(--mono);
+  border: 1px solid currentColor;
+  padding: 0 3px;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+.fogline .history-note {
+  padding: 0 20px 12px;
+  color: var(--muted);
+}
+.fogline .content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-block: 1px solid var(--rule);
+}
+.fogline .with-details {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 22%);
+}
+.fogline .primary {
+  min-width: 0;
+}
+.fogline .map-stage {
+  position: relative;
+  margin: 6px;
+  height: clamp(330px, 52vh, 780px);
+  overflow: hidden;
+}
+.fogline canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.fogline .map-fills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fogline .map-fills[hidden] {
+  display: none;
+}
+.fogline .map-interaction {
+  position: relative;
+}
+.fogline canvas:active {
+  cursor: grabbing;
+}
+.fogline .map-controls {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 2px 9px #0002;
+  background: var(--paper);
+  overflow: hidden;
+}
+.fogline .map-controls button {
+  border: 0;
+  border-radius: 0;
+  min-width: 34px;
+}
+.fogline .map-controls button:focus-visible {
+  outline-offset: -3px;
+}
+.fogline .map-controls :where(button + button) {
+  border-left: 1px solid var(--rule);
+}
+.fogline .map-tip,
+.fogline .map-empty {
+  position: absolute;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 10px 13px;
+  border-radius: 5px;
+}
+.fogline .map-tip {
+  width: max-content;
+  max-width: min(260px, 90%);
+  pointer-events: none;
+  font-size: 12px;
+  box-shadow: 0 3px 14px #0002;
+}
+.fogline .map-tip strong,
+.fogline .map-tip span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fogline .map-empty {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  max-width: 350px;
+}
+.fogline .legend strong {
+  font-size: 12px;
+}
+.fogline .scale {
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.fogline .scale > div,
+.fogline .scale .swatch {
+  outline: 1px solid currentColor;
+}
+.fogline .scale i {
+  height: 9px;
+  width: 14px;
+  display: inline-block;
+}
+.fogline .legend-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.fogline .scale .swatch {
+  width: 10px;
+  height: 10px;
+}
+.fogline .details {
+  border-left: 1px solid var(--rule);
+  padding: 18px;
+  background: var(--page);
+}
+.fogline .details h3 {
+  font:
+    500 20px Georgia,
+    serif;
+}
+.fogline .details-head button {
+  border: 0;
+  background: transparent;
+}
+.fogline .filepath {
+  overflow-wrap: anywhere;
+  margin: 16px 0;
+}
+.fogline .details dl div {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.fogline .details [role="status"] {
+  display: block;
+  font-size: 12px;
+}
+.fogline .table-wrap {
+  overflow: auto;
+}
+.fogline .table-wrap:focus-visible {
+  outline-offset: -3px;
+}
+.fogline table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.fogline caption {
+  text-align: left;
+  padding: 12px 16px;
+  color: var(--muted);
+}
+.fogline th,
+.fogline td {
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.fogline th {
+  background: var(--page);
+  font-size: 12px;
+}
+.fogline td :where(button) {
+  border: 0;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  color: var(--accent);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 12px var(--mono);
+}
+.fogline .pagination {
+  justify-content: center;
+  padding: 14px;
+}
+.fogline .history-strip {
+  justify-content: flex-start;
+  margin-top: 12px;
+  gap: 9px;
+}
+.fogline .spark {
+  display: flex;
+  gap: 2px;
+  align-items: end;
+  height: 20px;
+}
+.fogline .spark i {
+  width: 4px;
+  background: var(--accent);
+}
+.fogline .about {
+  position: fixed;
+  max-width: min(520px, 92vw);
+  max-height: 82vh;
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 24px;
+}
+.fogline .about::backdrop {
+  background: #11262577;
+}
+.fogline .about form {
+  float: right;
+}
+.fogline .about li {
+  margin: 12px 0;
+}
+.fogline .notice {
+  max-width: 48rem;
+  margin: auto;
+  padding: 14vh 24px;
+}
+.fogline .notice h1 {
+  margin: 2rem 0 1rem;
+}
+@media (max-width: 760px) {
+  .fogline .metrics {
+    width: 100%;
+  }
+  .fogline .metrics div:first-child {
+    border: 0;
+    padding-left: 0;
+  }
+  .fogline .with-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fogline :is(th, td):first-child {
+    min-width: 11rem;
+  }
+  .fogline .details {
+    border-top: 1px solid var(--rule);
+    border-left: 0;
+  }
+  .fogline .toolbar {
+    gap: 0.4rem;
+  }
+  .fogline .layers button {
+    padding: 0.3rem 0.4rem;
+  }
+  .fogline .map-help {
+    display: none;
+  }
+}
+
+.fogline fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
 }

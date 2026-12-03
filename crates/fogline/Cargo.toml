@@ -8,6 +8,11 @@ repository.workspace = true
 readme = "../../README.md"
 
 [dependencies]
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["rt", "net", "time"] }
+getrandom = "0.4"
 clap.workspace = true
 fogline-core.workspace = true
 serde.workspace = true

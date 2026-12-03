@@ -4,6 +4,7 @@
 //! macOS, Linux and Windows.
 
 mod bench;
+mod bench_e2e;
 mod schema;
 
 use std::env;
@@ -22,9 +23,9 @@ Commands:
   schema [--check]    Generate the bundle schemas and viewer types, or check
                        that their committed copies match.
   synth --files N --seed N --out DIR
-                       Generate a deterministic renderer benchmark bundle
-                       with 5000, 50000 or 200000 files (uses Node).
+                       Generate 5000, 50000 or 200000 files in a new directory.
   bench scan          Measure the release scan on the pinned corpus.
+  bench e2e          Exercise and time the embedded viewer in Chromium.
 ";
 
 fn main() -> ExitCode {
@@ -33,8 +34,11 @@ fn main() -> ExitCode {
         None => Err(format!("no command given\n\n{USAGE}")),
         Some((command, rest)) => match command.as_str() {
             "ci" => ci(rest),
-            "bench" => bench::run(rest),
             "schema" => workspace_root().and_then(|root| schema::run(&root, rest)),
+            "bench" if rest.first().is_some_and(|name| name == "e2e") => {
+                workspace_root().and_then(|root| bench_e2e::run(&root, &rest[1..]))
+            }
+            "bench" => bench::run(rest),
             "synth" => synth(rest),
             "help" | "--help" | "-h" => {
                 print!("{USAGE}");
@@ -59,7 +63,9 @@ fn synth(args: &[String]) -> Result<(), String> {
         .args(args);
     step("synthetic renderer bundle", command)
 }
-
+fn cargo_program() -> OsString {
+    env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"))
+}
 fn ci(args: &[String]) -> Result<(), String> {
     let skip_viewer = match args {
         [] => false,
@@ -70,7 +76,7 @@ fn ci(args: &[String]) -> Result<(), String> {
 
     // Cargo sets CARGO for the commands it runs, so the same toolchain that
     // is running xtask runs the checks.
-    let cargo_program = env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
+    let cargo_program = cargo_program();
     let cargo = |args: &[&str]| {
         let mut command = Command::new(&cargo_program);
         command.args(args).current_dir(&root);
@@ -145,20 +151,39 @@ fn ci(args: &[String]) -> Result<(), String> {
         node(&["--test", "scripts/npm-pack.test.mjs"]),
     )?;
 
+    if env::var_os("FOGLINE_CHROME").is_none() {
+        step(
+            "viewer: install Chromium",
+            pnpm(&[
+                "--filter",
+                "@fogline/viewer",
+                "exec",
+                "playwright",
+                "install",
+                "chromium",
+            ]),
+        )?;
+    }
+    step(
+        "viewer: static Chromium smoke",
+        node(&["packages/viewer/test/browser.mjs", "tests/contract/f2"]),
+    )?;
+
     // The same smoke test CI runs on five platforms, here for this one: the
     // release binary, packed, installed from tarballs and run through npx.
     // It asks the npm registry about the other four platform packages.
-    step(
-        "packaging: build the release binary",
-        cargo(&["build", "--release", "--locked", "--package", "fogline"]),
-    )?;
-    let binary = root
-        .join("target")
-        .join("release")
-        .join(format!("fogline{}", env::consts::EXE_SUFFIX));
+    let binary = bench::build_release(&root, true)?;
     let binary = binary
         .to_str()
         .ok_or_else(|| format!("the path {} is not valid UTF-8", binary.display()))?;
+    step(
+        "viewer: embedded Chromium smoke",
+        node(&["bench/e2e/run.mjs", "--bin", binary, "--runs", "2"]),
+    )?;
+    step(
+        "viewer: serve and export",
+        node(&["scripts/map-smoke.mjs", binary]),
+    )?;
     step(
         "packaging: smoke",
         node(&["scripts/pack-smoke.mjs", binary]),

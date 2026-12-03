@@ -1,0 +1,108 @@
+import {
+  type FileColumns as Files,
+  type Manifest,
+  SUPPORTED_SCHEMA,
+  type Timeline,
+} from "./generated";
+
+export type { FileColumns as Files, Manifest, Timeline } from "./generated";
+
+const numberColumns = [
+  "bytes",
+  "lines",
+  "lang",
+  "flags",
+  "commits",
+  "commits_agent",
+  "added",
+  "added_agent",
+  "added_automation",
+  "deleted",
+  "authors",
+  "first_at",
+  "last_at",
+] as const;
+export interface Bundle {
+  manifest: Manifest;
+  files: Files;
+  timeline: Timeline;
+}
+const record = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
+const strings = (x: unknown): x is string[] =>
+  Array.isArray(x) && x.every((s) => typeof s === "string");
+const integer = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
+const count = (x: unknown) => integer(x) && x >= 0;
+function link(x: unknown, filename: string) {
+  return (
+    record(x) &&
+    x.href === filename &&
+    typeof x.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(x.sha256)
+  );
+}
+
+export function isManifest(x: unknown): x is Manifest {
+  return (
+    record(x) &&
+    x.schema === SUPPORTED_SCHEMA &&
+    record(x.engine) &&
+    typeof x.engine.name === "string" &&
+    typeof x.engine.version === "string" &&
+    typeof x.engine.signatures === "string" &&
+    record(x.repo) &&
+    typeof x.repo.object_format === "string" &&
+    typeof x.repo.shallow === "boolean" &&
+    count(x.repo.submodules_skipped) &&
+    typeof x.repo.name === "string" &&
+    record(x.repo.head) &&
+    typeof x.repo.head.sha === "string" &&
+    integer(x.repo.head.committed_at) &&
+    (x.repo.head.ref === null || typeof x.repo.head.ref === "string") &&
+    record(x.options) &&
+    typeof x.options.diff === "string" &&
+    typeof x.options.renames === "string" &&
+    (x.options.history === "all" || x.options.history === "none") &&
+    record(x.totals) &&
+    [
+      "added",
+      "added_agent",
+      "added_automation",
+      "binary_files",
+      "commits_automation",
+      "deleted",
+      "merge_commits",
+    ].every((k) => count((x.totals as Record<string, unknown>)[k])) &&
+    Array.isArray(x.totals.by_signature) &&
+    x.totals.by_signature.every(
+      (s) => record(s) && typeof s.id === "string" && count(s.commits) && count(s.added),
+    ) &&
+    count(x.totals.files) &&
+    count(x.totals.lines) &&
+    count(x.totals.commits) &&
+    count(x.totals.commits_agent) &&
+    strings(x.caveats) &&
+    link(x.files, "files.json") &&
+    link(x.timeline, "timeline.json")
+  );
+}
+export function isFiles(x: unknown, n: number): x is Files {
+  if (!record(x) || x.n !== n || !strings(x.langs) || !strings(x.path) || x.path.length !== n)
+    return false;
+  for (const key of numberColumns) {
+    const col = x[key];
+    if (!Array.isArray(col) || col.length !== n || !col.every(integer)) return false;
+    if (key === "first_at" || key === "last_at") continue;
+    const min = key === "lines" || key === "lang" ? -1 : 0;
+    if (col.some((v) => v < min)) return false;
+    if (key === "lang" && col.some((v) => v >= (x.langs as string[]).length)) return false;
+  }
+  return true;
+}
+export function isTimeline(x: unknown): x is Timeline {
+  if (!record(x) || x.bucket !== "month" || !strings(x.t)) return false;
+  for (const key of ["commits", "commits_agent", "added", "added_agent"]) {
+    const col = x[key];
+    if (!Array.isArray(col) || col.length !== x.t.length || !col.every(count)) return false;
+  }
+  return true;
+}

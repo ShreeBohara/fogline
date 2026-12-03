@@ -3,15 +3,15 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
 #[command(
     name = "fogline",
     version,
     about = "Maps which parts of a codebase arrived in agent-attributed commits.",
-    after_help = "Pre-alpha: `scan` counts a repository's files, lines and commits, says how many commits are agent-attributed, and prints a summary. Use --json for the manifest, --out to write the bundle and --timings to see scan timings. It does not draw a map yet.",
-    arg_required_else_help = true,
+    after_help = "With no command, open the map of PATH (the current directory by default).",
+    subcommand_precedence_over_arg = true,
     disable_help_subcommand = true
 )]
 pub struct Cli {
@@ -19,23 +19,17 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub timings: bool,
     #[command(subcommand)]
-    pub command: Command,
+    pub command: Option<Command>,
+    #[command(flatten)]
+    pub default_open: OpenArgs,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Scan a repository and print a summary of its files and its history
     Scan {
-        /// The repository to scan, or any folder inside it
-        #[arg(default_value = ".")]
-        path: PathBuf,
-        /// How much history to read
-        #[arg(long, value_enum, value_name = "WHICH", default_value_t = HistoryChoice::All)]
-        history: HistoryChoice,
-        /// How many git processes read history at the same time, from 1 to
-        /// 64 [default: the number of processor cores, at most 12]
-        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=64))]
-        jobs: Option<u8>,
+        #[command(flatten)]
+        source: Source,
         /// Also write the bundle, the files the viewer reads, into this
         /// new or empty folder outside the repository
         #[arg(long, value_name = "DIR")]
@@ -44,12 +38,50 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Scan a repository and open its map in the default browser
+    Open(OpenArgs),
+    /// Write the viewer and its bundle to a new or empty static folder
+    Export {
+        #[command(flatten)]
+        source: Source,
+        #[arg(long, value_name = "DIR")]
+        out: PathBuf,
+    },
     /// Print the version
     Version {
         /// Print one line of JSON with build and environment details
         #[arg(long)]
         json: bool,
     },
+}
+
+#[derive(Debug, Args)]
+pub struct Source {
+    /// The repository to scan, or any folder inside it
+    #[arg(default_value = ".")]
+    pub path: PathBuf,
+    /// How much history to read
+    #[arg(long, value_enum, value_name = "WHICH", default_value_t = HistoryChoice::All)]
+    pub history: HistoryChoice,
+    /// How many git processes read history at the same time, from 1 to
+    /// 64 [default: the number of processor cores, at most 12]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=64))]
+    pub jobs: Option<u8>,
+}
+
+#[derive(Debug, Args)]
+pub struct OpenArgs {
+    #[command(flatten)]
+    pub source: Source,
+    /// Local port to listen on (0 chooses a free port)
+    #[arg(long, default_value_t = 0)]
+    pub port: u16,
+    /// Print the URL without launching the browser
+    #[arg(long)]
+    pub no_browser: bool,
+    /// Print the URL as JSON on stdout
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// What `--history` accepts.
@@ -75,7 +107,11 @@ mod tests {
     #[test]
     fn scan_reads_all_history_unless_told_otherwise() {
         let cli = Cli::try_parse_from(["fogline", "scan"]).unwrap();
-        let Command::Scan { history, jobs, .. } = cli.command else {
+        let Some(Command::Scan {
+            source: super::Source { history, jobs, .. },
+            ..
+        }) = cli.command
+        else {
             panic!("expected the scan command");
         };
         assert_eq!(history, HistoryChoice::All);
@@ -83,11 +119,35 @@ mod tests {
 
         let cli =
             Cli::try_parse_from(["fogline", "scan", "--history", "none", "--jobs", "4"]).unwrap();
-        let Command::Scan { history, jobs, .. } = cli.command else {
+        let Some(Command::Scan {
+            source: super::Source { history, jobs, .. },
+            ..
+        }) = cli.command
+        else {
             panic!("expected the scan command");
         };
         assert_eq!(history, HistoryChoice::None);
         assert_eq!(jobs, Some(4));
+    }
+
+    #[test]
+    fn bare_paths_open_and_global_timings_still_precede_scan() {
+        let cli = Cli::try_parse_from(["fogline", "project", "--history", "none", "--no-browser"])
+            .unwrap();
+        assert!(cli.command.is_none());
+        assert_eq!(
+            cli.default_open.source.path,
+            std::path::Path::new("project")
+        );
+        assert_eq!(cli.default_open.source.history, HistoryChoice::None);
+        assert!(cli.default_open.no_browser);
+        let cli =
+            Cli::try_parse_from(["fogline", "--timings", "scan", "project", "--json"]).unwrap();
+        assert!(cli.timings);
+        assert!(matches!(
+            cli.command,
+            Some(Command::Scan { json: true, .. })
+        ));
     }
 
     #[test]

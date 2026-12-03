@@ -26,12 +26,26 @@ use crate::{EXIT_FAILURE, EXIT_GIT_UNUSABLE, EXIT_NOT_A_REPOSITORY, EXIT_USAGE, 
 /// core, and by no more than this many (spec section 5.1).
 const MOST_JOBS_BY_DEFAULT: usize = 12;
 
+pub enum Mode {
+    Scan {
+        out: Option<std::path::PathBuf>,
+        json: bool,
+    },
+    Open {
+        port: u16,
+        no_browser: bool,
+        json: bool,
+    },
+    Export {
+        out: std::path::PathBuf,
+    },
+}
+
 pub fn run(
     path: &Path,
     history: HistoryChoice,
     jobs: Option<usize>,
-    out: Option<&Path>,
-    json: bool,
+    mode: Mode,
     timings: bool,
 ) -> Result<(), Failure> {
     let clock = Instant::now();
@@ -40,7 +54,16 @@ pub fn run(
     let found = repo::discover(path).map_err(explain)?;
     // Checked before anything is read, so that a mistake in it costs
     // nothing.
+    let out = match &mode {
+        Mode::Scan { out, .. } => out.as_deref(),
+        Mode::Export { out } => Some(out.as_path()),
+        Mode::Open { .. } => None,
+    };
     let out = out.map(|dir| out::check(dir, &found)).transpose()?;
+    let viewer = !matches!(mode, Mode::Scan { .. });
+    if viewer {
+        crate::viewer::require_assets()?;
+    }
     let discovered = clock.elapsed();
 
     let files = files::list(&found).map_err(|error| explain_listing(error, &found))?;
@@ -55,12 +78,20 @@ pub fn run(
     };
     let read = clock.elapsed();
 
-    let mut text = summary(&found, &files, history.as_ref());
+    let mut text = summary(
+        &found,
+        &files,
+        history.as_ref(),
+        matches!(mode, Mode::Open { .. }),
+    );
     let build_start = clock.elapsed();
-    let bundle = (out.is_some() || json).then(|| bundle::build(&found, &files, history.as_ref()));
+    let json = matches!(mode, Mode::Scan { json: true, .. });
+    let bundle =
+        (viewer || out.is_some() || json).then(|| bundle::build(&found, &files, history.as_ref()));
     let finished = clock.elapsed();
 
-    if out.is_some() || timings {
+    let mut run_json = Vec::new();
+    if viewer || out.is_some() || timings {
         // Only non-merge commits are sent to the history workers.
         let commits_to_diff = history.as_ref().map_or(0, |read| {
             read.commits
@@ -95,7 +126,7 @@ pub fn run(
                 grouped(processes),
             ));
         }
-        if let (Some(dir), Some(bundle)) = (out, &bundle) {
+        if viewer || out.is_some() {
             let run = bundle::Run {
                 started_at: started_at
                     .duration_since(UNIX_EPOCH)
@@ -110,20 +141,41 @@ pub fn run(
                 processes,
                 timings_ms: measured,
             };
-            out::write(&dir, bundle, &run.to_json())?;
-            text.push_str(&format!("  bundle    written to {}\n", shown(&dir)));
+            run_json = run.to_json();
         }
     }
 
-    if json && let Some(bundle) = bundle {
-        io::stdout()
-            .lock()
-            .write_all(&bundle.manifest)
-            .map_err(|err| {
-                Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
-            })?;
+    if let Some(bundle) = bundle {
+        match mode {
+            Mode::Open {
+                port,
+                no_browser,
+                json,
+            } => {
+                let _ = io::stderr().lock().write_all(text.as_bytes());
+                return crate::viewer::serve(bundle, run_json, port, no_browser, json);
+            }
+            Mode::Export { .. } => {
+                let dir = out.as_deref().expect("export has an output folder");
+                out::write_export(dir, &bundle, &run_json)?;
+                text.push_str(&format!("  export    written to {}\n", shown(dir)));
+            }
+            Mode::Scan { json, .. } => {
+                if let Some(dir) = out {
+                    out::write(&dir, &bundle, &run_json)?;
+                    text.push_str(&format!("  bundle    written to {}\n", shown(&dir)));
+                }
+                if json {
+                    io::stdout()
+                        .lock()
+                        .write_all(&bundle.manifest)
+                        .map_err(|err| {
+                            Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
+                        })?;
+                }
+            }
+        }
     }
-
     // The summary is a message for a person, so it goes to stderr. stdout is
     // kept for data that was asked for (spec section 5.1, rule 2). If stderr
     // cannot be written to, there is nowhere left to say so.
@@ -146,7 +198,12 @@ fn default_jobs() -> usize {
 
 /// What a scan found, as the lines a person reads. `history` is `None`
 /// when the scan was told not to read it.
-fn summary(found: &Repository, files: &Files, history: Option<&History>) -> String {
+fn summary(
+    found: &Repository,
+    files: &Files,
+    history: Option<&History>,
+    opening_map: bool,
+) -> String {
     let branch = found.branch.as_deref().unwrap_or("detached");
     let mut text = format!(
         "fogline {} \u{b7} {} @ {} ({branch})\n",
@@ -182,7 +239,11 @@ fn summary(found: &Repository, files: &Files, history: Option<&History>) -> Stri
                 count(totals.added, "line"),
                 grouped(totals.deleted)
             ));
-            text.push_str(&agents(&totals, &aggregate::by_signature(history)));
+            text.push_str(&agents(
+                &totals,
+                &aggregate::by_signature(history),
+                opening_map,
+            ));
         }
         None => text.push_str("  history   not read (--history none)\n"),
     }
@@ -232,10 +293,14 @@ fn note(caveat: Caveat, found: &Repository) -> Option<String> {
 /// agent that leaves no mark cannot be seen, so it reads "at least". A
 /// share of lines is an estimate, because all the lines of a marked commit
 /// count, whoever wrote them, so it reads "an estimated".
-fn agents(totals: &Totals, by_signature: &[SignatureTotals]) -> String {
+fn agents(totals: &Totals, by_signature: &[SignatureTotals], opening_map: bool) -> String {
     let mut text = String::new();
     if totals.commits_agent == 0 {
-        text.push_str("  agents    no agent signatures found\n");
+        text.push_str("  agents    no agent signatures found");
+        if opening_map {
+            text.push_str("; showing churn instead");
+        }
+        text.push('\n');
     } else {
         // The tools with the most commits first. The sort keeps the order
         // of the table among tools with the same number.
@@ -562,7 +627,10 @@ mod tests {
              \x20 agents    no agent signatures found\n",
             env!("CARGO_PKG_VERSION")
         );
-        assert_eq!(summary(&repository(), &files, Some(&history)), expected);
+        assert_eq!(
+            summary(&repository(), &files, Some(&history), false),
+            expected
+        );
     }
 
     /// A commit by this author, with this message, that added this many
@@ -588,7 +656,7 @@ mod tests {
             signed(9, "dependabot[bot]", "Bump a version\n"),
             commit(0, 30, 0),
         ]);
-        let text = summary(&repository(), &files(vec![]), Some(&history));
+        let text = summary(&repository(), &files(vec![]), Some(&history), false);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             lines[3],
@@ -607,7 +675,7 @@ mod tests {
             signed(1, "Ada Example", &format!("Fix\n\n{CLAUDE}\n")),
             signed(1, "devin-ai-integration[bot]", "Fix\n"),
         ]);
-        let text = summary(&repository(), &files(vec![]), Some(&history));
+        let text = summary(&repository(), &files(vec![]), Some(&history), false);
         // Claude Code comes before Devin in the table, and stays before it.
         assert!(
             text.contains("out of 4 (Cursor 2, Claude Code 1, Devin 1), with"),
@@ -623,7 +691,7 @@ mod tests {
             "Ada Example",
             &format!("Merge\n\n{CLAUDE}\n"),
         )]);
-        let text = summary(&repository(), &files(vec![]), Some(&history));
+        let text = summary(&repository(), &files(vec![]), Some(&history), false);
         assert!(
             text.ends_with(
                 "  agents    at least 1 agent-attributed commit out of 1 (Claude Code 1)\n"
@@ -655,7 +723,7 @@ mod tests {
     fn the_history_line_counts_merges_and_agrees_with_its_nouns() {
         let files = files(vec![]);
         let line = |history: &History| {
-            summary(&repository(), &files, Some(history))
+            summary(&repository(), &files, Some(history), false)
                 .lines()
                 .nth(2)
                 .unwrap_or_default()
@@ -686,7 +754,7 @@ mod tests {
     #[test]
     fn a_summary_says_when_history_was_not_read() {
         let files = files(vec![file("a.rs", 3, Flags::default())]);
-        let text = summary(&repository(), &files, None);
+        let text = summary(&repository(), &files, None, false);
         assert!(
             text.ends_with("  history   not read (--history none)\n"),
             "{text}"
@@ -711,7 +779,7 @@ mod tests {
         files.lossy_paths = true;
         files.attributes_from_commit = false;
 
-        let text = summary(&found, &files, None);
+        let text = summary(&found, &files, None, false);
         assert!(text.contains("demo @ 822e353 (detached)\n"), "{text}");
         assert!(
             text.contains("  files     2 (1 line, 1 binary, 1 submodule skipped)\n"),
@@ -744,7 +812,7 @@ mod tests {
         let history = history(vec![commit(0, 1, 0)]);
         let mut found = repository();
         found.git = Version::MINIMUM;
-        let text = summary(&found, &files, Some(&history));
+        let text = summary(&found, &files, Some(&history), false);
         assert!(!text.contains("  note      "), "{text}");
     }
 
@@ -759,7 +827,7 @@ mod tests {
             caveats::that_apply(&repository(), &files, Some(&history)).len(),
             6
         );
-        let text = summary(&repository(), &files, Some(&history));
+        let text = summary(&repository(), &files, Some(&history), false);
         assert!(!text.contains("  note      "), "{text}");
     }
 
@@ -769,9 +837,9 @@ mod tests {
     fn a_converted_path_in_history_is_reported_too() {
         let files = files(vec![]);
         let mut history = history(vec![commit(0, 1, 0)]);
-        assert!(!summary(&repository(), &files, Some(&history)).contains("not valid UTF-8"));
+        assert!(!summary(&repository(), &files, Some(&history), false).contains("not valid UTF-8"));
         history.lossy_paths = true;
-        let text = summary(&repository(), &files, Some(&history));
+        let text = summary(&repository(), &files, Some(&history), false);
         assert_eq!(text.matches("not valid UTF-8").count(), 1, "{text}");
     }
 

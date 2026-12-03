@@ -200,7 +200,7 @@ Hosted: static site and showcase bundles on Cloudflare (Workers static assets + 
 |---|---|---|---|
 | Engine | Rust (git plumbing first, gitoxide where it measures faster; tree-sitter, rusqlite, axum, rmcp) | One self-contained binary through npm, Homebrew and cargo; fast startup for editor hooks; headroom for line-level history | TypeScript on Node, decided at the Phase 1 gate |
 | Store | SQLite, with FTS5 for search | Zero-config, portable, queryable by users | DuckDB for analytics only |
-| Map | WebGL2 instanced rectangles with Canvas 2D labels (proposed) | The 50k comparison favored label quality, redraw cost and download size. [ADR-0003](adr/0003-map-renderer.md) | Canvas 2D fills when WebGL2 is unavailable. Revisit deck.gl when Phase 4 adds edges. |
+| Map | WebGL2 instanced rectangles with Canvas 2D labels | The 50k comparison favored label quality, redraw cost and download size. [ADR-0003](adr/0003-map-renderer.md) | Canvas 2D fills when WebGL2 is unavailable. Revisit deck.gl when Phase 4 adds edges. |
 | Viewer | React 19, CodeMirror 6, Shiki 4, Motion, cmdk, nuqs | Read-mostly code at scale; every view is a URL | — |
 | Design system | shadcn/ui on Base UI, Tailwind 4.3, tokens in OKLCH, a typeface other than Inter | Avoids the template look the current site has | — |
 | Site | Next.js 16 static export on Cloudflare | Free, unlimited static requests survive a traffic spike; Vercel Hobby can pause a project for up to 30 days on overage | TanStack Start |
@@ -245,7 +245,7 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 - Viewer v0: treemap colored by agent-attributed share.
 - `npx fogline` scans and opens the map.
 - CI and release pipeline for macOS, Linux and Windows.
-- Compare renderers on the same synthetic 50k-file map. The spike recommends WebGL2 rectangles and Canvas 2D labels for the first map. [ADR-0003](adr/0003-map-renderer.md)
+- Compare renderers on the same synthetic 50k-file map. The first map uses WebGL2 rectangles and Canvas 2D labels. [ADR-0003](adr/0003-map-renderer.md)
 
 **Hard part.** Shipping a Rust binary through npm on three platforms.
 
