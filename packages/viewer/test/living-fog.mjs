@@ -2,17 +2,44 @@
 // the public map. The fixture's label recorder supplies viewport coordinates.
 import assert from "node:assert/strict";
 
+export async function checkEvidenceDestination(page, sourceLine) {
+  const header = page.locator(".reader-title h2");
+  await header.waitFor();
+  await page.waitForFunction(() =>
+    document.querySelector(".reader")?.contains(document.activeElement),
+  );
+  assert.equal(await page.locator(".map-scope details[open]").count(), 0);
+  assert(!(await page.locator(".map-scope details > div").isVisible()));
+  const tab = page.getByRole("navigation", { name: "File views" }).getByRole("button", {
+    name: sourceLine ? "Source" : "Evidence",
+    exact: true,
+  });
+  const targets = [header, tab];
+  if (sourceLine)
+    targets.push(page.getByRole("button", { name: new RegExp(`^Line ${sourceLine},`) }));
+  for (const target of targets) {
+    await target.waitFor();
+    const visible = await target.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    });
+    assert(visible, `reader destination is uncovered: ${await target.textContent()}`);
+  }
+  await tab.click({ trial: true });
+}
+
 export async function checkLivingFog({ page, open, frame, desktop, phone }) {
   await page.setViewportSize(desktop);
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
   // The synthetic scan has positive review evidence, zero local practice
   // receipts, a generated file and a test path in the same folder.
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const [folder, flags, expectedTest, expectedGenerated] of [
-    ["notes", "", true, false],
-    ["notes", "&hideTests=1&generated=1", false, true],
-    ["src", "", false, false],
+  for (const [folder, flags, expectedTest, expectedGenerated, viewport] of [
+    ["notes", "", true, false, desktop],
+    ["notes", "&hideTests=1&generated=1", false, true, { width: 320, height: 568 }],
+    ["src", "", false, false, { width: 360, height: 780 }],
   ]) {
+    await page.setViewportSize(viewport);
     await open("evidence-list", `#folder=${folder}${flags}`);
     const summary = page.locator(".map-scope summary");
     await summary.click();
@@ -22,9 +49,23 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
     const original = new URL(page.url()).hash;
     const firstPath = await links.first().locator("b").textContent();
     const hit = await links.first().boundingBox();
-    assert(hit.height >= 44 && hit.x >= 0 && hit.x + hit.width <= 320);
-    await links.first().click();
+    assert(hit.height >= 44 && hit.x >= 0 && hit.x + hit.width <= viewport.width);
+    if (viewport === desktop) {
+      // Cancel only the browser default at the document level so this exercises
+      // a modified link activation without opening a real tab outside this fixture.
+      await page.evaluate(() =>
+        document.addEventListener("click", (e) => e.preventDefault(), { once: true }),
+      );
+      await links.first().click({ modifiers: ["Meta"] });
+      assert.equal(new URL(page.url()).hash, original);
+      assert(await listing.isVisible());
+      await links.first().focus();
+      await links.first().press("Enter");
+    } else {
+      await links.first().click();
+    }
     await page.getByRole("heading", { name: "Evidence at the current revision" }).waitFor();
+    await checkEvidenceDestination(page);
     const target = new URLSearchParams(new URL(page.url()).hash.slice(1));
     assert.equal(target.get("file"), firstPath);
     assert.equal(target.get("panel"), "facts");
@@ -32,6 +73,7 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
     await page.goBack();
     await links.first().waitFor();
     assert.equal(new URL(page.url()).hash, original);
+    assert(await links.first().evaluate((link) => link === document.activeElement));
     const paths = [];
     const next = listing.getByRole("button", { name: "Next" });
     for (;;) {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { drawEvidenceSwatch } from "./map/fog";
 import type { ExerciseKind } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
@@ -47,6 +47,38 @@ async function post<T>(url: URL, body: unknown, signal: AbortSignal): Promise<T>
   return value as T;
 }
 
+/** Add wrap opportunities at expression boundaries without editing copied code. */
+function wrapExpression(text: string) {
+  const tokens = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[.,=(\[]/gu;
+  const parts = [];
+  let end = 0;
+  for (const match of text.matchAll(tokens)) {
+    const part = match[0];
+    parts.push(text.slice(end, match.index));
+    if (part.startsWith('"') || part.startsWith("'")) {
+      parts.push(
+        part.length <= 18 ? (
+          <span key={match.index} className="drill-literal">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      );
+    } else {
+      parts.push(
+        <Fragment key={match.index}>
+          {part}
+          <wbr />
+        </Fragment>,
+      );
+    }
+    end = match.index + part.length;
+  }
+  parts.push(text.slice(end));
+  return parts;
+}
+
 function ExerciseExcerpt({ text, label }: { text: string; label: string }) {
   const [location, ...lines] = text.split("\n");
   const code = lines.join("\n");
@@ -62,9 +94,9 @@ function ExerciseExcerpt({ text, label }: { text: string; label: string }) {
             code
           ) : (
             <>
-              {code.slice(0, blank)}
+              {wrapExpression(code.slice(0, blank))}
               <mark>{"<?>"}</mark>
-              {code.slice(blank + 3)}
+              {wrapExpression(code.slice(blank + 3))}
             </>
           )}
         </code>

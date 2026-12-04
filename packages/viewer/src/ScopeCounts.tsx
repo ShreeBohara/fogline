@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { PracticeRange } from "./useProofs";
 import "./scope.css";
 import { num, quantity } from "./facts";
@@ -29,8 +29,18 @@ export function EvidenceFiles({
               <a
                 href={href}
                 onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
-                    onFollow(e.currentTarget);
+                  if (
+                    e.defaultPrevented ||
+                    e.button !== 0 ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey
+                  )
+                    return;
+                  onFollow(e.currentTarget);
+                  const disclosure = e.currentTarget.closest("details");
+                  if (disclosure) disclosure.open = false;
                 }}
               >
                 <b>{path}</b>
@@ -77,18 +87,29 @@ export function ScopeCounts({
   label,
   zero = false,
   children,
+  readerOpen = false,
 }: {
   counts: Counts;
   label?: ReactNode;
   zero?: boolean;
   children?: ReactNode;
+  readerOpen?: boolean;
 }) {
   const { scored, mapped, included, tracked } = counts;
-  const [open, setOpen] = useState(false);
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const [visited, setVisited] = useState(false);
+  useLayoutEffect(() => {
+    // A history Forward visit can reopen a reader without a link click.
+    if (readerOpen && disclosure.current) disclosure.current.open = false;
+  }, [readerOpen]);
   return (
     <details
       className="scope-counts"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+      ref={disclosure}
+      onToggle={(e) => {
+        // Keep its page and return-focus link after the first visit.
+        if (e.currentTarget.open) setVisited(true);
+      }}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !e.currentTarget.open) return;
         e.stopPropagation();
@@ -100,7 +121,7 @@ export function ScopeCounts({
         {label ?? `${num(scored)} scored · ${num(included)} included · ${num(tracked)} tracked`}
       </summary>
       <div>
-        {open && children}
+        {visited && children}
         {zero && (
           <section>
             <strong>How to add evidence</strong>

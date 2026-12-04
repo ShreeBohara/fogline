@@ -259,6 +259,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       const el = firstFocus.current;
       // The connection view temporarily unmounts the guide and file table.
       const origin = el?.isConnected ? el : el?.id ? document.getElementById(el.id) : null;
+      const disclosure = origin?.closest(".recorded-files")?.closest("details");
+      if (disclosure) disclosure.open = true;
       (origin && !origin.closest("dialog") ? origin : searchButton.current)?.focus();
       firstFocus.current = null;
     }
@@ -435,6 +437,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
                 layer,
               ])}
               counts={evidenceScope}
+              readerOpen={id !== null && !connectionsOpen}
               layer={layer}
               locator={locator}
               evidenceFile={(file) => {
@@ -456,6 +459,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               }}
               onFollow={(link) => {
                 if (id === null) firstFocus.current = link;
+                else
+                  document.querySelector<HTMLElement>(".reader h2")?.focus({ preventScroll: true });
               }}
             />
           )}

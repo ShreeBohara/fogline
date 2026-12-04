@@ -51,7 +51,7 @@ The learner opens `readSource` in Fogline’s viewer and chooses **Practice this
 
 ## Five browser journeys
 
-With empty learner state, the browser test opened a local map, tried an incorrect answer, passed the same project test, returned to the map, and closed the server. The exercise remained recorded after reopening on a new port. The CLI reported the same number of practiced lines and the same next review date. Chromium covered CodebaseQA, Django and the viewer. Firefox covered codegraph. WebKit covered Graphify on a phone-size screen. In these runs preparation took 3.4–7.3 seconds, including the baseline and both controls. An earlier five-repository run under heavier load reached 25.0 seconds. [Revisions, timings and observed outcomes](browser.json)
+With empty learner state, the browser test opened a local map, tried an incorrect answer, passed the same project test, returned to the map, and closed the server. The exercise remained recorded after reopening on a new port. The CLI reported the same number of practiced lines and the same next review date. Chromium covered CodebaseQA, Django and the viewer. Firefox covered codegraph. WebKit covered Graphify on a phone-size screen. In these runs preparation took 2.8–5.8 seconds, including the baseline and both controls. An earlier five-repository run under heavier load reached 25.0 seconds. [Revisions, timings and observed outcomes](browser.json)
 
 ```sh
 node packages/viewer/test/drill-live.mjs target/release/fogline /absolute/path/to/bench/repos target/practice-journeys.json

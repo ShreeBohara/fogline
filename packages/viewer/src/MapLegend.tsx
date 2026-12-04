@@ -29,6 +29,7 @@ export function MapScope({
   counts,
   layer,
   locator,
+  readerOpen,
   evidenceFile,
   onFollow,
 }: {
@@ -37,6 +38,7 @@ export function MapScope({
   onFollow: (link: HTMLAnchorElement) => void;
   layer: Layer;
   locator: string;
+  readerOpen: boolean;
 }) {
   const describe = layer === "fog" && counts.scored > 0;
   const positive = counts.recordedFiles.length;
@@ -47,6 +49,7 @@ export function MapScope({
       ) : (
         <ScopeCounts
           counts={counts}
+          readerOpen={readerOpen}
           zero={describe && positive === 0}
           label={
             describe ? (

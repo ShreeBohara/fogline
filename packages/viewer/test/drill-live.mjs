@@ -10,6 +10,7 @@ import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import { chromium, firefox, webkit } from "playwright";
 import { recordPaintedLabels } from "./dense.mjs";
+import { checkEvidenceDestination } from "./living-fog.mjs";
 
 const exec = promisify(execFile);
 const [binArg, corpusArg, report, only] = process.argv.slice(2);
@@ -208,6 +209,41 @@ async function runCase(c) {
     const prepareMs = Math.round(performance.now() - startedAt);
     const testBlank = sheet.locator(".drill-excerpt mark");
     assert.equal(await testBlank.textContent(), "<?>");
+    if (c.name === "django") {
+      const originalSize = page.viewportSize();
+      await page.setViewportSize({ width: 360, height: 780 });
+      const excerpt = sheet.locator(".drill-excerpt").first().locator("pre code");
+      const layout = await excerpt.evaluate((code) => {
+        const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+        const rectFor = (needle) => {
+          walker.currentNode = code;
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const offset = node.textContent.indexOf(needle);
+            if (offset < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, offset);
+            range.setEnd(node, offset + needle.length);
+            return Array.from(range.getClientRects(), (r) => r.y);
+          }
+          return [];
+        };
+        return {
+          lines: code.textContent.split("\n").length,
+          row: Number.parseFloat(getComputedStyle(code.parentElement).lineHeight),
+          declaration: rectFor("def test_colorize_fg_bg"),
+          assertion: rectFor("assertEqual"),
+          literal: rectFor('"Test"'),
+        };
+      });
+      assert.equal(layout.lines, 2);
+      assert.equal(layout.literal.length, 1, "the quoted input stays on one visual line");
+      assert.ok(
+        Math.abs(layout.assertion[0] - layout.declaration[0] - layout.row) <= 2,
+        "indentation must not occupy a blank visual row before the assertion",
+      );
+      await page.setViewportSize(originalSize);
+    }
     const text = await choices.locator("code").allTextContents();
     const right = text.findIndex((a) => c.expected.includes(a));
     assert.ok(right >= 0, `No independent expected answer for ${c.name}: ${JSON.stringify(text)}`);
@@ -293,6 +329,7 @@ async function runCase(c) {
     // Follow the returning visitor's recorded-evidence total to the exact
     // practiced callable after a fresh server start. Navigation runs no tests.
     const scope = new URLSearchParams({ folder: c.path.slice(0, c.path.lastIndexOf("/")) });
+    if (c.name === "django") await page.setViewportSize({ width: 360, height: 780 });
     await page.goto(`${server.url}#${scope}`);
     const evidenceSummary = page.locator(".map-scope summary");
     await evidenceSummary.getByText("Recorded evidence", { exact: true }).waitFor();
@@ -316,12 +353,14 @@ async function runCase(c) {
     await page
       .getByRole("button", { name: `Practice ${c.symbol} again with a project test`, exact: true })
       .waitFor();
+    await checkEvidenceDestination(page, proof.first);
     const practicedRoute = new URLSearchParams(new URL(page.url()).hash.slice(1));
     assert.equal(practicedRoute.get("line"), String(proof.first));
     assert.equal(practicedRoute.get("file"), c.path);
     await page.goBack();
     await evidenceLink.waitFor();
     assert.equal(new URL(page.url()).hash, `#${scope}`);
+    assert(await evidenceLink.evaluate((link) => link === document.activeElement));
     assert.equal(startsOnVisit, 0);
     page.off("request", countStart);
     if (c.name === "codegraph") {

@@ -159,6 +159,9 @@
   overflow-wrap: anywhere;
   tab-size: 3;
 }
+.fogline .drill-excerpt .drill-literal {
+  white-space: pre;
+}
 .fogline .drill-excerpt mark {
   background: var(--accent);
   color: var(--paper);
