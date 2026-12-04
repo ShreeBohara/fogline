@@ -48,3 +48,15 @@ The preceding two disjoint groups reported eight issued exercises from 50 declar
 Before the daemon recovered, reserve all 100 declarations from rounds 10 and 11 for a separate replay. Keep their original order, including rows that had already succeeded and rows with no candidate. Retain the original 550 rows. Compare the replay with the original last 100 by repository, Git revision, within-repository rank, path, symbol and source extent.
 
 To reproduce the replay, use a disposable checkout at `ff256a8861fdb97d8f0797ec452f299314d70c67`. In `crates/fogline/src/drill/availability.rs`, change the extended sampler's single round range from `0..11` to `9..11` and run the command above with the same five revisions, grader image and time limit. The local replay executable was built from that one-line change. Its SHA-256 was `fe24a9ee6ebf00c7043fc9292bcff3890d59d4f81b09a24d136021235b854b73`.
+
+## Recovery result
+
+The replay finished in 377.08 seconds. All 100 declaration identities matched the two original rounds, and the grader reported no infrastructure errors. All eight previously issued exercises qualified again under the same executed test identities. Six additional exercises qualified, four in the viewer and two in Graphify. All 14 accepted the correct answer and rejected the repeated wrong control in fresh containers. [All 100 replay rows](reliability-recovery.jsonl)
+
+| Measurement | Sampled | Supported | Test found | Generated | Baseline passed | Target reached | Issued | Fresh wrong rejected | Fresh correct passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original rounds 10–11 | 100 | 92 | 56 | 41 | 14 | 10 | 8 | 8 | 8 |
+| Replay of rounds 10–11 | 100 | 92 | 56 | 41 | 26 | 17 | 14 | 14 | 14 |
+| Original rounds 1–9 plus replay of 10–11 | **550** | **510** | **327** | **238** | **162** | **79** | **60** | **60** | **60** |
+
+Combining the first 450 unaffected declarations with the 100 replayed declarations gives **60 issued functions out of 550** (10.9%). All 60 distinguished the specified pair of answers. They used 53 distinct project tests for 34 statement-ordering and 26 prediction exercises. CodebaseQA contributed zero, codegraph seven, Graphify 23, Django 15 and the viewer 15. The other 490 functions received no exercise. This sample gives equal weight to the five frozen repositories and covers default selection. [Original rows](reliability-extended.jsonl) · [Replay rows](reliability-recovery.jsonl)

@@ -8,7 +8,7 @@ Last updated 2026-12-03.
 
 The line-origin engine and directory atlas are on main. [PR 23](https://github.com/ShreeBohara/fogline/pull/23) · [PR 24](https://github.com/ShreeBohara/fogline/pull/24)
 
-[Draft PR 25](https://github.com/ShreeBohara/fogline/pull/25) adds moving fog, continuous navigation into source, explicit evidence scoring, offline project-test exercises, and a local review queue. The maintainer confirmed the corrected baseline for Fogline’s own viewer and could vouch only for that repository. All 21 selected exercises passed the right/wrong controls. Across 650 distinct randomly selected functions, 68 produced an exercise. All 68 accepted the intended answer and rejected the wrong control. The extended sample includes a local Docker outage; its attempted rows remain in the denominator. [Field evidence](bench/results/2026-12-03/evidence/README.md) · [Exercise measurements](bench/results/2026-12-03/drills/README.md)
+[Draft PR 25](https://github.com/ShreeBohara/fogline/pull/25) adds moving fog, continuous navigation into source, explicit evidence scoring, offline project-test exercises, and a local review queue. The maintainer confirmed the corrected baseline for Fogline’s own viewer and could vouch only for that repository. All 21 selected exercises passed the right/wrong controls. Across 650 distinct sampled functions, 68 originally issued an exercise. Repeating the complete 100-function block affected by a local Docker outage brought that count to 74. Every issued exercise accepted the intended answer and rejected the wrong control. Both runs retain all attempted functions. [Field evidence](bench/results/2026-12-03/evidence/README.md) · [Exercise measurements](bench/results/2026-12-03/drills/README.md)
 
 ## Next
 

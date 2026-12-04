@@ -2,7 +2,7 @@
 
 The benchmark names each function and exercise type before discovery. It keeps every case in the denominator, including generation errors, unavailable dependency profiles and controls that pass unexpectedly. The source files and expected assertions come from the selected Git revision. No target tests run on the host.
 
-On December 3, 2026, all **21 of 21 selected exercises** passed the four checks below in 195.51 seconds. The set covers 15 distinct functions and 14 distinct project tests. It contains 14 predictions, six statement-ordering exercises and one repair of a historical bug. The dependency-locked grader image ID was `sha256:e215d4612aae0b12111c31810fdfbbdc284ea77ed1a2f6968b10d104ff57f598`. An earlier image (`sha256:042bde721b43d9b444ceeac7205798ddfaa3e02b060348edbffb7fb0a5e6ae69`) produced the same 21 per-case results in 179.75 seconds. [Exact revisions, selectors and per-case outcomes](selected.tsv)
+On December 3, 2026, all **21 of 21 selected exercises** passed the four checks below in 195.51 seconds. The set covers 15 distinct functions and 14 distinct project tests. It contains 14 predictions, six statement-ordering exercises and one repair of a historical bug. The dependency-locked grader image ID was `sha256:e215d4612aae0b12111c31810fdfbbdc284ea77ed1a2f6968b10d104ff57f598`. An earlier image (`sha256:042bde721b43d9b444ceeac7205798ddfaa3e02b060348edbffb7fb0a5e6ae69`) produced the same 21 per-case results in 179.75 seconds. [Exact revisions, selectors and per-case outcomes](selected.tsv) After restarting Docker Desktop, the same 21 cases passed all four checks again in 135.03 seconds with the same image ID.
 
 | Repository | Passed / selected | Framework |
 | --- | ---: | --- |
