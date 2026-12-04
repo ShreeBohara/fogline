@@ -1,6 +1,6 @@
 //! Each passed session publishes one immutable receipt. Legacy region-keyed
 //! receipts remain valid observations at their last recorded timestamp.
-use super::mission::{Edit, Mission};
+use super::mission::{Edit, MAX_ASSERTION_BYTES, Mission};
 use super::{schedule, state};
 use fogline_core::{
     files::{FileEntry, Files},
@@ -13,7 +13,7 @@ use std::io::{self, Read};
 
 const MAX_RECEIPT_BYTES: u64 = 65_536;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
 pub(super) struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
@@ -97,30 +97,47 @@ fn append(dir: &std::path::Path, receipt: &Receipt) -> Result<(), String> {
         .ok_or("Missing exercise session ID.")?;
     let name = dir.join(format!("{}.json", state::digest(id.as_bytes())));
     let bytes = serde_json::to_vec(receipt).map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_RECEIPT_BYTES {
+    if bytes.len() as u64 > MAX_RECEIPT_BYTES
+        || receipt
+            .assertion
+            .as_ref()
+            .is_some_and(|s| s.len() > MAX_ASSERTION_BYTES)
+    {
         return Err("Exercise metadata exceeds the local receipt size limit.".into());
     }
     if state::publish(&name, &bytes)? {
         return Ok(());
     }
-    let old = fs::File::open(name).map_err(|e| e.to_string())?;
-    let prior: Receipt =
-        serde_json::from_reader(old.take(MAX_RECEIPT_BYTES + 1)).map_err(|e| e.to_string())?;
-    if prior.session_id == receipt.session_id
-        && prior.head == receipt.head
-        && prior.path == receipt.path
-        && prior.blob == receipt.blob
-        && prior.symbol == receipt.symbol
-        && prior.first == receipt.first
-        && prior.last == receipt.last
-        && prior.kind == receipt.kind
-        && prior.test == receipt.test
-        && prior.selector == receipt.selector
+    if !fs::symlink_metadata(&name)
+        .map_err(|e| e.to_string())?
+        .is_file()
     {
+        return Err("The existing receipt is not a regular file.".into());
+    }
+    let mut prior = read_record(&name)?.ok_or("The existing receipt is damaged.")?;
+    // A retry can occur on a later day. All evidence, including the assertion
+    // and test location, must still describe the original completed session.
+    prior.recorded_at = receipt.recorded_at;
+    if &prior == receipt {
         Ok(())
     } else {
         Err("Conflicting receipt already exists for this exercise session.".into())
     }
+}
+
+fn read_record(path: &std::path::Path) -> Result<Option<Receipt>, String> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|f| f.take(MAX_RECEIPT_BYTES + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MAX_RECEIPT_BYTES {
+        return Ok(None);
+    }
+    Ok(serde_json::from_slice::<Receipt>(&bytes).ok().filter(|r| {
+        r.assertion
+            .as_ref()
+            .is_none_or(|text| text.len() <= MAX_ASSERTION_BYTES)
+    }))
 }
 
 pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
@@ -196,8 +213,7 @@ fn read_dir(dir: &std::path::Path, head: &str) -> Result<Vec<Receipt>, String> {
         {
             continue;
         }
-        let file = fs::File::open(item.path()).map_err(|e| e.to_string())?;
-        if let Ok(receipt) = serde_json::from_reader::<_, Receipt>(file.take(MAX_RECEIPT_BYTES + 1))
+        if let Some(receipt) = read_record(&item.path())?
             && receipt.head == head
             && receipt.passed_tests > 0
             && receipt.first > 0
@@ -291,6 +307,31 @@ mod tests {
     }
 
     #[test]
+    fn receipt_size_and_assertion_limits_apply_when_reading_and_retrying() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut receipt = example("local-session", 20_000);
+        let file = dir
+            .path()
+            .join(format!("{}.json", state::digest(b"local-session")));
+        receipt.assertion = Some("é".repeat(MAX_ASSERTION_BYTES / 2));
+        append(dir.path(), &receipt).unwrap();
+        let mut bytes = fs::read(&file).unwrap();
+        bytes.resize(MAX_RECEIPT_BYTES as usize, b' ');
+        fs::write(&file, &bytes).unwrap();
+        assert_eq!(read_dir(dir.path(), &receipt.head).unwrap().len(), 1);
+        append(dir.path(), &receipt).unwrap();
+        bytes.push(b' ');
+        fs::write(&file, bytes).unwrap();
+        assert!(read_dir(dir.path(), &receipt.head).unwrap().is_empty());
+        assert!(append(dir.path(), &receipt).is_err());
+
+        receipt.assertion.as_mut().unwrap().push('x');
+        fs::write(&file, serde_json::to_vec(&receipt).unwrap()).unwrap();
+        assert!(read_dir(dir.path(), &receipt.head).unwrap().is_empty());
+        assert!(append(dir.path(), &receipt).is_err());
+    }
+
+    #[test]
     fn concurrent_and_repeated_passes_publish_one_complete_event_per_session() {
         use std::sync::Barrier;
         let dir = tempfile::tempdir().unwrap();
@@ -320,6 +361,9 @@ mod tests {
         conflicting.last += 1;
         assert!(append(dir.path(), &conflicting).is_err());
         let mut retried = example(&format!("{:032x}", 0), day + 1);
+        retried.assertion = Some("changed assertion".into());
+        assert!(append(dir.path(), &retried).is_err());
+        retried.assertion = None;
         append(dir.path(), &retried).unwrap();
         let prior = read_dir(dir.path(), &retried.head).unwrap();
         assert!(prior.iter().all(|r| r.recorded_at == day * 86_400));

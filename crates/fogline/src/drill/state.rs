@@ -50,9 +50,17 @@ pub(super) fn publish(path: &Path, bytes: &[u8]) -> Result<bool, String> {
     file.flush()
         .and_then(|_| file.as_file().sync_all())
         .map_err(|e| e.to_string())?;
-    match file.persist_noclobber(path) {
-        Ok(_) => Ok(true),
-        Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-        Err(e) => Err(e.error.to_string()),
-    }
+    let created = match file.persist_noclobber(path) {
+        Ok(_) => true,
+        Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => false,
+        Err(e) => return Err(e.error.to_string()),
+    };
+    // The entry is separate from the file data. Also sync on a retry, since a
+    // previous writer may have stopped just after publishing the name. Windows
+    // does not offer this directory operation through std::fs::File.
+    #[cfg(unix)]
+    fs::File::open(dir)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|e| e.to_string())?;
+    Ok(created)
 }

@@ -3,6 +3,7 @@ use fogline_testkit::{Fixture, Identity, RepoBuilder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeMap,
     fs,
     io::Write,
     path::Path,
@@ -83,20 +84,9 @@ fn no_credit(repo: &Fixture, state: &Path) {
     );
 }
 
-#[test]
-fn coverage_is_private_exact_revision_data_and_confers_no_score() {
-    let (repo, first, later) = fixture();
-    let local = tempfile::tempdir().unwrap();
-    let state = local.path();
-    repo.git(["checkout", "--quiet", "--detach", &first])
-        .unwrap();
-    let root = repo.path().canonicalize().unwrap();
-    let key = digest(root.as_os_str().as_encoded_bytes());
-    let family = state.join("coverage").join(key);
-    let dir = family.join(&first);
-    fs::create_dir_all(&dir).unwrap();
-    let edge = json!({
-        "head": first,
+fn edge(repo: &Fixture, head: &str) -> Value {
+    json!({
+        "head": head,
         "path": "inventory.py",
         "blob": repo.git(["rev-parse", "HEAD:inventory.py"]).unwrap(),
         "symbol": "balance",
@@ -109,7 +99,22 @@ fn coverage_is_private_exact_revision_data_and_confers_no_score() {
         "case": "1".repeat(64),
         "image": format!("sha256:{}", "2".repeat(64)),
         "guide_selectable": true
-    });
+    })
+}
+
+#[test]
+fn coverage_is_private_exact_revision_data_and_confers_no_score() {
+    let (repo, first, later) = fixture();
+    let local = tempfile::tempdir().unwrap();
+    let state = local.path();
+    repo.git(["checkout", "--quiet", "--detach", &first])
+        .unwrap();
+    let root = repo.path().canonicalize().unwrap();
+    let key = digest(root.as_os_str().as_encoded_bytes());
+    let family = state.join("coverage").join(key);
+    let dir = family.join(&first);
+    fs::create_dir_all(&dir).unwrap();
+    let edge = edge(&repo, &first);
     let raw = serde_json::to_vec(&edge).unwrap();
     let filename = format!("{}.json", digest(&raw));
     fs::write(dir.join(&filename), &raw).unwrap();
@@ -142,6 +147,114 @@ fn coverage_is_private_exact_revision_data_and_confers_no_score() {
         json!({"head":later,"edges":[]})
     );
     no_credit(&repo, state);
+}
+
+// Fingerprint every output file, including optional source and nested viewer assets.
+// Only the scan's clock readings may vary between these two invocations.
+fn output_files(dir: &Path) -> BTreeMap<std::path::PathBuf, String> {
+    let mut files = BTreeMap::new();
+    for item in fs::read_dir(dir).unwrap() {
+        let item = item.unwrap();
+        let name = std::path::PathBuf::from(item.file_name());
+        if item.file_type().unwrap().is_dir() {
+            for (child, hash) in output_files(&item.path()) {
+                files.insert(name.join(child), hash);
+            }
+        } else {
+            let mut bytes = fs::read(item.path()).unwrap();
+            if name == Path::new("run.json") {
+                let mut run: Value = serde_json::from_slice(&bytes).unwrap();
+                let fields = run.as_object_mut().unwrap();
+                fields.remove("started_at");
+                fields.remove("timings_ms");
+                bytes = serde_json::to_vec(&run).unwrap();
+            }
+            files.insert(name, digest(&bytes));
+        }
+    }
+    files
+}
+
+#[test]
+fn portable_outputs_do_not_depend_on_local_coverage_or_learner_receipts() {
+    let (repo, _, head) = fixture();
+    let local = tempfile::tempdir().unwrap();
+    let empty = local.path().join("empty");
+    let populated = local.path().join("populated");
+    let key = digest(
+        repo.path()
+            .canonicalize()
+            .unwrap()
+            .as_os_str()
+            .as_encoded_bytes(),
+    );
+    let coverage = populated.join("coverage").join(&key).join(&head);
+    let proofs = populated.join("proofs").join(&key).join(&head);
+    fs::create_dir_all(&coverage).unwrap();
+    fs::create_dir_all(&proofs).unwrap();
+    let observed = edge(&repo, &head);
+    let bytes = serde_json::to_vec(&observed).unwrap();
+    fs::write(coverage.join(format!("{}.json", digest(&bytes))), bytes).unwrap();
+    let mut receipt = observed;
+    for (field, value) in json!({
+        "session_id": "local-fixture-session", "kind": "predict", "test_line": 3,
+        "assertion": "assert private_receipt_fixture", "passed_tests": 1,
+        "recorded_at": 1700000020
+    })
+    .as_object()
+    .unwrap()
+    {
+        receipt[field] = value.clone();
+    }
+    fs::write(
+        proofs.join(format!("{}.json", digest(b"local-fixture-session"))),
+        serde_json::to_vec(&receipt).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        report(&repo, &populated, &["coverage", "--json"])["edges"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        report(&repo, &populated, &["who", "inventory.py"])["verified_lines"],
+        3
+    );
+    no_credit(&repo, &empty);
+    for args in [
+        &["scan"][..],
+        &["export"][..],
+        &["export", "--include-source"][..],
+    ] {
+        let mut outputs = Vec::new();
+        for state in [&empty, &populated] {
+            let dest = tempfile::tempdir().unwrap();
+            let output = command(&repo, state, args)
+                .arg("--out")
+                .arg(dest.path())
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            // A Rust-only checkout can build and test the CLI without installing the viewer.
+            if args[0] == "export"
+                && !output.status.success()
+                && stderr.contains("This build has no viewer.")
+            {
+                assert!(fs::read_dir(dest.path()).unwrap().next().is_none());
+                continue;
+            }
+            assert!(output.status.success(), "{stderr}");
+            let files = output_files(dest.path());
+            assert!(!files.is_empty());
+            outputs.push(files);
+        }
+        if !outputs.is_empty() {
+            assert_eq!(outputs.len(), 2);
+            assert_eq!(outputs[0], outputs[1], "{args:?}");
+        }
+    }
 }
 
 #[test]

@@ -86,6 +86,8 @@ pub struct Mission {
     probe: Edit,
 }
 
+pub(super) const MAX_ASSERTION_BYTES: usize = 2048;
+
 impl Mission {
     pub fn baseline(&self) -> Edit {
         self.base.clone()
@@ -102,7 +104,7 @@ impl Mission {
         let trailing = self.base.contents.len().checked_sub(span.end)?;
         let end = edit.contents.len().checked_sub(trailing)?;
         let bytes = edit.contents.get(span.start..end)?;
-        if bytes.len() > 2048 {
+        if bytes.len() > MAX_ASSERTION_BYTES {
             return None;
         }
         std::str::from_utf8(bytes).ok().map(str::to_owned)

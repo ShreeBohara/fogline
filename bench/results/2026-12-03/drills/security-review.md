@@ -16,6 +16,12 @@ The review found three discrepancies. The availability sample now uses the produ
 
 The receipt describes one behavior observed by the selected project test. Its highlighted range spans the function, including branches the test may never execute. Historical reuse matches the source and test blobs. A dependency or configuration change can affect that behavior without changing either blob. The learner controls the local image and receipt store, and project code runs alongside its own test framework. Docker subprocesses have deadlines. Reading local Git objects and preparing the snapshot can add time beyond the grading budget. [Trust boundary](../../../../docs/adr/0008-local-test-grading.md)
 
+## Independent follow-up on private history
+
+A second reviewer checked stored assertions and test-to-function coverage after the first audit. They found that trailing whitespace could evade the 64 KiB receipt read limit, and that the documented 2 KiB assertion bound applied on write but not on read. The reader now checks both sizes. Publishing the same session again also checks the immutable fields before accepting the existing record.
+
+A new contract compares every file of a scan bundle, a source-free export and a source-inclusive export with empty and populated practice state. After excluding the scan clock fields, all three comparisons were identical. On Unix, the writer syncs the containing directory after the no-clobber publish. The contract covers process restarts. Recovery from actual hardware power loss was not tested.
+
 ## Repeat the fixtures
 
 ```sh
