@@ -8,11 +8,11 @@ Last updated 2026-12-03.
 
 The line-origin engine and directory atlas are on main. [PR 23](https://github.com/ShreeBohara/fogline/pull/23) · [PR 24](https://github.com/ShreeBohara/fogline/pull/24)
 
-[Draft PR 25](https://github.com/ShreeBohara/fogline/pull/25) adds moving fog, continuous navigation into source, explicit evidence scoring, offline project-test exercises, and a local review queue. The maintainer confirmed the corrected baseline for Fogline’s own viewer and could vouch only for that repository. All 21 selected exercises passed the right/wrong controls. Across 650 distinct sampled functions, 68 originally issued an exercise. Repeating the complete 100-function block affected by a local Docker outage brought that count to 74. Every issued exercise accepted the intended answer and rejected the wrong control. Both runs retain all attempted functions. [Field evidence](bench/results/2026-12-03/evidence/README.md) · [Exercise measurements](bench/results/2026-12-03/drills/README.md)
+[Draft PR 25](https://github.com/ShreeBohara/fogline/pull/25) adds moving fog, continuous navigation into source, explicit evidence scoring, offline project-test exercises, and a local review queue. The maintainer confirmed the corrected baseline for Fogline’s own viewer and could vouch only for that repository. All 21 selected exercises passed the right/wrong controls. Across 650 distinct sampled functions, 68 originally issued an exercise. Repeating the complete 100-function block affected by a local Docker outage brought that count to 74. Every issued exercise accepted the intended answer and rejected the wrong control. Both runs retain all attempted functions. Independent rounds 13 and 14 found no material usability defects. [Review outcomes](bench/results/2026-12-03/review.md) [Field evidence](bench/results/2026-12-03/evidence/README.md) · [Exercise measurements](bench/results/2026-12-03/drills/README.md)
 
 ## Next
 
-Broaden discovery for functions reached indirectly by tests and for projects with additional dependencies. Keep measuring coverage alongside grading reliability. Continue independent field reviews of the tested interface. [Practice specification](docs/specs/phase-5.md)
+Broaden discovery for functions reached indirectly by tests and for projects with additional dependencies. Keep measuring exercise availability alongside grading reliability. The healthy extended sample validated candidates for 60 of the 238 functions that produced one. [Practice specification](docs/specs/phase-5.md)
 
 ## Later: the ten phases
 
@@ -33,7 +33,7 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-The G3 walkthrough, release settings and publication remain maintainer decisions.
+The G3 walkthrough, release settings and publication remain maintainer decisions. Firsthand evidence checks from people familiar with codegraph and Django remain open.
 
 ## Open questions
 
