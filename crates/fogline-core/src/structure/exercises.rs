@@ -12,6 +12,8 @@ pub struct Callable {
     pub declaration: Range<usize>,
     pub statements: Vec<Range<usize>>,
     pub expression_body: bool,
+    /// Python tests ordinarily instantiate the class instead of calling __init__ by name.
+    pub constructor_class: Option<String>,
 }
 
 pub struct TestCase {
@@ -140,7 +142,22 @@ pub fn callables(file: &FileEntry, source: &str) -> Vec<Callable> {
                 .map(|statement| statement.byte_range())
                 .collect()
         };
+        let constructor_class = if symbol.name == "__init__" && file.language == Some("Python") {
+            let definition = node
+                .parent()
+                .filter(|p| p.kind() == "decorated_definition")
+                .unwrap_or(node);
+            definition
+                .parent()
+                .and_then(|body| body.parent())
+                .filter(|class| class.kind() == "class_definition")
+                .and_then(|class| field(class, "name", source))
+                .map(str::to_owned)
+        } else {
+            None
+        };
         result.push(Callable {
+            constructor_class,
             symbol,
             declaration: node.byte_range(),
             statements,
@@ -255,6 +272,19 @@ mod tests {
             language: Some(language),
             flags: Flags::default(),
         }
+    }
+
+    #[test]
+    fn class_construction_refers_to_the_enclosing_python_initializer() {
+        let text = "class Invoice:\n    def __init__(self, value):\n        self.value = value\n\nclass Credit:\n    def __init__(self):\n        pass\n\ndef __init__():\n    pass\n";
+        let constructors: Vec<_> = callables(&input("Python", "billing.py", text), text)
+            .into_iter()
+            .map(|c| c.constructor_class)
+            .collect();
+        assert_eq!(
+            constructors,
+            [Some("Invoice".into()), Some("Credit".into()), None]
+        );
     }
 
     #[test]

@@ -82,8 +82,8 @@ pub(super) fn known(path: &str, symbol: &str) -> Option<(&'static str, &'static 
 
 #[derive(Serialize)]
 pub(crate) struct Starter {
-    file: usize,
-    symbol: &'static str,
+    pub(crate) file: usize,
+    pub(crate) symbol: String,
 }
 
 pub(crate) fn starters(files: &Files) -> Vec<Starter> {
@@ -98,7 +98,10 @@ pub(crate) fn starters(files: &Files) -> Vec<Starter> {
         .filter_map(|&(path, symbol, test, _)| {
             let file = index(path)?;
             index(test)?;
-            Some(Starter { file, symbol })
+            Some(Starter {
+                file,
+                symbol: symbol.to_owned(),
+            })
         })
         .collect()
 }

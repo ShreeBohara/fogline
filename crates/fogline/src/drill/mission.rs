@@ -12,13 +12,13 @@ use serde::Serialize;
 
 #[path = "catalog.rs"]
 mod catalog;
-pub(crate) use catalog::starters;
+pub(crate) use catalog::{Starter, starters};
 #[path = "discovery.rs"]
 mod discovery;
 #[path = "historical.rs"]
 mod historical;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Runner {
     Pytest,
@@ -33,6 +33,21 @@ pub struct TestRun {
     pub path: String,
     pub selector: Option<String>,
     pub isolated: bool,
+}
+
+impl TestRun {
+    pub(super) fn pinned_test<'a>(&self, files: &'a Files) -> Result<&'a FileEntry, String> {
+        let path = if self.cwd == "." {
+            self.path.clone()
+        } else {
+            format!("{}/{}", self.cwd, self.path)
+        };
+        files
+            .entries
+            .binary_search_by(|entry| entry.git_path().cmp(path.as_bytes()))
+            .map(|i| &files.entries[i])
+            .map_err(|_| "The selected test is missing from the pinned tree.".into())
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -60,6 +75,8 @@ pub struct Edit {
 pub struct Mission {
     pub prompt: Prompt,
     pub test: TestRun,
+    pub test_line: usize,
+    assertion: Option<Range<usize>>,
     base: Edit,
     region: Range<usize>,
     // For Parsons these are statement ranges including original indentation and
@@ -77,6 +94,18 @@ impl Mission {
     /// Internal benchmark only. This value must never enter a prompt, a hint or a receipt.
     pub fn solution(&self) -> &[usize] {
         &self.solution
+    }
+
+    /// Recover the assertion the test ran, including the submitted literal.
+    pub fn passing_assertion(&self, edit: &Edit) -> Option<String> {
+        let span = self.assertion.as_ref()?;
+        let trailing = self.base.contents.len().checked_sub(span.end)?;
+        let end = edit.contents.len().checked_sub(trailing)?;
+        let bytes = edit.contents.get(span.start..end)?;
+        if bytes.len() > 2048 {
+            return None;
+        }
+        std::str::from_utf8(bytes).ok().map(str::to_owned)
     }
 
     pub fn coverage_control(&self) -> &Edit {
@@ -329,7 +358,22 @@ fn build(
     } else {
         vec![(n - offset) % n]
     };
+    let assertion = located
+        .case
+        .expectations
+        .iter()
+        .find(|e| prompt.kind == "predict" && e.expected == region)
+        .map(|e| e.assertion.clone());
+    let test_offset = assertion
+        .as_ref()
+        .map_or(located.case.extent.start, |r| r.start);
+    let test_line = 1 + located.text[..test_offset]
+        .bytes()
+        .filter(|&b| b == b'\n')
+        .count();
     Ok(Mission {
+        test_line,
+        assertion,
         prompt,
         test: located.run,
         base: Edit {

@@ -161,7 +161,7 @@ pub(crate) fn run(path: &Path, all: bool, json: bool) -> Result<(), String> {
         writeln!(out).map_err(|e| e.to_string())?;
     } else if reviews.is_empty() {
         let message = if all {
-            "No verified functions at this revision."
+            "No practiced functions at this revision."
         } else {
             "No reviews due today."
         };

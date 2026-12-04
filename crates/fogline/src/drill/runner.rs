@@ -136,21 +136,18 @@ impl Sandbox {
             image: String::new(),
         };
         let id = docker_line(
-            sandbox.docker().args([
-                "image",
-                "inspect",
-                "--format",
-                "{{.Id}}",
-                "fogline-grader:v1",
-            ]),
+            sandbox.docker().args(["image", "ls", "--quiet", "--no-trunc", "fogline-grader:v1"]),
             Duration::from_secs(5),
         )
-        .unwrap_or_default();
+        .map_err(|_| "Fogline could not read local Docker images. Start Docker and check access to its local socket.")?;
+        if id.is_empty() {
+            return Err("Build the local grader first with `fogline drill-setup`.".into());
+        }
         if !id
             .strip_prefix("sha256:")
             .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
         {
-            return Err("Build the local grader first with `fogline drill-setup`.".into());
+            return Err("Docker returned an invalid grader image ID.".into());
         }
         sandbox.image = id;
         Ok(sandbox)

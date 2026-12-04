@@ -417,5 +417,45 @@ fn real_wrapper_grading() {
     assert_eq!(checked, ["test_empty", "test_stocked"]);
 }
 
+#[test]
+#[ignore = "requires the installed local Docker grader"]
+fn real_constructor_prediction() {
+    use fogline_testkit::{Identity, RepoBuilder};
+    let r = RepoBuilder::new().unwrap();
+    r.write("billing.py", "class Invoice:\n    def __init__(self, value):\n        self.total = value * 2\n\nclass Credit:\n    def __init__(self):\n        self.total = 0\n").unwrap();
+    r.write("tests/test_payment.py", "from billing import Invoice, Credit\n\ndef test_sale():\n    bill = Invoice(7)\n    assert bill.total == 14\n\ndef test_other():\n    assert Credit().total == 0\n").unwrap();
+    r.commit(
+        Identity {
+            name: "Fixture",
+            email: "fixture@example.invalid",
+        },
+        1700000000,
+        "Test invoice totals",
+    )
+    .unwrap();
+    let fixture = r.finish().unwrap();
+    let repo = fogline_core::repo::discover(&fixture.path()).unwrap();
+    let files = fogline_core::files::list(&repo).unwrap();
+    let file = files
+        .entries
+        .iter()
+        .position(|e| e.path == "billing.py")
+        .unwrap();
+    let m = generate(&repo, &files, file, 2, Some("predict")).unwrap();
+    assert_eq!(m.prompt.symbol, "__init__");
+    assert_eq!(m.test.selector.as_deref(), Some("test_sale"));
+    let sandbox = Sandbox::connect().unwrap();
+    let snapshot = Snapshot::new(&repo, &files).unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+    let id = super::super::validate(&sandbox, &snapshot, &m, deadline)
+        .unwrap()
+        .unwrap();
+    let v = sandbox
+        .run(&snapshot, &m.test, Some(&m.attempt(m.solution()).unwrap()))
+        .unwrap();
+    assert_eq!(v.case.as_ref(), Some(&id));
+    assert_eq!(v.passed, 1);
+}
+
 #[path = "availability.rs"]
 mod availability;

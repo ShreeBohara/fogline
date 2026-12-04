@@ -83,8 +83,12 @@ pub(super) fn search<'a>(
     runner: Runner,
     wrappers: Vec<String>,
 ) -> impl Iterator<Item = Located> + 'a + use<'a> {
-    let target_name = func.symbol.name.clone();
-    let canonical = catalog::known(&target.path, &target_name);
+    let canonical = catalog::known(&target.path, &func.symbol.name);
+    let target_name = func
+        .constructor_class
+        .as_ref()
+        .unwrap_or(&func.symbol.name)
+        .clone();
     // These atomic writers produce their observable result at their first
     // argument. Their genuine tests read the same bound path after the call.
     let writes_first_path = target.path == "graphify/paths.py"

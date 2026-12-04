@@ -1,17 +1,15 @@
 //! Each passed session publishes one immutable receipt. Legacy region-keyed
 //! receipts remain valid observations at their last recorded timestamp.
-use super::mission::Mission;
-use super::schedule;
+use super::mission::{Edit, Mission};
+use super::{schedule, state};
 use fogline_core::{
     files::{FileEntry, Files},
     repo::Repository,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
-use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::io::{self, Read};
 
 const MAX_RECEIPT_BYTES: u64 = 65_536;
 
@@ -30,39 +28,29 @@ pub(super) struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test_blob: Option<String>,
     pub selector: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_line: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assertion: Option<String>,
     pub passed_tests: u32,
     pub recorded_at: u64,
     pub image: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "camelCase")]
 pub struct Proof {
     pub file: usize,
     pub first: usize,
     pub last: usize,
-}
-
-fn digest(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut out = String::with_capacity(64);
-    for byte in Sha256::digest(bytes) {
-        write!(out, "{byte:02x}").expect("write to String");
-    }
-    out
-}
-
-fn directory(repo: &Repository) -> Result<PathBuf, String> {
-    let location = std::env::var_os("FOGLINE_STATE_DIR")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_STATE_HOME").map(|p| PathBuf::from(p).join("fogline")))
-        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Fogline")))
-        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/state/fogline")))
-        .filter(|p| p.is_absolute())
-        .ok_or("An absolute local state directory is required for exercise receipts.")?;
-    let physical = repo.root.canonicalize().map_err(|e| e.to_string())?;
-    let key = digest(physical.as_os_str().as_encoded_bytes());
-    let path = location.join("proofs").join(key).join(&repo.head);
-    crate::out::outside_repository(&path, repo).map_err(|e| e.message)
+    pub symbol: String,
+    pub test: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_line: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assertion: Option<String>,
 }
 
 pub(super) fn save(
@@ -70,31 +58,13 @@ pub(super) fn save(
     files: &Files,
     entry: &FileEntry,
     mission: &Mission,
-    passed_tests: u32,
+    edit: &Edit,
     image: &str,
     session_id: &str,
 ) -> Result<String, String> {
-    let dir = directory(repo)?;
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(&dir).map_err(|e| e.to_string())?;
+    let dir = state::directory(repo, "proofs")?;
     let now = schedule::now()?;
-    let test = if mission.test.cwd == "." {
-        mission.test.path.clone()
-    } else {
-        format!("{}/{}", mission.test.cwd, mission.test.path)
-    };
-    let test_blob = files
-        .entries
-        .binary_search_by(|f| f.git_path().cmp(test.as_bytes()))
-        .ok()
-        .map(|i| files.entries[i].blob_id.clone())
-        .ok_or("The selected test is missing from the pinned tree.")?;
+    let test = mission.test.pinned_test(files)?;
     let receipt = Receipt {
         session_id: Some(session_id.to_owned()),
         head: repo.head.clone(),
@@ -104,10 +74,12 @@ pub(super) fn save(
         first: mission.prompt.start,
         last: mission.prompt.end,
         kind: mission.prompt.kind.clone(),
-        test,
-        test_blob: Some(test_blob),
+        test: test.path.clone(),
+        test_blob: Some(test.blob_id.clone()),
         selector: mission.test.selector.clone(),
-        passed_tests,
+        test_line: Some(mission.test_line),
+        assertion: mission.passing_assertion(edit),
+        passed_tests: 1,
         recorded_at: now,
         image: image.to_owned(),
     };
@@ -123,44 +95,36 @@ fn append(dir: &std::path::Path, receipt: &Receipt) -> Result<(), String> {
         .session_id
         .as_deref()
         .ok_or("Missing exercise session ID.")?;
-    let name = dir.join(format!("{}.json", digest(id.as_bytes())));
+    let name = dir.join(format!("{}.json", state::digest(id.as_bytes())));
     let bytes = serde_json::to_vec(receipt).map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_RECEIPT_BYTES {
         return Err("Exercise metadata exceeds the local receipt size limit.".into());
     }
-    let mut file = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
-    file.write_all(&bytes).map_err(|e| e.to_string())?;
-    file.flush()
-        .and_then(|_| file.as_file().sync_all())
-        .map_err(|e| e.to_string())?;
-    match file.persist_noclobber(&name) {
-        Ok(_) => Ok(()),
-        Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => {
-            let old = fs::File::open(name).map_err(|e| e.to_string())?;
-            let prior: Receipt = serde_json::from_reader(old.take(MAX_RECEIPT_BYTES + 1))
-                .map_err(|e| e.to_string())?;
-            if prior.session_id == receipt.session_id
-                && prior.head == receipt.head
-                && prior.path == receipt.path
-                && prior.blob == receipt.blob
-                && prior.symbol == receipt.symbol
-                && prior.first == receipt.first
-                && prior.last == receipt.last
-                && prior.kind == receipt.kind
-                && prior.test == receipt.test
-                && prior.selector == receipt.selector
-            {
-                Ok(())
-            } else {
-                Err("Conflicting receipt already exists for this exercise session.".into())
-            }
-        }
-        Err(e) => Err(e.error.to_string()),
+    if state::publish(&name, &bytes)? {
+        return Ok(());
+    }
+    let old = fs::File::open(name).map_err(|e| e.to_string())?;
+    let prior: Receipt =
+        serde_json::from_reader(old.take(MAX_RECEIPT_BYTES + 1)).map_err(|e| e.to_string())?;
+    if prior.session_id == receipt.session_id
+        && prior.head == receipt.head
+        && prior.path == receipt.path
+        && prior.blob == receipt.blob
+        && prior.symbol == receipt.symbol
+        && prior.first == receipt.first
+        && prior.last == receipt.last
+        && prior.kind == receipt.kind
+        && prior.test == receipt.test
+        && prior.selector == receipt.selector
+    {
+        Ok(())
+    } else {
+        Err("Conflicting receipt already exists for this exercise session.".into())
     }
 }
 
 pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
-    let current = directory(repo)?;
+    let current = state::directory(repo, "proofs")?;
     let mut events = read_dir(&current, &repo.head)?;
     let family = current
         .parent()
@@ -266,11 +230,16 @@ pub(super) fn proofs(repo: &Repository, files: &Files) -> Result<Vec<Proof>, Str
                 file: i,
                 first: r.first,
                 last: r.last,
+                symbol: r.symbol,
+                test: r.test,
+                selector: r.selector,
+                test_line: r.test_line,
+                assertion: r.assertion,
             });
         }
     }
-    proofs.sort_by_key(|p| (p.file, p.first, p.last));
-    proofs.dedup_by_key(|p| (p.file, p.first, p.last));
+    proofs.sort_unstable();
+    proofs.dedup();
     Ok(proofs)
 }
 
@@ -310,6 +279,8 @@ mod tests {
             first: 2,
             last: 6,
             kind: "parsons".into(),
+            test_line: None,
+            assertion: None,
             test_blob: None,
             test: "tests/parser.rs".into(),
             selector: Some("parses_an_empty_file".into()),

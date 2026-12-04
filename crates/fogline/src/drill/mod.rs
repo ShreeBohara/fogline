@@ -1,4 +1,6 @@
-//! Both entry points use the same validation, isolated grader and receipt.
+//! Both entry points record observed test coverage during preflight and publish
+//! a separate learner receipt after an answer passes in the isolated grader.
+pub(crate) mod coverage;
 #[cfg(test)]
 mod isolation;
 pub mod mission;
@@ -6,6 +8,7 @@ mod receipts;
 mod runner;
 pub mod schedule;
 mod snapshot;
+mod state;
 pub mod terminal;
 
 use fogline_core::{files::Files, repo::Repository};
@@ -35,9 +38,11 @@ pub(crate) struct ProofReader {
 
 impl ProofReader {
     pub(crate) fn read(&self) -> Result<serde_json::Value, String> {
-        Ok(
-            serde_json::json!({"head":self.repo.head,"proofs":receipts::proofs(&self.repo,&self.files)?,"starters":mission::starters(&self.files)}),
-        )
+        let proofs = receipts::proofs(&self.repo, &self.files)?;
+        // An unreadable coverage cache must not conceal durable learner evidence.
+        let starters = coverage::starters(&self.repo, &self.files)
+            .unwrap_or_else(|_| mission::starters(&self.files));
+        Ok(serde_json::json!({"head":self.repo.head,"proofs":proofs,"starters":starters}))
     }
 }
 
@@ -124,6 +129,14 @@ impl Service {
             }
         }
         let (m, case) = selected.ok_or(reason)?;
+        coverage::observe(
+            &self.repo,
+            &self.files,
+            file,
+            &m,
+            &case,
+            self.sandbox.as_ref().expect("validated mission").image_id(),
+        )?;
         let mut bytes = [0; 16];
         getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
         let id = format!("{:032x}", u128::from_be_bytes(bytes));
@@ -177,7 +190,7 @@ impl Service {
                     &self.files,
                     &self.files.entries[session.file],
                     m,
-                    verdict.passed,
+                    &edit,
                     sandbox.image_id(),
                     &session.id,
                 )?;

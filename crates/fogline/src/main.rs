@@ -69,9 +69,19 @@ fn run(cli: Cli) -> Result<(), Failure> {
             return drill::terminal::run(&repo, &file, line, kind.as_deref(), json)
                 .map_err(|e| Failure::new(EXIT_FAILURE, e));
         }
+        Command::Coverage { repo, json } => {
+            return drill::coverage::run(&repo, json).map_err(|e| Failure::new(EXIT_FAILURE, e));
+        }
         Command::Reviews { repo, all, json } => {
             return drill::schedule::run(&repo, all, json)
                 .map_err(|e| Failure::new(EXIT_FAILURE, e));
+        }
+        Command::DrillSkill => {
+            use std::io::Write;
+            return io::stdout()
+                .lock()
+                .write_all(include_bytes!("../../../.claude/skills/drill/SKILL.md"))
+                .map_err(|e| Failure::new(EXIT_FAILURE, e.to_string()));
         }
         Command::DrillSetup => {
             return drill::terminal::setup().map_err(|e| Failure::new(EXIT_FAILURE, e));

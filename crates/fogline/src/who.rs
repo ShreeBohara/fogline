@@ -173,11 +173,7 @@ fn write_summary(mut out: impl Write, r: &Report<'_>, markdown: bool) -> io::Res
         )?;
     }
     if let Some(lines) = r.verified_lines {
-        writeln!(
-            out,
-            "Lines covered by passed exercises: {lines}/{}.",
-            r.lines
-        )?;
+        writeln!(out, "Lines in practiced functions: {lines}/{}.", r.lines)?;
     }
     let ownership = &r.metrics.ownership;
     writeln!(
