@@ -98,9 +98,13 @@ one destination at a time. The whole-parent diff reports a rename to
 commit for `beta.sh`.
 [Recorded result](results/2026-12-02/line-origins.json) · [Git's rename lookup](https://github.com/git/git/blob/v2.52.0/blame.c#L1333-L1372)
 
+The [scale measurements](results/2026-12-03/scaling/README.md) compare cold and warm line tracing in fresh processes and count the actual wire bytes for 100,000 three-line files.
+
 The Phase 4 map benchmark measures first paint and the surviving-line layer across five fresh process launches on pinned Django. [Measured intervals and reproduction command](results/2026-12-02/fog-map/README.md)
 
-The [evidence sensitivity analysis](results/2026-12-02/fog-map/evidence.md) measures which signals reach the map and how its suggested reading order changes across four pinned repositories.
+The [current evidence audit](results/2026-12-03/evidence/README.md) compares the Rust score, the fallback for older maps and the live CLI across four pinned repositories and Fogline. The [earlier sensitivity analysis](results/2026-12-02/fog-map/evidence.md) documents the unsigned-edit model that preceded it.
+
+The [offline exercise benchmark](results/2026-12-03/drills/README.md) grades correct answers and controls against real project tests. Its [stratified availability sample](results/2026-12-03/drills/availability.md) also counts functions where Fogline cannot issue an exercise.
 
 ## Structure coverage and import resolution
 

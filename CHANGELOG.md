@@ -6,9 +6,13 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Fixed
 
+- Unsigned edits no longer count as evidence that a person understands a file. The Rust file report and the viewer use the same model and report recorded evidence at the pinned revision.
+
 - Scans disable Git filesystem monitors and exclude boundary snapshots from shallow history totals. Edited renames retain their origins in large moves. Unreadable optional attribution notes produce a warning, and deeply nested inline Rust modules no longer trigger repeated ancestor walks.
 
 ### Added
+
+- The atlas draws moving fog over areas with little recorded evidence. Follow it from a folder into a file and its real source. A local project test can grade a prediction, a statement order or a repair from the project’s history. Passed exercises update the map and a private review queue. [Practice guide](docs/specs/phase-5.md)
 
 - The repository atlas opens on evidence of human engagement. Enter a folder, follow a ranked file, or press / to find a symbol and read its pinned source. Copying the URL preserves the folder, camera, layer, file, line and historical month. [Map guide](docs/ui.md)
 - The map hides generated and vendored files initially, including generated tree-sitter parsers. The guide can include them. Structural search and import links cover TypeScript/JavaScript, Python, Go, Rust and Java. [Structure](docs/specs/structure.md)

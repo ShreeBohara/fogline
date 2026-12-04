@@ -4,7 +4,7 @@ Fogline maps which parts of a codebase have evidence that a person understands t
 
 Coding agents now write code faster than people can read it. Fogline is meant to make that gap visible, then help close it with tours and exercises whose answers come from the repository's own tests and history, never from a language model. The reasoning and the research behind it are in the [plan](docs/plan.md).
 
-> **Status: pre-alpha.** The repository atlas shows where there is little recorded evidence of human understanding. Open a folder or a suggested file to read its code and inspect the evidence. [Map guide](docs/ui.md) · [Evidence model](docs/evidence-model.md) · [How the engine works](docs/engine-guide.md)
+> **Status: pre-alpha.** The repository atlas shows where there is little recorded evidence of human understanding. Open a folder or a suggested file to read its code and choose **Verify this function** to practice against a project test. [Try an exercise](docs/specs/phase-5.md) · [Map guide](docs/ui.md) · [Evidence model](docs/evidence-model.md) · [How the engine works](docs/engine-guide.md)
 
 ## v0.1 quickstart
 
@@ -25,6 +25,8 @@ Fogline scans the repository and opens its map in your default browser. Choose *
 | `fogline [PATH]` or `fogline open [PATH]` | Opens the local evidence map. Explore folders, press / to find a file or symbol, open source with per-line provenance, or play the history of agent-attributed additions. The reading guide ranks files by evidence, changes and incoming imports. Supply a local `--agent-trace FILE.json` to include its line-level records. `--no-browser` leaves the URL on stderr. `--json` also prints it on stdout. Ctrl-C stops serving. |
 | `fogline who FILE --repo DIR` | Prints the origin commit and attribution evidence for each line range. JSON is the default. Use `--format terminal` or `--format markdown` for a readable report. Reads local Git AI notes and an optional `--agent-trace FILE.json` at their recorded revisions. Includes ownership concentration, co-change and file age. |
 | `fogline export [PATH] --out <folder>` | Writes the viewer and its bundle together outside the repository. Add `--agent-trace FILE.json` to include its attribution evidence. Source text stays local by default. Add `--include-source` to include the pinned text and its per-line provenance. Serve the exported folder with any static HTTP server. |
+| `fogline drill-setup` and `fogline drill` | Build the local Docker grader, then choose a function and run a project test in the terminal or live map. Passing records the verified range for this checkout and revision. [Practice guide](docs/specs/phase-5.md) |
+| `fogline reviews --repo DIR` | List verified functions due for practice. Use `--all --json` to include upcoming review dates. |
 | npm launcher | Finds the binary for the machine and runs it. It is tested, and nothing is published to npm yet. |
 | Test kit | Builds small git repositories that have the same commit ids on every machine. |
 
@@ -41,6 +43,8 @@ Run the local CI checks, including a native package install:
 ```bash
 cargo xtask ci
 ```
+
+To include the offline exercise in local CI, run `FOGLINE_CI_GRADER=1 cargo xtask ci` with Docker running. The hosted viewer job builds the image, checks its isolation, and grades a wrong and a right answer through the installed viewer.
 
 The browser suite uses pinned Chromium, Firefox and WebKit builds. On Linux, install their system dependencies once with `pnpm --filter @fogline/viewer exec playwright install --with-deps chromium firefox webkit`. CI checks screenshots in all three engines and exercises the actual CLI in Chromium. Its final step installs the packed binary into an empty project and scans a fixture, which needs the npm registry.
 

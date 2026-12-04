@@ -6,7 +6,7 @@ Fog measures what the local records establish about a file at the scanned revisi
 
 | Evidence | Credit | Scope |
 |---|---:|---|
-| Passed exercise | 1 | Line range of a function named by a locally verified receipt for this repository, file and revision. Repeated or overlapping receipts count each line once. |
+| Passed exercise | 1 | Line range of a function named by a locally verified receipt for this checkout, source and test. An ancestor’s receipt still applies if both files are byte-identical at the same paths. Repeated or overlapping receipts count each line once. |
 | Recorded human authorship | 0.55 | Current lines explicitly marked human in a Git AI note or an imported Agent Trace. Writing code is indirect evidence of engagement. |
 | Separate review | Up to 0.35 | A qualifying review trailer on a text change in the file's rename-followed history. Its weight halves every 365 days as measured at the scanned revision. |
 | Unsigned changes, commit signatures and authorship dates alone | 0 | These support the provenance and activity views. They supply no evidence of current understanding. |
