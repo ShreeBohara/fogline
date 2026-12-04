@@ -163,10 +163,10 @@ jobs:
           for dir in artifacts/fogline-*; do
             target="${dir#artifacts/fogline-}"
             if [ -f "$dir/fogline.exe" ]; then
-              zip --quiet --junk-paths "archives/fogline-$target.zip" "$dir/fogline.exe" LICENSE PARSER-NOTICES.txt
+              zip --quiet --junk-paths "archives/fogline-$target.zip" "$dir/fogline.exe" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
             else
               chmod 755 "$dir/fogline"
-              tar -czf "archives/fogline-$target.tar.gz" -C "$dir" fogline -C "$GITHUB_WORKSPACE" LICENSE PARSER-NOTICES.txt
+              tar -czf "archives/fogline-$target.tar.gz" -C "$dir" fogline -C "$GITHUB_WORKSPACE" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
             fi
           done
           cd archives
