@@ -1,6 +1,6 @@
 # Fogline evidence checks, December 3
 
-The maintainer confirmed that zero recorded evidence before a drill matches their firsthand knowledge of Fogline’s `packages/viewer/src/App.tsx`. At the tested revision, 749 of the file’s 765 line origins were unsigned. The code reader showed those origins as unsigned. The earlier rule had given recent unsigned replacements positive engagement credit. This confirmation applies to this file and this baseline.
+The maintainer confirmed that zero recorded evidence before a drill matches their firsthand knowledge of Fogline’s `packages/viewer/src/App.tsx`. At the tested revision, 749 of the file’s 765 line origins were unsigned. The code reader showed those origins as unsigned. The earlier rule had given recent unsigned replacements positive engagement credit. When asked about the codegraph and Django examples, the maintainer said they could vouch only for Fogline. Their confirmation applies to this file and baseline.
 
 ## Repository results
 

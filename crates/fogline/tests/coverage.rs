@@ -88,12 +88,12 @@ fn edge(repo: &Fixture, head: &str) -> Value {
     json!({
         "head": head,
         "path": "inventory.py",
-        "blob": repo.git(["rev-parse", "HEAD:inventory.py"]).unwrap(),
+        "blob": repo.git(["rev-parse", "HEAD:inventory.py"]).expect("read source blob ID"),
         "symbol": "balance",
         "first": 1,
         "last": 3,
         "test": "test_stock.py",
-        "test_blob": repo.git(["rev-parse", "HEAD:test_stock.py"]).unwrap(),
+        "test_blob": repo.git(["rev-parse", "HEAD:test_stock.py"]).expect("read test blob ID"),
         "selector": "test_balance",
         "runner": "pytest",
         "case": "1".repeat(64),
@@ -153,21 +153,22 @@ fn coverage_is_private_exact_revision_data_and_confers_no_score() {
 // Only the scan's clock readings may vary between these two invocations.
 fn output_files(dir: &Path) -> BTreeMap<std::path::PathBuf, String> {
     let mut files = BTreeMap::new();
-    for item in fs::read_dir(dir).unwrap() {
-        let item = item.unwrap();
+    for item in fs::read_dir(dir).expect("list exported files") {
+        let item = item.expect("read exported entry");
         let name = std::path::PathBuf::from(item.file_name());
-        if item.file_type().unwrap().is_dir() {
+        if item.file_type().expect("read exported file type").is_dir() {
             for (child, hash) in output_files(&item.path()) {
                 files.insert(name.join(child), hash);
             }
         } else {
-            let mut bytes = fs::read(item.path()).unwrap();
+            let mut bytes = fs::read(item.path()).expect("read exported bytes");
             if name == Path::new("run.json") {
-                let mut run: Value = serde_json::from_slice(&bytes).unwrap();
-                let fields = run.as_object_mut().unwrap();
+                let mut run: Value =
+                    serde_json::from_slice(&bytes).expect("decode exported run metadata");
+                let fields = run.as_object_mut().expect("run metadata is an object");
                 fields.remove("started_at");
                 fields.remove("timings_ms");
-                bytes = serde_json::to_vec(&run).unwrap();
+                bytes = serde_json::to_vec(&run).expect("encode normalized run metadata");
             }
             files.insert(name, digest(&bytes));
         }
