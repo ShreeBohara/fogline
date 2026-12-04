@@ -23,7 +23,7 @@ export function installDrawProbe() {
   const fill = CanvasRenderingContext2D.prototype.fillRect;
   CanvasRenderingContext2D.prototype.fillRect = function (...args) {
     const phase = state.phase;
-    if (phase && this.canvas.classList.contains("map-interaction")) phase.fillRects++;
+    if (phase && this.canvas.classList.contains("map-ground")) phase.fillRects++;
     return fill.apply(this, args);
   };
 
@@ -86,6 +86,42 @@ export async function checkRangeNavigation(page) {
   await page.waitForFunction(
     () => document.querySelector('output[aria-label="Zoom level"]')?.textContent === "1×",
   );
+}
+
+// A browser can accept changing pattern transforms without changing a pixel.
+// Check the stationary camera before measuring panning and zooming.
+export async function checkFogMotion(page) {
+  return page.evaluate(async () => {
+    const field = document.querySelector(".map-weather");
+    if (!(field instanceof HTMLCanvasElement) || field.hidden) throw Error("Missing visible fog.");
+    const sample = document.createElement("canvas");
+    sample.width = 64;
+    sample.height = 40;
+    const context = sample.getContext("2d", { willReadFrequently: true });
+    function pixels() {
+      context.clearRect(0, 0, sample.width, sample.height);
+      context.drawImage(field, 0, 0, sample.width, sample.height);
+      return context.getImageData(0, 0, sample.width, sample.height).data;
+    }
+    const first = pixels(),
+      start = performance.now();
+    while (performance.now() - start < 3000) {
+      await new Promise((r) => setTimeout(r, 120));
+      const now = pixels();
+      let changed = 0;
+      for (let i = 0; i < now.length; i += 4) {
+        if (now[i] !== first[i] || now[i + 1] !== first[i + 1] || now[i + 2] !== first[i + 2])
+          changed++;
+      }
+      if (changed >= 16)
+        return {
+          sampledPixels: sample.width * sample.height,
+          changedPixels: changed,
+          elapsedMs: performance.now() - start,
+        };
+    }
+    throw Error("The active fog did not change visible pixels while the camera was still.");
+  });
 }
 
 export async function measureMotion(page, fileCount) {

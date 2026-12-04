@@ -87,6 +87,13 @@ function smoke(binary) {
         `the installed fogline does not match the binary.\n  binary:    ${direct.trim()}\n  installed: ${installed.trim()}`,
       );
     }
+    const tutor = run("npx", ["--no", "fogline", "drill-skill"], project);
+    const expectedTutor = fs.readFileSync(
+      new URL("../.claude/skills/drill/SKILL.md", import.meta.url),
+      "utf8",
+    );
+    if (tutor !== expectedTutor)
+      throw new SmokeFailure("Installed tutoring skill differs from the source.");
     makeFixture(path.join(project, "fixture"));
     checkScan(run("npx", ["--no", "fogline", "scan", "fixture", "--json"], project));
     console.log(

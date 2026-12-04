@@ -1,6 +1,6 @@
 //! Explain one file at a pinned snapshot without exporting contributor identities.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::path::Path;
@@ -34,6 +34,10 @@ struct Report<'a> {
     lines: usize,
     ranges: Vec<Range<'a>>,
     metrics: file_metrics::FileMetrics,
+    evidence_model: &'static str,
+    baseline_score: Option<f64>,
+    verified_lines: Option<usize>,
+    evidence_score: Option<f64>,
 }
 
 pub fn run(
@@ -43,7 +47,9 @@ pub fn run(
     format: ReportFormat,
 ) -> Result<(), Failure> {
     let repo = repo::discover(path).map_err(scan::explain)?;
-    let files = files::list(&repo).map_err(|err| scan::explain_listing(err, &repo))?;
+    let requested = BTreeSet::from([file.as_encoded_bytes()]);
+    let files =
+        files::list_paths(&repo, &requested).map_err(|err| scan::explain_listing(err, &repo))?;
     let entry = files
         .entries
         .iter()
@@ -60,20 +66,23 @@ pub fn run(
             "choose a regular text file at the scanned commit",
         ));
     }
-    let history = history::read(&repo, scan::default_jobs())
+    let history = history::read_for_path(&repo, scan::default_jobs(), entry.git_path())
         .map_err(|err| scan::explain_history(err, &repo))?;
-    let traced = origins::replay_file_positions(&repo, entry).map_err(failed)?;
+    let traced = origins::blame_file(&repo, entry).map_err(failed)?;
     let classes = fogline_core::surviving::commit_index(&history);
     let pinned = trace
         .map(|path| PinnedTrace::for_file(path, &repo, entry, &traced))
         .transpose()?;
-    let ranges = resolve_ranges(
-        &repo.head,
-        entry,
-        &traced,
-        &classes,
-        &Evidence::load(&repo, entry, &traced, pinned.as_ref(), None)?,
-    )?;
+    let evidence = Evidence::load(&repo, entry, &traced, pinned.as_ref(), None)?;
+    let head_evidence = evidence.get(&repo.head);
+    let recorded = fogline_core::evidence::recorded_at_head(
+        &files,
+        head_evidence.map(|e| &e.notes),
+        head_evidence.and_then(|e| e.trace),
+    );
+    let (_, regions) =
+        fogline_core::evidence::regions(&history, &files, &recorded, repo.committed_at);
+    let ranges = resolve_ranges(&repo.head, entry, &traced, &classes, &evidence)?;
     let origins = &traced.origins;
     let line_ids = &origins.lines[0];
     let metrics = file_metrics::for_file(
@@ -84,6 +93,23 @@ pub fn run(
             .map(|&id| origins.commits[id as usize].as_str()),
         repo.committed_at,
     );
+    let region = &regions[0];
+    let verified_lines = crate::drill::verified_lines(&repo, entry)
+        .map_err(|error| eprintln!("fogline: could not read local exercise receipts: {error}"))
+        .ok();
+    let evidence_score = verified_lines.and_then(|passed| {
+        if passed == 0 {
+            region.score
+        } else {
+            fogline_core::evidence::score(
+                entry.lines,
+                region.human_lines,
+                region.review_at,
+                repo.committed_at,
+                passed as u64,
+            )
+        }
+    });
     let report = Report {
         head: &repo.head,
         shallow: repo.shallow,
@@ -91,6 +117,10 @@ pub fn run(
         lines: line_ids.len(),
         ranges,
         metrics,
+        evidence_model: fogline_core::evidence::MODEL,
+        baseline_score: region.score,
+        verified_lines,
+        evidence_score,
     };
     let mut stdout = io::stdout().lock();
     if format == ReportFormat::Json {
@@ -121,6 +151,29 @@ fn write_summary(mut out: impl Write, r: &Report<'_>, markdown: bool) -> io::Res
     writeln!(out, "{} lines at {}.", r.lines, r.head)?;
     if r.shallow {
         writeln!(out, "History is limited to the available shallow clone.")?;
+    }
+    if let Some(score) = r.evidence_score {
+        let points = if score > 0.0 && score < 0.01 {
+            "<1".to_owned()
+        } else if score > 0.99 && score < 1.0 {
+            ">99".to_owned()
+        } else {
+            ((score * 100.0).round() as u8).to_string()
+        };
+        writeln!(
+            out,
+            "Recorded engagement: {points}/100 ({}).",
+            r.evidence_model
+        )?;
+    } else {
+        writeln!(
+            out,
+            "Recorded engagement unavailable ({}).",
+            r.evidence_model
+        )?;
+    }
+    if let Some(lines) = r.verified_lines {
+        writeln!(out, "Lines in practiced functions: {lines}/{}.", r.lines)?;
     }
     let ownership = &r.metrics.ownership;
     writeln!(

@@ -1,0 +1,181 @@
+{
+  "scenario": "synthetic-50000",
+  "commit": "54442c471e0034ce699a2c01faaa91434fc8fa45",
+  "platform": "darwin arm64",
+  "firefox": "159.0",
+  "reducedMotion": false,
+  "target": {
+    "djangoReadyMs": 8000,
+    "djangoCeilingMs": 15000,
+    "djangoSurvivingMs": 10000,
+    "sevenThousandFilesPaintMs": 500,
+    "interactionFps": 60,
+    "jsGzipBytes": 700000
+  },
+  "medianReadyMs": 21915.409423828125,
+  "medianPaintMs": 608,
+  "samples": [
+    {
+      "listenMs": 21548.391845703125,
+      "readyMs": 21915.409423828125,
+      "paintMs": 395,
+      "cells": 26,
+      "inputFiles": 50000,
+      "jsGzipBytes": 109518,
+      "fogMotion": {
+        "sampledPixels": 2560,
+        "changedPixels": 1511,
+        "elapsedMs": 122
+      },
+      "motion": [
+        {
+          "operation": "pan",
+          "issued": 42,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 42,
+          "instancesPerDraw": 95,
+          "canvasRectsPerDraw": 0,
+          "fps": 27.590847913862717,
+          "p95IntervalMs": 103,
+          "p95CpuMs": 7
+        },
+        {
+          "operation": "zoom",
+          "issued": 83,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 83,
+          "instancesPerDraw": 91,
+          "canvasRectsPerDraw": 0,
+          "fps": 56.47382920110193,
+          "p95IntervalMs": 48,
+          "p95CpuMs": 9
+        },
+        {
+          "operation": "zoom sweep",
+          "issued": 57,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 56,
+          "instancesPerDraw": 179,
+          "canvasRectsPerDraw": 0,
+          "fps": 36.16042077580539,
+          "p95IntervalMs": 90,
+          "p95CpuMs": 36
+        }
+      ]
+    },
+    {
+      "listenMs": 15323.09228515625,
+      "readyMs": 16146.671142578125,
+      "paintMs": 608,
+      "cells": 26,
+      "inputFiles": 50000,
+      "jsGzipBytes": 109518,
+      "fogMotion": {
+        "sampledPixels": 2560,
+        "changedPixels": 1526,
+        "elapsedMs": 121
+      },
+      "motion": [
+        {
+          "operation": "pan",
+          "issued": 39,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 39,
+          "instancesPerDraw": 95,
+          "canvasRectsPerDraw": 0,
+          "fps": 24.93438320209974,
+          "p95IntervalMs": 132,
+          "p95CpuMs": 13
+        },
+        {
+          "operation": "zoom",
+          "issued": 67,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 67,
+          "instancesPerDraw": 91,
+          "canvasRectsPerDraw": 0,
+          "fps": 44.38466711499664,
+          "p95IntervalMs": 67,
+          "p95CpuMs": 10
+        },
+        {
+          "operation": "zoom sweep",
+          "issued": 49,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 49,
+          "instancesPerDraw": 179,
+          "canvasRectsPerDraw": 0,
+          "fps": 32.0855614973262,
+          "p95IntervalMs": 107,
+          "p95CpuMs": 29
+        }
+      ]
+    },
+    {
+      "listenMs": 27003.056884765625,
+      "readyMs": 28586.0537109375,
+      "paintMs": 814,
+      "cells": 26,
+      "inputFiles": 50000,
+      "jsGzipBytes": 109518,
+      "fogMotion": {
+        "sampledPixels": 2560,
+        "changedPixels": 948,
+        "elapsedMs": 122
+      },
+      "motion": [
+        {
+          "operation": "pan",
+          "issued": 92,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 92,
+          "instancesPerDraw": 95,
+          "canvasRectsPerDraw": 0,
+          "fps": 61.032863849765256,
+          "p95IntervalMs": 35,
+          "p95CpuMs": 6
+        },
+        {
+          "operation": "zoom",
+          "issued": 118,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 118,
+          "instancesPerDraw": 91,
+          "canvasRectsPerDraw": 0,
+          "fps": 78.84097035040432,
+          "p95IntervalMs": 33,
+          "p95CpuMs": 5
+        },
+        {
+          "operation": "zoom sweep",
+          "issued": 100,
+          "renderer": "WebGL2",
+          "gpu": "Apple M1, or similar",
+          "acceleration": "hardware indicated",
+          "draws": 99,
+          "instancesPerDraw": 184,
+          "canvasRectsPerDraw": 0,
+          "fps": 65.59571619812584,
+          "p95IntervalMs": 44,
+          "p95CpuMs": 13
+        }
+      ]
+    }
+  ]
+}

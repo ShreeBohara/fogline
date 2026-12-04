@@ -1,29 +1,38 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { Files } from "./bundle/data";
 import { num, quantity } from "./facts";
+import { testPath } from "./map/layout";
+import { practicedFunction } from "./map/practice";
+import type { Structure, SymbolSpan } from "./structure";
+import type { PracticeRange, SourceStarter } from "./useProofs";
 
 export function ReadingGuide({
   files,
   order,
+  practice,
+  practiced,
+  onPractice,
   counts,
-  indexed,
+  structure,
   evidenceAvailable,
   pending,
-  originsPending,
   historical,
   covered,
   scope,
   onScopeChange,
+  onHideTests,
   onClose,
   onPick,
 }: {
   files: Files;
   order: number[];
+  practice?: SourceStarter;
+  practiced: ReadonlyMap<number, PracticeRange[]>;
+  onPractice: (file: number, line: number, opener: HTMLElement) => void;
   counts: Uint32Array;
-  indexed: boolean;
+  structure: Structure | null;
   evidenceAvailable: boolean;
   pending: boolean;
-  originsPending: boolean;
   historical: boolean;
   covered: boolean;
   scope: {
@@ -31,15 +40,18 @@ export function ReadingGuide({
     mapped: number;
     total: number;
     hidden: number;
+    tests: number;
+    hideTests: boolean;
     generated: boolean;
     folder: string;
   };
   onScopeChange: (v: boolean) => void;
+  onHideTests: (v: boolean) => void;
   onClose: () => void;
   onPick: (id: number, line: number, opener: HTMLElement) => void;
 }) {
   const hot = useMemo(() => {
-    const rows: number[] = [];
+    const rows: { id: number; symbol?: SymbolSpan }[] = [];
     for (const id of order) {
       if (
         scope.members
@@ -47,23 +59,32 @@ export function ReadingGuide({
           : scope.folder && !files.path[id]?.startsWith(`${scope.folder}/`)
       )
         continue;
-      rows.push(id);
+      if (scope.hideTests && testPath(files.path[id] ?? "")) continue;
+      // A busy package initializer can import hundreds of modules while
+      // holding no behavior to learn. Lead readers to a real function body.
+      const symbols = structure?.byFile.get(id)?.symbols;
+      const functions = symbols?.filter(
+        (s) =>
+          (s.kind === "function" || s.kind === "method") &&
+          s.end >= s.start + 2 &&
+          !practicedFunction(practiced.get(id), s),
+      );
+      // Prefer an ordinary project function over an injection hook or a
+      // tiny accessor. Keep file priority independent of this starting point.
+      const symbol =
+        functions?.find((s) => !/^(?:_|test)|ForTest/iu.test(s.name) && s.end - s.start >= 5) ??
+        functions?.[0];
+      if (structure && !symbol) continue;
+      rows.push({ id, symbol });
       if (rows.length === 4) break;
     }
     return rows;
-  }, [order, files.path, scope.folder, scope.members]);
-  // Keep the button under the pointer or keyboard focus stable while exact line totals arrive.
-  const [held, setHeld] = useState<number[] | null>(null);
-  const rows = held ?? hot;
-  const hold = () => {
-    if (originsPending && !pending && hot.length) setHeld((old) => old ?? hot);
-  };
+  }, [order, files.path, scope.folder, scope.members, scope.hideTests, structure, practiced]);
+  const rows = hot;
   return (
     <aside className="guide" inert={covered}>
       <header>
-        <span className="mini-mark" aria-hidden="true">
-          ≋
-        </span>
+        <h2>Look here first</h2>
         <button
           type="button"
           aria-label="Close reading guide"
@@ -73,58 +94,62 @@ export function ReadingGuide({
           ×
         </button>
       </header>
-      <h2>Look here first</h2>
       {historical && <strong className="pinned-note">Suggestions at the current revision</strong>}
+      {practice && (
+        <section className="guide-practice" aria-label="Example exercise">
+          <b>Practice with a project test</b>
+          <button
+            type="button"
+            onClick={(e) => onPractice(practice.file, practice.first, e.currentTarget)}
+          >
+            Start exercise · {practice.symbol}()
+            <small>
+              {files.path[practice.file]} · L{practice.first}
+            </small>
+          </button>
+        </section>
+      )}
       <p>
         {pending
           ? "Finding the most useful files to read first…"
-          : indexed
-            ? "Files with little evidence, ranked by changes and incoming imports."
-            : "Files with little evidence, ranked by how often they change."}
+          : structure
+            ? "Files ranked by evidence, changes and incoming imports. Each opens at a function with a multi-line body."
+            : "Files ranked by evidence and changes."}
       </p>
-      {(originsPending || held) && !pending && (
-        <small>Initial order uses historical additions.</small>
-      )}
-      <ol
-        aria-busy={pending}
-        onPointerEnter={hold}
-        onFocusCapture={hold}
-        onPointerLeave={(e) => {
-          if (!e.currentTarget.contains(document.activeElement)) setHeld(null);
-        }}
-        onBlurCapture={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(":hover"))
-            setHeld(null);
-        }}
-      >
+      <ol aria-busy={pending}>
         {pending &&
           [1, 2, 3, 4].map((key) => (
             <li key={key} aria-hidden="true" className="guide-placeholder" />
           ))}
         {!pending &&
-          rows.map((i, n) => {
+          rows.map(({ id: i, symbol }, n) => {
             const p = files.path[i] ?? "";
             const pieces = p.split("/");
             const name = pieces.pop() ?? p;
             // Package entry points often all have the same basename.
             const duplicate = rows.some(
-              (other) => other !== i && files.path[other]?.split("/").at(-1) === name,
+              (other) => other.id !== i && files.path[other.id]?.split("/").at(-1) === name,
             );
-            const label = duplicate && pieces.length ? `${pieces.pop()}/${name}` : name;
+            const label = duplicate && pieces.length ? `${pieces.at(-1)}/${name}` : name;
             return (
               <li key={p}>
                 <button
                   type="button"
                   id={`guide-file-${i}`}
-                  onClick={(e) => onPick(i, 1, e.currentTarget)}
+                  onClick={(e) => onPick(i, symbol?.start ?? 1, e.currentTarget)}
                 >
                   <span className="rank">{String(n + 1).padStart(2, "0")}</span>
                   <span>
                     <b>{label}</b>
                     <small>{pieces.join("/") || "Repository root"}</small>
                     <em>
-                      {quantity(files.commits[i] ?? 0, "change")}
+                      File · {quantity(files.commits[i] ?? 0, "change")}
                       {counts[i] ? ` · ${quantity(counts[i] ?? 0, "importer")}` : ""}
+                      {symbol && (
+                        <span className="guide-symbol">
+                          Open at {symbol.name}() · L{symbol.start}
+                        </span>
+                      )}
                     </em>
                   </span>
                 </button>
@@ -135,17 +160,20 @@ export function ReadingGuide({
       {!pending && !hot.length && (
         <p>
           {evidenceAvailable
-            ? scope.members
-              ? "No ranked text files in this range."
-              : "No ranked text files in this folder."
+            ? structure
+              ? "No indexed function has a multi-line body here. Open Files to browse this scope."
+              : scope.members
+                ? "No ranked text files in this range."
+                : "No ranked text files in this folder."
             : "This bundle has no evidence index. Open the repository locally to build one."}
         </p>
       )}
       <details className="guide-notes">
         <summary>How to read the fog</summary>
         <p>
-          Hatching marks little recorded evidence. Lighter, clearer land has stronger evidence.
-          Recent edits and independent reviews count more. Open a file to see its signals.
+          Each file has one evidence score. Folder scores average their files by map area. The
+          moving wisps share the same score across a tile. Open a file to see what contributed to
+          its score.
         </p>
       </details>
       <div className="scope">
@@ -163,6 +191,16 @@ export function ReadingGuide({
               onChange={(e) => onScopeChange(e.target.checked)}
             />{" "}
             Include generated &amp; vendor ({num(scope.hidden)})
+          </label>
+        )}
+        {!scope.members && scope.tests > 0 && (
+          <label>
+            <input
+              type="checkbox"
+              checked={scope.hideTests}
+              onChange={(e) => onHideTests(e.target.checked)}
+            />
+            Hide test paths ({num(scope.tests)})
           </label>
         )}
         <small>The map shows nonempty text. Area scales with the square root of lines.</small>

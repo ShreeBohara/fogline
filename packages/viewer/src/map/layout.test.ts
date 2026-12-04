@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { type Files, isFiles } from "../bundle/data";
 import { divide, groupFiles, mapChildren, rootCell, territoryCount, tree } from "./layout";
+import { practicedFunction, practiceIndex } from "./practice";
 import { rangeFiles, rangeKey, readRanges } from "./ranges";
 
 const files: Files = {
@@ -155,4 +156,39 @@ it("restores nested range membership, excluding promoted landmarks inside the na
   expect(readRanges(rangeKey([top]), "pkg/0042#&你/sub", directories().byPath)).toEqual([]);
   expect(readRanges(address, "pkg/0000#&你/sub", directories().byPath)).toHaveLength(2);
   expect(readRanges("bogus", "pkg", directories().byPath)).toEqual([]);
+});
+
+it("marks only visible ancestors and the exact virtual range of a practiced file", () => {
+  const path = Array.from({ length: 85 }, (_, i) => `src/module-${String(i).padStart(3, "0")}.rs`);
+  path.push("docs/intro.md");
+  const input = {
+    ...files,
+    n: path.length,
+    path,
+    lines: path.map(() => 10),
+    flags: path.map(() => 0),
+  };
+  const root = tree(input);
+  const [src, docs] = root.children;
+  if (!src || !docs) throw Error("missing fixture directories");
+  const has = practiceIndex(path, new Map([[26, 3]]));
+  expect(has(root)).toBe(true);
+  expect(has(src)).toBe(true);
+  expect(has(docs)).toBe(false);
+  const marked = groupFiles(src).filter(has);
+  expect(marked).toHaveLength(1);
+  expect(marked[0]?.children.filter(has).map((f) => f.index)).toEqual([26]);
+  input.flags[26] = 2;
+  expect(has(tree(input))).toBe(false);
+  expect(practiceIndex(path, new Map())(root)).toBe(false);
+});
+
+it("retains an unpracticed method inside an enclosing practiced function", () => {
+  const ranges = [{ first: 1, last: 12, symbol: "build" }];
+  expect(practicedFunction(ranges, { start: 1, end: 12, name: "build", kind: "function" })).toBe(
+    true,
+  );
+  expect(practicedFunction(ranges, { start: 3, end: 8, name: "render", kind: "method" })).toBe(
+    false,
+  );
 });

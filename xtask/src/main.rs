@@ -184,6 +184,39 @@ fn ci(args: &[String]) -> Result<(), String> {
         "viewer: serve and export",
         node(&["scripts/map-smoke.mjs", binary]),
     )?;
+    // This is explicit because preparing a fresh grader downloads an image.
+    // The hosted viewer job always runs the same checks on Linux.
+    if env::var_os("FOGLINE_CI_GRADER").as_deref() == Some(std::ffi::OsStr::new("1")) {
+        let mut setup = Command::new(binary);
+        setup.arg("drill-setup").current_dir(&root);
+        step("exercises: build the local grader", setup)?;
+        for name in ["container_reports_its_isolation", "real_jest_grading"] {
+            step(
+                name,
+                cargo(&[
+                    "test",
+                    "--locked",
+                    "-p",
+                    "fogline",
+                    "--bin",
+                    "fogline",
+                    name,
+                    "--",
+                    "--ignored",
+                ]),
+            )?;
+        }
+        step(
+            "exercises: live viewer grade and restart",
+            node(&[
+                "packages/viewer/test/drill-live.mjs",
+                binary,
+                ".",
+                "target/drill-viewer.json",
+                "viewer",
+            ]),
+        )?;
+    }
     if cfg!(unix) {
         step(
             "gallery: protected repositories and concurrent output",

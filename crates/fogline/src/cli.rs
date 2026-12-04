@@ -26,6 +26,45 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Start an exercise on a function and grade the answer with a local project test
+    Drill {
+        /// Tracked source path, relative to the repository root
+        file: String,
+        /// Physical source line inside the function
+        #[arg(long)]
+        line: usize,
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Exercise type (parsons, predict, refix)
+        #[arg(long, value_parser = ["parsons", "predict", "refix"])]
+        kind: Option<String>,
+        /// Emit the prompt and verdict as JSON lines. Read one 1-based answer per line from stdin.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show project tests observed exercising functions at this exact Git revision
+    Coverage {
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        repo: PathBuf,
+        /// Print the pinned source, test and grader identifiers as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// List practiced functions due for spaced review at this revision
+    Reviews {
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        repo: PathBuf,
+        /// Also show functions scheduled for future days
+        #[arg(long)]
+        all: bool,
+        /// Print the queue as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print the hints-only tutoring skill for a coding agent
+    DrillSkill,
+    /// Build the local Docker grader image with public runtime dependencies
+    DrillSetup,
     /// Scan a repository and print a summary of its files and its history
     Scan {
         #[command(flatten)]

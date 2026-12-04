@@ -3,19 +3,40 @@
     "slug": "django",
     "name": "Django",
     "upstream": "django/django",
-    "description": "A Python web framework, from the SQL compiler to the admin interface."
+    "description": "A Python web framework, from the SQL compiler to the admin interface.",
+    "practice": {
+      "kind": "predict",
+      "title": "Predict a terminal color",
+      "description": "What does colorize return when Django prints “Test” in red? Choose the value that matches its terminal-color test.",
+      "path": "django/utils/termcolors.py",
+      "symbol": "colorize"
+    }
   },
   {
     "slug": "codegraph",
     "name": "codegraph",
     "upstream": "colbymchenry/codegraph",
-    "description": "A code graph index for navigating symbols and their connections."
+    "description": "A code graph index for navigating symbols and their connections.",
+    "practice": {
+      "kind": "refix",
+      "title": "Repair a plural lookup",
+      "description": "The search index once generated an extra spelling for “services”. Choose the historical repair that passes the regression test.",
+      "path": "src/search/identifier-segments.ts",
+      "symbol": "segmentLookupVariants"
+    }
   },
   {
     "slug": "graphify",
     "name": "Graphify",
     "upstream": "Graphify-Labs/graphify",
-    "description": "A knowledge graph built from code, documents and other project files."
+    "description": "A knowledge graph built from code, documents and other project files.",
+    "practice": {
+      "kind": "parsons",
+      "title": "Order an atomic write",
+      "description": "Reassemble Graphify’s JSON writer. Its test reads back a graph containing “é” and checks that the temporary file is gone.",
+      "path": "graphify/paths.py",
+      "symbol": "write_json_atomic"
+    }
   },
   {
     "slug": "codebaseqa",

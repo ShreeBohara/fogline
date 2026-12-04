@@ -23,7 +23,10 @@ fn main() {
 /// A normal Rust-only checkout can still scan without Node. Release builders
 /// set FOGLINE_REQUIRE_VIEWER after building Vite's output from this checkout.
 fn embed_viewer() {
-    let dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/viewer/dist");
+    // Cargo may reuse the compiled build script across worktrees. Resolve the
+    // current crate when the script runs so the packaged viewer is its sibling.
+    let manifest_dir = env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
+    let dist = PathBuf::from(manifest_dir).join("../../packages/viewer/dist");
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let snapshot = output.join("viewer");
     println!("cargo:rerun-if-changed={}", dist.display());

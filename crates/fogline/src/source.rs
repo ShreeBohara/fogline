@@ -13,9 +13,9 @@ use std::sync::Arc;
 use std::thread;
 
 use fogline_core::classify::Flags;
+use fogline_core::source_document::{SourceDocument, SourceOrigin, SourceText, SourceUnavailable};
 use fogline_core::surviving::CommitIndex;
 use fogline_core::{files::Files, git, origins, repo::Repository};
-use serde::Serialize;
 
 use crate::{trace::PinnedTrace, who};
 
@@ -25,28 +25,6 @@ pub struct SourceReader {
     classes: Option<Arc<CommitIndex>>,
     notes: BTreeMap<String, String>,
     trace: Option<PinnedTrace>,
-}
-
-#[derive(Serialize)]
-struct Run<'a> {
-    first: usize,
-    last: usize,
-    commit: &'a str,
-    origin_class: &'static str,
-    author: Option<usize>,
-    class: &'static str,
-    evidence: &'static str,
-    revision: &'a str,
-}
-
-#[derive(Serialize)]
-struct Document<'a> {
-    head: &'a str,
-    id: usize,
-    text: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    encoding: Option<&'static str>,
-    ranges: Vec<Run<'a>>,
 }
 
 impl SourceReader {
@@ -84,8 +62,10 @@ impl SourceReader {
             None
         };
         if let Some(reason) = reason {
-            return serde_json::to_vec(&serde_json::json!({
-                "head": self.repo.head, "id": index, "reason": reason,
+            return serde_json::to_vec(&SourceDocument::Unavailable(SourceUnavailable {
+                head: &self.repo.head,
+                id: index,
+                reason,
             }))
             .map_err(io::Error::other);
         }
@@ -116,7 +96,7 @@ impl SourceReader {
             )
             .map_err(|e| io::Error::other(e.message))?
             .into_iter()
-            .map(|r| Run {
+            .map(|r| SourceOrigin {
                 first: r.first_line,
                 last: r.last_line,
                 commit: r.origin_commit,
@@ -133,13 +113,13 @@ impl SourceReader {
         } else {
             Vec::new()
         };
-        serde_json::to_vec(&Document {
+        serde_json::to_vec(&SourceDocument::Text(SourceText {
             head: &self.repo.head,
             id: index,
             text: &text,
             ranges,
             encoding,
-        })
+        }))
         .map_err(io::Error::other)
     }
 

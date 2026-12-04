@@ -1,0 +1,35 @@
+.fogline .recorded-files ul {
+  list-style: none;
+  padding: 0;
+  margin: 5px 0;
+}
+.fogline .recorded-files li + li {
+  border-top: 1px solid var(--rule);
+}
+.fogline .recorded-files a {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: 4px 2px;
+  gap: 2px;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.fogline .recorded-files a b {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fogline .recorded-files small {
+  color: var(--muted);
+}
+.fogline .recorded-files nav {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+.fogline .recorded-files nav button {
+  min-height: 44px;
+}

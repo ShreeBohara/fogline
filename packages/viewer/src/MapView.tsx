@@ -4,6 +4,7 @@ import { num } from "./facts";
 import { CanvasMap, type Connection, type KeyboardTarget } from "./map/canvas";
 import type { Layer } from "./map/colors";
 import { type Cell, type Node, territoryCount } from "./map/layout";
+import type { SymbolSpan } from "./structure";
 
 declare global {
   interface Window {
@@ -15,28 +16,44 @@ export function MapView({
   files,
   values,
   layer,
+  historical,
   camera,
   selected,
+  located,
+  practiced,
+  hasPractice,
   connection,
   onCamera,
   onPick,
+  onAscend,
+  onExitReader,
 }: {
   root: Node;
   files: Files;
   values: (number | null)[];
   layer: Layer;
+  historical: boolean;
   camera: string;
   selected: number | null;
+  located: number | null;
+  practiced: SymbolSpan | null;
+  hasPractice: (node: Node) => boolean;
   connection: Connection | null;
   onCamera: (c: string, replace?: boolean) => void;
-  onPick: (cell: Cell) => void;
+  onPick: (cell: Cell, practice?: boolean) => void;
+  onAscend?: (camera: string) => void;
+  onExitReader?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
-    fills = useRef<HTMLCanvasElement>(null);
+    fills = useRef<HTMLCanvasElement>(null),
+    ground = useRef<HTMLCanvasElement>(null),
+    weather = useRef<HTMLCanvasElement>(null);
+  const [motion, setMotion] = useState(true);
   const map = useRef<CanvasMap | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
+  const inspectedTouch = useRef<Cell | null>(null);
   const callback = useRef(onCamera);
   callback.current = onCamera;
   const released = useRef<Cell | null>(null);
@@ -60,14 +77,94 @@ export function MapView({
       setMagnification(Number(c.split(",")[0]) || 1);
     }, 140);
   }, []);
+  const pick = useRef(onPick);
+  pick.current = onPick;
+  const entranceCameras = useRef(new WeakMap<Node, string>());
+  const currentDirectory = useRef(root);
+  currentDirectory.current = root;
+  const ascend = useRef(onAscend);
+  ascend.current = onAscend;
+  const leaveSource = useRef(onExitReader);
+  leaveSource.current = onExitReader;
+  const freeNavigation = useRef(true);
+  freeNavigation.current = selected === null && !connection;
+  const flight = useRef<Animation[]>([]);
+  const lockUntil = useRef(0);
+  const descend = useCallback((cell: Cell, scrolling = false, practice = false) => {
+    const scene = canvas.current?.parentElement;
+    const mapBounds = map.current?.bounds(cell);
+    clearTimeout(timer.current);
+    if (!scene || !mapBounds || flight.current.length) return;
+    const quiet = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The wheel has already carried the selected area into the viewport.
+    // Rebase the incoming folder at that exact visual rectangle. Subsequent
+    // wheel events keep controlling the camera during this short transition.
+    if (scrolling) {
+      if (cell.node.index === null)
+        entranceCameras.current.set(cell.node, map.current?.camera() ?? "");
+      pick.current(cell, practice);
+      if (!quiet && cell.node.index === null) {
+        const { x, y, w, h } = mapBounds;
+        for (const c of scene.querySelectorAll<HTMLCanvasElement>("canvas:not([hidden])")) {
+          c.animate(
+            [
+              {
+                transformOrigin: "0 0",
+                transform: `translate(${x}px,${y}px) scale(${w / scene.clientWidth},${h / scene.clientHeight})`,
+              },
+              { transformOrigin: "0 0", transform: "none" },
+            ],
+            { duration: 185, easing: "ease-out" },
+          );
+        }
+      }
+      return;
+    }
+    if (quiet) {
+      pick.current(cell, practice);
+      lockUntil.current = performance.now() + 200;
+      return;
+    }
+    const { x, y, w, h } = mapBounds;
+    const scale = Math.max(1.04, Math.min(3.2, scene.clientWidth / w, scene.clientHeight / h));
+    const targetX = scene.clientWidth / 2 - (x + w / 2) * scale;
+    const targetY = scene.clientHeight / 2 - (y + h / 2) * scale;
+    const from = location.href;
+    const duration = 290;
+    lockUntil.current = performance.now() + duration + 220;
+    const layers = [...scene.querySelectorAll<HTMLCanvasElement>("canvas:not([hidden])")];
+    const animations = layers.map((c) =>
+      c.animate(
+        [
+          { transform: "none", transformOrigin: "0 0" },
+          {
+            transform: `translate(${targetX}px,${targetY}px) scale(${scale})`,
+            transformOrigin: "0 0",
+          },
+        ],
+        { duration, easing: "cubic-bezier(.3,.06,.18,1)", fill: "forwards" },
+      ),
+    );
+    flight.current = animations;
+    Promise.all(animations.map((a) => a.finished)).then(
+      () => {
+        if (from === location.href) pick.current(cell, practice);
+        for (const animation of animations) animation.cancel();
+        flight.current = [];
+      },
+      () => {},
+    );
+  }, []);
   useLayoutEffect(() => {
     const el = canvas.current,
       surface = fills.current;
-    if (!el || !surface) return;
+    if (!el || !surface || !ground.current || !weather.current) return;
     try {
       map.current = new CanvasMap(
         el,
         surface,
+        ground.current,
+        weather.current,
         (n, range) => {
           setFocusedRange(range);
           if (!window.__fogline?.ready) {
@@ -80,28 +177,57 @@ export function MapView({
     } catch (e) {
       setError(String(e));
     }
+    let outward = 0;
+    let lastScroll = 0;
     function wheel(e: WheelEvent) {
       e.preventDefault();
       const b = el?.getBoundingClientRect();
-      if (!b) return;
-      map.current?.zoom(
-        e.clientX - b.left,
-        e.clientY - b.top,
-        Math.exp(-Math.max(-220, Math.min(220, e.deltaY)) * 0.005),
-      );
+      const engine = map.current;
+      const now = performance.now();
+      if (!el || !b || !engine || now < lockUntil.current || flight.current.length) return;
+      const x = ((e.clientX - b.left) * el.clientWidth) / b.width,
+        y = ((e.clientY - b.top) * el.clientHeight) / b.height;
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? b.height : 1;
+      const delta = Math.min(180, Math.max(-180, e.deltaY * unit));
+      if (now - lastScroll > 250 || delta <= 0) outward = 0;
+      lastScroll = now;
+      if (leaveSource.current) {
+        if (delta > 0) {
+          outward += delta;
+          if (outward >= 150) {
+            clearTimeout(timer.current);
+            leaveSource.current();
+            outward = 0;
+          }
+        }
+        return;
+      }
+      if (delta > 0 && !engine.camera() && freeNavigation.current && ascend.current) {
+        clearTimeout(timer.current);
+        // Resume the parent at the scale where this folder filled the viewport.
+        // The same outward gesture can continue over its surrounding files.
+        ascend.current(entranceCameras.current.get(currentDirectory.current) ?? "");
+        outward = 0;
+        return;
+      }
+      engine.zoom(x, y, Math.exp(-delta * 0.00165));
       setHover(null);
-      settle();
+      const target = delta < 0 && freeNavigation.current && engine.semanticTarget(x, y);
+      if (target) descend(target, true);
+      else settle();
     }
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       clearTimeout(timer.current);
       clearTimeout(hold.current);
+      for (const animation of flight.current) animation.cancel();
+      flight.current = [];
       el.removeEventListener("wheel", wheel);
       map.current?.destroy();
       map.current = null;
       window.__fogline = undefined;
     };
-  }, [settle]);
+  }, [settle, descend]);
   useLayoutEffect(() => {
     clearTimeout(timer.current);
     clearTimeout(hold.current);
@@ -109,18 +235,41 @@ export function MapView({
     map.current?.restore(camera);
     setMagnification(Number(camera.split(",")[0]) || 1);
     setHover(null);
+    inspectedTouch.current = null;
   }, [root, camera]);
   useLayoutEffect(() => {
-    map.current?.setMetric(layer, values);
-  }, [layer, values]);
-  useEffect(() => map.current?.setSelection(selected, connection), [selected, connection]);
+    map.current?.setMetric(layer, values, historical);
+    inspectedTouch.current = null;
+    setHover(null);
+  }, [layer, values, historical]);
+  useLayoutEffect(() => map.current?.setPractice(hasPractice), [hasPractice]);
+  useEffect(
+    () =>
+      map.current?.setSelection(
+        selected ?? located,
+        connection,
+        files.path[selected ?? located ?? -1] ?? "",
+        root,
+        practiced,
+      ),
+    [selected, located, connection, files.path, root, practiced],
+  );
+  useLayoutEffect(() => {
+    if (located !== null && map.current) {
+      map.current.frameFile(located);
+      const position = map.current.camera();
+      setMagnification(Number(position.split(",")[0]) || 1);
+      callback.current(position, true);
+    }
+  }, [located]);
+  useEffect(() => map.current?.setMotion(motion), [motion]);
   function zoom(factor: number) {
     const b = canvas.current?.getBoundingClientRect();
     if (b) map.current?.zoom(b.width / 2, b.height / 2, factor);
     setHover(null);
     settle();
   }
-  function activate(cell: Cell) {
+  function activate(cell: Cell, practice = false) {
     setHover(null);
     if (connection && cell.node.index === null) {
       clearTimeout(timer.current);
@@ -131,16 +280,24 @@ export function MapView({
       rangeTrail.current.push({ root, node: cell.node, from, to });
       callback.current(to, false);
       setMagnification(Number(to.split(",")[0]) || 1);
-    } else onPick(cell);
+    } else if (connection) onPick(cell);
+    else descend(cell, false, practice);
   }
   const index = hover?.node.index;
+  const touchCell = inspectedTouch.current;
+  const touchBounds =
+    touchCell && hover?.touch && touchCell.node === hover.node
+      ? map.current?.bounds(touchCell)
+      : null;
   return (
     <div
       className={root.range ? "map-stage range-map" : "map-stage"}
       role="application"
       aria-label="Interactive repository map"
     >
+      <canvas ref={ground} className="map-ground" inert />
       <canvas ref={fills} className="map-fills" inert hidden />
+      <canvas ref={weather} className="map-weather" inert hidden />
       <canvas
         className="map-interaction"
         ref={canvas}
@@ -155,7 +312,7 @@ export function MapView({
           if (e.key === "Enter" || e.key === " ") {
             if (!keyboardTarget) return;
             e.preventDefault();
-            activate(keyboardTarget.cell);
+            activate(keyboardTarget.cell, layer === "fog" && hasPractice(keyboardTarget.cell.node));
             return;
           }
           if (e.key === "Escape" && selected === null && map.current?.camera()) {
@@ -202,8 +359,10 @@ export function MapView({
               const x = e.clientX - b.left,
                 y = e.clientY - b.top;
               hold.current = setTimeout(() => {
-                const node = map.current?.pick(x, y)?.node;
-                if (node) {
+                const cell = map.current?.pick(x, y);
+                if (cell) {
+                  const node = cell.node;
+                  if (layer === "risk" || layer === "churn") inspectedTouch.current = cell;
                   held.current = true;
                   activatedSequence.current = false;
                   setHover({ node, x, y, touch: true });
@@ -279,7 +438,22 @@ export function MapView({
           // Pointer events retain subpixel coordinates. A native click may
           // round across a one-pixel gutter onto a different file or folder.
           const b = e.currentTarget.getBoundingClientRect();
-          released.current = map.current?.pick(e.clientX - b.left, e.clientY - b.top) ?? null;
+          const x = e.clientX - b.left,
+            y = e.clientY - b.top;
+          const cell = map.current?.pick(x, y) ?? null;
+          if (
+            e.pointerType === "touch" &&
+            cell &&
+            (layer === "risk" || layer === "churn") &&
+            !connection &&
+            inspectedTouch.current?.node !== cell.node
+          ) {
+            inspectedTouch.current = cell;
+            setHover({ node: cell.node, x, y, touch: true });
+            return;
+          }
+          inspectedTouch.current = null;
+          released.current = cell;
         }}
         onClick={(e) => {
           // The first click can replace every cell beneath the pointer. Its
@@ -291,9 +465,25 @@ export function MapView({
           if (e.detail <= 1) activatedSequence.current = false;
           if (!cell || moved.current || activatedSequence.current) return;
           activatedSequence.current = true;
-          activate(cell);
+          const bounds = e.currentTarget.getBoundingClientRect();
+          activate(
+            cell,
+            map.current?.practiceAt(cell, e.clientX - bounds.left, e.clientY - bounds.top),
+          );
         }}
       />
+      {touchBounds && (
+        <span
+          aria-hidden="true"
+          className="map-key-ring"
+          style={{
+            left: touchBounds.x,
+            top: touchBounds.y,
+            width: touchBounds.w,
+            height: touchBounds.h,
+          }}
+        />
+      )}
       {keyboardTarget && (
         <>
           <span
@@ -311,7 +501,7 @@ export function MapView({
             role="status"
             style={
               keyboardTarget.y < (canvas.current?.clientHeight ?? 0) / 2
-                ? { bottom: 8 }
+                ? { bottom: "calc(var(--map-control-row, 0px) + 8px)" }
                 : { top: 8 }
             }
           >
@@ -322,6 +512,10 @@ export function MapView({
                   ? `Folder · ${keyboardTarget.cell.node.path}/`
                   : `File · ${keyboardTarget.cell.node.path}`}
             </strong>
+            {layer === "fog" && hasPractice(keyboardTarget.cell.node) && (
+              <span>Contains practiced code</span>
+            )}
+            <span>{map.current?.summary(keyboardTarget.cell.node)}</span>
             <span aria-hidden="true">Arrow keys to browse · Enter to open</span>
           </div>
         </>
@@ -346,7 +540,7 @@ export function MapView({
               ? {
                   left: 8,
                   ...(hover.y < (canvas.current?.clientHeight ?? 0) / 2
-                    ? { bottom: 8 }
+                    ? { bottom: "calc(var(--map-control-row, 0px) + 8px)" }
                     : { top: 8 }),
                 }
               : { left: hover.x, top: hover.y }
@@ -357,13 +551,30 @@ export function MapView({
               ? `Range · ${hover.node.range.first} … ${hover.node.range.last}`
               : hover.node.path + (index == null ? "/" : "")}
           </strong>
+          {layer === "fog" && hasPractice(hover.node) && <span>Contains practiced code</span>}
           <span>
             {index == null
-              ? `${territoryCount(hover.node)} · ${hover.node.range ? "Open range" : "Open folder"}`
+              ? `${territoryCount(hover.node, historical)} · ${hover.node.range ? "Open range" : "Open folder"}`
               : `${num(files.lines[index] ?? 0)} ${files.lines[index] === 1 ? "line" : "lines"} · ${num(files.commits[index] ?? 0)} ${files.commits[index] === 1 ? "commit" : "commits"}`}
           </span>
           <span>{map.current?.summary(hover.node)}</span>
+          {hover.touch && inspectedTouch.current?.node === hover.node && (
+            <span>Tap again to open</span>
+          )}
         </div>
+      )}
+      {layer === "fog" && !connection && (
+        <button
+          type="button"
+          className="weather-control"
+          aria-pressed={!motion}
+          aria-label={motion ? "Pause fog motion" : "Resume fog motion"}
+          title={motion ? "Pause fog motion" : "Resume fog motion"}
+          onClick={() => setMotion(!motion)}
+        >
+          <span aria-hidden="true">{motion ? "Ⅱ" : "▷"}</span>
+          <span className="weather-action">{motion ? " Pause fog" : " Resume fog"}</span>
+        </button>
       )}
       <fieldset
         className="map-controls"
@@ -385,7 +596,7 @@ export function MapView({
       >
         {(root.range || focusedRange) && (
           <output className="range-focus">
-            {root.range ? territoryCount(root) : focusedRange}
+            {root.range ? territoryCount(root, historical) : focusedRange}
           </output>
         )}
         {connection && (

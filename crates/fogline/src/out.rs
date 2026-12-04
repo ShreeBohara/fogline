@@ -24,6 +24,13 @@ use crate::{EXIT_FAILURE, EXIT_USAGE, Failure};
 /// Checks the folder that `--out` names, and returns it as it will be
 /// written to.
 pub fn check(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
+    let target = outside_repository(dir, found)?;
+    check_empty(&target)?;
+    Ok(target)
+}
+
+/// Resolve the physical directory before storing private state or staging an exercise.
+pub(crate) fn outside_repository(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
     if found.inside_git_dir && !found.bare {
         return Err(Failure::new(
             EXIT_USAGE,
@@ -66,7 +73,6 @@ pub fn check(dir: &Path, found: &Repository) -> Result<PathBuf, Failure> {
             format!("{} is not a folder. Pass a folder to --out.", shown(dir)),
         ));
     }
-    check_empty(&target)?;
     Ok(target)
 }
 

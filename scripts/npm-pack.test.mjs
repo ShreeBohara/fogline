@@ -154,6 +154,10 @@ test("packs the launcher and all five platform packages", { skip: ON_WINDOWS }, 
     assert.ok(fs.existsSync(path.join(folder, "README.md")));
     assert.ok(fs.existsSync(path.join(folder, "LICENSE")));
     assert.deepEqual(
+      fs.readFileSync(path.join(folder, "FSRS-LICENSE.txt")),
+      fs.readFileSync(path.join(ROOT, "FSRS-LICENSE.txt")),
+    );
+    assert.deepEqual(
       fs.readFileSync(path.join(folder, "PARSER-NOTICES.txt")),
       fs.readFileSync(path.join(ROOT, "PARSER-NOTICES.txt")),
     );

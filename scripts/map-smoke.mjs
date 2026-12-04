@@ -49,16 +49,29 @@ try {
       ];
       for (const path of paths) {
         const dest = new URL(path, url);
-        const response = await fetch(dest);
+        const response = await fetch(dest, { headers: { "Accept-Encoding": "gzip, deflate" } });
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("cache-control"), "no-store");
         assert.equal(response.headers.get("x-content-type-options"), "nosniff");
         assert(response.headers.get("content-security-policy")?.includes("default-src 'none'"));
         assert(!response.headers.has("access-control-allow-origin"));
         const body = Buffer.from(await response.arrayBuffer());
-        const head = await fetch(dest, { method: "HEAD" });
+        const head = await fetch(dest, {
+          method: "HEAD",
+          headers: { "Accept-Encoding": "gzip, deflate" },
+        });
         assert.equal(head.status, 200);
-        assert.equal(head.headers.get("content-length"), String(body.length));
+        assert.equal(head.headers.get("content-length"), response.headers.get("content-length"));
+        assert.equal(
+          head.headers.get("content-encoding"),
+          response.headers.get("content-encoding"),
+        );
+        if (response.headers.has("content-encoding")) {
+          const raw = await fetch(dest, { headers: { "Accept-Encoding": "identity" } });
+          assert.equal(raw.headers.get("content-length"), String(body.length));
+          assert(!raw.headers.has("content-encoding"));
+          assert(Buffer.from(await raw.arrayBuffer()).equals(body));
+        } else assert.equal(head.headers.get("content-length"), String(body.length));
         assert.equal((await head.arrayBuffer()).byteLength, 0);
         if (path === "bundle/run.json") assert.equal(JSON.parse(body).processes, 0);
         else if (path === "bundle/manifest.json") {
@@ -256,6 +269,33 @@ try {
       "-m",
       "remove file",
     ]);
+    const startExercise = new URL("drill/start", url);
+    assert.equal((await fetch(startExercise)).status, 405);
+    assert.equal((await fetch(startExercise, { method: "OPTIONS" })).status, 405);
+    const headers = { "Content-Type": "application/json", "X-Fogline-Drill": "1" };
+    for (const origin of [null, "https://example.invalid", "null"]) {
+      const res = await fetch(startExercise, {
+        method: "POST",
+        headers: origin ? { ...headers, Origin: origin } : headers,
+        body: "{}",
+      });
+      assert.equal(res.status, 403);
+      assert.equal(res.headers.get("access-control-allow-origin"), null);
+    }
+    assert.equal(
+      (
+        await fetch(startExercise, {
+          method: "POST",
+          headers: { ...headers, Origin: startExercise.origin },
+          body: "{}",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await fetch(new URL("/drill/start", url), { method: "POST", headers, body: "{}" })).status,
+      404,
+    );
     const sourceUrl = new URL("bundle/source/0.json", url);
     assert.equal((await fetch(sourceUrl, { method: "POST" })).status, 405);
     for (const name of ["2.json", "-1.json", "00.json", "sample.js", "%2e%2e%2fconfig"]) {

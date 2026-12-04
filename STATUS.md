@@ -6,21 +6,23 @@ Last updated 2026-12-03.
 
 ## Now
 
-The directory atlas in [draft PR 24](https://github.com/ShreeBohara/fogline/pull/24) includes the line origins merged in [PR 23](https://github.com/ShreeBohara/fogline/pull/23). It opens on evidence of human engagement, ranks files to read, and connects folder navigation, symbol search, source provenance, imports and historical additions. Tree-sitter supports five language families. Source is opt-in on export. The [ten-repository gallery](bench/showcase/README.md) and [two-revision comparison](bench/compare/README.md) both produce source-free sites. [Map guide](docs/ui.md) · [Design comparison](docs/adr/0007-map-visual-direction.md) · [Django startup](bench/results/2026-12-02/fog-map/README.md) · [Evidence across four repositories](bench/results/2026-12-02/fog-map/evidence.md) · [Author colours checked against Git](bench/results/2026-12-02/fog-map/author-audit.md)
+The line-origin engine and directory atlas are on main. [PR 23](https://github.com/ShreeBohara/fogline/pull/23) · [PR 24](https://github.com/ShreeBohara/fogline/pull/24)
+
+[Draft PR 25](https://github.com/ShreeBohara/fogline/pull/25) adds moving fog, continuous navigation into source, explicit evidence scoring, offline project-test exercises, and a local review queue. The maintainer confirmed the corrected baseline for Fogline’s own viewer and could vouch only for that repository. All 21 selected exercises passed the right/wrong controls. Across 650 distinct sampled functions, 68 originally issued an exercise. Repeating the complete 100-function block affected by a local Docker outage brought that count to 74. Every issued exercise accepted the intended answer and rejected the wrong control. Both runs retain all attempted functions. Independent rounds 13 and 14 found no material usability defects. [Review outcomes](bench/results/2026-12-03/review.md) [Field evidence](bench/results/2026-12-03/evidence/README.md) · [Exercise measurements](bench/results/2026-12-03/drills/README.md)
 
 ## Next
 
-The December 3 review fixes cover filesystem monitors, shallow boundaries, large renames, unreadable notes and deeply nested Rust modules. Run full CI on the updated PR 24. Phase 5 follows on a separate branch, starting with removal of unsigned edit credit and exercises graded by project tests.
+Broaden discovery for functions reached indirectly by tests and for projects with additional dependencies. Keep measuring exercise availability alongside grading reliability. The healthy extended sample validated candidates for 60 of the 238 functions that produced one. [Practice specification](docs/specs/phase-5.md)
 
 ## Later: the ten phases
 
 | # | Phase | Release | State |
 |---|---|---|---|
 | 1 | Reset and tracer bullet: scan, bundle, a first map through `npx fogline` | | in progress |
-| 2 | Engine: line-level history, provenance, structure | | line origins, records and five parser families in review |
+| 2 | Engine: line-level history, provenance, structure | | line origins, records and five parser families merged |
 | 3 | Evidence model, CLI report, first study | Alpha 1 | scoring and sensitivity measured, file reports available, study designed |
-| 4 | The map: visual identity, semantic zoom, layers, a gallery | Alpha 2 | local atlas, ten-map gallery and revision comparison verified in draft |
-| 5 | Prove: exercises graded by the repository's own tests | Beta | |
+| 4 | The map: visual identity, semantic zoom, layers, a gallery | Alpha 2 | local atlas, ten-map gallery and revision comparison on main; living fog under review |
+| 5 | Prove: exercises graded by the repository's own tests | Beta | live browser, terminal and hints-only skill under review |
 | 6 | Agent-native depth: hooks, live mode, MCP app, PR action | | |
 | 7 | Retrieval and evals | | |
 | 8 | The guide: ask, tours, why | | |
@@ -31,9 +33,8 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-- The maintainer approved merging PR 24 after the fixes pass CI and owns the G3 no-notes walkthrough before confirming Rust.
-- Decide on the Phase 1 engine-evidence and release-hardening submissions, dependency PRs, npm bootstrap and release settings.
+The G3 walkthrough, release settings and publication remain maintainer decisions. Firsthand evidence checks from people familiar with codegraph and Django remain open.
 
 ## Open questions
 
-How closely does the map agree with firsthand knowledge of each repository? The four pinned repositories mainly test the unsigned-edit proxy. A separate calibration study and the Phase 2 incremental-rescan target remain open. [Model limits](docs/evidence-model.md)
+How many ordinary project functions can a short offline exercise reach, and which missing tests or prerequisites explain declines? The repository-wide calibration study and incremental history across changed revisions also remain open. [Availability sample](bench/results/2026-12-03/drills/availability.md) · [Scaling measurements](bench/results/2026-12-03/scaling/README.md)

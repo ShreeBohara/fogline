@@ -1,0 +1,44 @@
+{
+  "head": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+  "samples": [
+    {
+      "listen_ms": 23638,
+      "json": {
+        "surviving": {
+          "ms": 11722,
+          "coding": "identity",
+          "wire_bytes": 10768,
+          "decoded_bytes": 10768,
+          "sha256": "22c39ef2d31d2cd85d5f22b25e086a240fbc6ec176e4f067be4fa8e7b35d8af6"
+        }
+      },
+      "cache_bytes": 10832
+    },
+    {
+      "listen_ms": 4327,
+      "json": {
+        "surviving": {
+          "ms": 34,
+          "coding": "identity",
+          "wire_bytes": 10768,
+          "decoded_bytes": 10768,
+          "sha256": "22c39ef2d31d2cd85d5f22b25e086a240fbc6ec176e4f067be4fa8e7b35d8af6"
+        }
+      },
+      "cache_bytes": 10832
+    },
+    {
+      "listen_ms": 4435,
+      "json": {
+        "surviving": {
+          "ms": 35,
+          "coding": "identity",
+          "wire_bytes": 10768,
+          "decoded_bytes": 10768,
+          "sha256": "22c39ef2d31d2cd85d5f22b25e086a240fbc6ec176e4f067be4fa8e7b35d8af6"
+        }
+      },
+      "cache_bytes": 10832
+    }
+  ]
+}

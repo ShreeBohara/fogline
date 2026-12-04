@@ -1,0 +1,46 @@
+{
+  "head": "2b556b7137314a06fc7d98d60703e187e542103e",
+  "samples": [
+    {
+      "listen_ms": 23647,
+      "json": {
+        "manifest": {
+          "ms": 151,
+          "coding": "identity",
+          "wire_bytes": 964,
+          "decoded_bytes": 964,
+          "sha256": "bbf38a58445df1eb9f7ada1cfe3d43a6a83cd0b2913830ed6af81df462fc1bcd"
+        },
+        "files": {
+          "ms": 7,
+          "coding": "gzip",
+          "wire_bytes": 294357,
+          "decoded_bytes": 7200206,
+          "sha256": "426d6ffa8ac81e6ea128b51649e3741cef07e154f58829b640c37a5e3b6b2ee6"
+        },
+        "timeline": {
+          "ms": 16,
+          "coding": "gzip",
+          "wire_bytes": 81946,
+          "decoded_bytes": 9500154,
+          "sha256": "833dd5aaaffc8caa5cbb9c79c8e52caaf09935b029a10dd413e8a71cd8a75bda"
+        },
+        "structure": {
+          "ms": 54912,
+          "coding": "gzip",
+          "wire_bytes": 323070,
+          "decoded_bytes": 10688951,
+          "sha256": "ce79ca99c133814d4e80a031bc6453c4b6835a553cad3c833bdc7ced48a5ce0e"
+        },
+        "surviving": {
+          "ms": 3,
+          "coding": "gzip",
+          "wire_bytes": 1936,
+          "decoded_bytes": 400046,
+          "sha256": "5b29b293ceac82f7139f8b2ed2bad0d436275599279f37ee3fbdb9d24aea7966"
+        }
+      },
+      "cache_bytes": 0
+    }
+  ]
+}

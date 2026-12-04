@@ -1,5 +1,7 @@
 //! Serve one immutable snapshot from memory and its pinned Git objects. Static exports reuse
 //! this same build-time list so both modes load identical relative URLs.
+mod drill;
+mod encoding;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::io::{self, Write};
@@ -64,12 +66,15 @@ impl LazyJson {
 }
 
 pub struct Data {
+    pub drill: crate::drill::Service,
     pub trace: Option<Trace>,
     pub structure: Trace,
     pub source: SourceReader,
 }
 
 struct Site {
+    proofs: crate::drill::ProofReader,
+    drill: Arc<tokio::sync::Mutex<crate::drill::Service>>,
     live: Option<LazyJson>,
     structure: LazyJson,
     source: Arc<SourceReader>,
@@ -77,6 +82,7 @@ struct Site {
     hosts: [String; 2],
     prefix: String,
     files: HashMap<&'static str, (&'static str, Bytes)>,
+    encoded: encoding::Variants,
 }
 impl Site {
     fn new(bundle: Bundle, run: Vec<u8>, data: Data, port: u16) -> Result<Self, Failure> {
@@ -98,12 +104,15 @@ impl Site {
             files.insert(name, ("application/json", Bytes::from(data)));
         }
         Ok(Self {
+            proofs: data.drill.proof_reader(),
+            drill: Arc::new(tokio::sync::Mutex::new(data.drill)),
             live: data.trace.map(|run| LazyJson::new("surviving lines", run)),
             structure: LazyJson::new("code structure", data.structure),
             source: Arc::new(data.source),
             readers: Arc::new(tokio::sync::Semaphore::new(4)),
             hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
             prefix,
+            encoded: encoding::metadata(),
             files,
         })
     }
@@ -113,7 +122,7 @@ const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; styl
 
 type Body = Full<Bytes>;
 
-async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
+async fn respond(site: &Site, request: Request<Incoming>) -> Response<Body> {
     let mut hosts = request.headers().get_all(header::HOST).iter();
     let host = hosts.next().and_then(|h| h.to_str().ok());
     let allowed = hosts.next().is_none()
@@ -124,6 +133,16 @@ async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
         .header(header::CONTENT_SECURITY_POLICY, CSP)
         .header(header::REFERRER_POLICY, "no-referrer");
     let path = request.uri().path().strip_prefix(&site.prefix);
+    if allowed && let Some(endpoint) = path.and_then(|p| p.strip_prefix("drill/")) {
+        let endpoint = endpoint.to_owned();
+        let (status, body) = drill::handle(site, &endpoint, request).await;
+        return response
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("Cross-Origin-Resource-Policy", "same-origin")
+            .status(status)
+            .body(body)
+            .expect("static response");
+    }
     let live = match path {
         Some("bundle/surviving.json") => site.live.as_ref(),
         Some("bundle/structure.json") => Some(&site.structure),
@@ -167,6 +186,22 @@ async fn respond(site: &Site, request: &Request<Incoming>) -> Response<Body> {
             None
         };
         if let Some((mime, bytes)) = content {
+            let bytes = if let Some(cache) = path.and_then(|p| site.encoded.get(p)) {
+                response = response.header(header::VARY, "Accept-Encoding");
+                let Some((bytes, gzip)) = encoding::select(request.headers(), bytes, cache).await
+                else {
+                    return response
+                        .status(StatusCode::NOT_ACCEPTABLE)
+                        .body(Body::default())
+                        .expect("static response");
+                };
+                if gzip {
+                    response = response.header(header::CONTENT_ENCODING, "gzip");
+                }
+                bytes
+            } else {
+                bytes
+            };
             response = response
                 .header(header::CONTENT_TYPE, mime)
                 .header(header::CONTENT_LENGTH, bytes.len());
@@ -245,7 +280,7 @@ pub fn serve(
             tokio::spawn(async move {
                 let handler = service_fn(|request| {
                     let site = &site;
-                    async move { Ok::<_, Infallible>(respond(site, &request).await) }
+                    async move { Ok::<_, Infallible>(respond(site, request).await) }
                 });
                 // A closed connection does not affect the next one.
                 let _ = http1::Builder::new()

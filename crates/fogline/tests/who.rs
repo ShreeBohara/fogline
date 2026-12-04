@@ -127,6 +127,8 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     }
     let report: Value = serde_json::from_str(&bytes).unwrap();
     assert_eq!(report["head"], head);
+    assert_eq!(report["evidence_model"], "fogline.evidence/2");
+    assert_eq!(report["evidence_score"], 0.0);
     assert_eq!(report["lines"], 5);
     for (i, (source, class, origin)) in [
         ("commit", "agent-attributed", &head),
@@ -168,6 +170,9 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     let current = run(&[]);
     assert!(current.status.success());
     let report: Value = serde_json::from_slice(&current.stdout).unwrap();
+    let one_of_five_human = 0.55 / 5.0;
+    assert!((report["evidence_score"].as_f64().unwrap() - one_of_five_human).abs() < 1e-12);
+    assert_eq!(report["verified_lines"], 0);
     assert_eq!(
         report["ranges"][1]["attribution"],
         json!({"revision":head,"source":"agent-trace","class":"human"})
