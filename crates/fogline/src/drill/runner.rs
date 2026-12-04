@@ -2,11 +2,19 @@
 //! host owns the Docker arguments, profile, pinned input, and test selector.
 use super::mission::{Edit, Runner, TestRun};
 use super::snapshot::{Snapshot, safe_path};
+use flate2::{Compression, write::GzEncoder};
 use serde::Deserialize;
 use serde_json::json;
 use std::io::{self, Read, Write};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
+
+// Python's gzip reader joins the three members (invocation, tree, optional
+// answer) into the original bounded input stream. This also supports locally
+// installed grader images that predate compressed transport.
+const READ_COMPRESSED_INPUT: &str = "import gzip, io, runpy, sys
+sys.stdin = io.TextIOWrapper(gzip.GzipFile(fileobj=sys.stdin.buffer))
+runpy.run_path('/opt/fogline/runner.py', run_name='__main__')";
 
 pub(super) struct Sandbox {
     endpoint: String,
@@ -27,6 +35,27 @@ pub(super) struct Verdict {
 }
 
 impl Verdict {
+    fn decode(bytes: &[u8]) -> Result<Self, String> {
+        let invalid = "The local grader returned an invalid response.";
+        let verdict: Self = serde_json::from_slice(bytes).map_err(|_| invalid.to_owned())?;
+        if verdict.outcome == "unavailable" {
+            return Ok(verdict);
+        }
+        let single = matches!(
+            (verdict.outcome.as_str(), verdict.passed, verdict.failed),
+            ("passed", 1, 0) | ("failed", 0, 1)
+        );
+        let identified = verdict
+            .case
+            .as_ref()
+            .is_some_and(|case| case.len() == 64 && case.bytes().all(|b| b.is_ascii_hexdigit()));
+        if single && identified {
+            Ok(verdict)
+        } else {
+            Err(invalid.to_owned())
+        }
+    }
+
     pub(super) fn confirms_target(&self, baseline: &Self) -> bool {
         self.outcome == "failed"
             && self.failed == 1
@@ -223,7 +252,8 @@ impl Sandbox {
             "--entrypoint=/usr/local/bin/python3",
             &self.image,
             "-I",
-            "/opt/fogline/runner.py",
+            "-c",
+            READ_COMPRESSED_INPUT,
         ]);
         let mut child = docker
             .stdin(Stdio::piped())
@@ -235,11 +265,15 @@ impl Sandbox {
         let stdout = child.stdout.take().expect("piped Docker stdout");
         let result = std::thread::scope(|scope| -> Result<Vec<u8>, String> {
             let send = scope.spawn(move || -> io::Result<()> {
-                writeln!(stdin, "{header}")?;
-                snapshot.copy_to(&mut stdin)?;
+                let mut invocation = GzEncoder::new(&mut stdin, Compression::fast());
+                writeln!(invocation, "{header}")?;
+                invocation.finish()?;
+                snapshot.copy_gzip_to(&mut stdin)?;
                 if let Some(e) = edit {
-                    stdin.write_all(&(e.contents.len() as u32).to_be_bytes())?;
-                    stdin.write_all(&e.contents)?;
+                    let mut answer = GzEncoder::new(&mut stdin, Compression::fast());
+                    answer.write_all(&(e.contents.len() as u32).to_be_bytes())?;
+                    answer.write_all(&e.contents)?;
+                    answer.finish()?;
                 }
                 Ok(())
             });
@@ -267,7 +301,31 @@ impl Sandbox {
             }
             Ok(output)
         })?;
-        serde_json::from_slice(&result)
-            .map_err(|_| "The local grader returned an invalid response.".into())
+        Verdict::decode(&result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_only_one_identified_execution_as_a_grade() {
+        let id = "a".repeat(64);
+        for (status, pass, fail, case, accepted) in [
+            ("passed", 1, 0, id.as_str(), true),
+            ("failed", 0, 1, id.as_str(), true),
+            ("passed", 2, 0, id.as_str(), false),
+            ("passed", 1, 1, id.as_str(), false),
+            ("failed", 0, 0, id.as_str(), false),
+            ("passed", 1, 0, "", false),
+        ] {
+            let report = json!({"outcome":status, "passed":pass, "failed":fail, "case":case});
+            assert_eq!(
+                Verdict::decode(report.to_string().as_bytes()).is_ok(),
+                accepted
+            );
+        }
+        assert!(Verdict::decode(br#"{"outcome":"unavailable","reason":"skipped"}"#).is_ok());
     }
 }

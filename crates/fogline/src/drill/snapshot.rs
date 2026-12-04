@@ -4,6 +4,7 @@ use std::io::{self, BufRead, BufReader, Read, Seek, Write};
 use std::process::Stdio;
 use std::thread;
 
+use flate2::{Compression, write::GzEncoder};
 use fogline_core::{classify::Flags, files::Files, git, repo::Repository};
 use std::sync::Mutex;
 
@@ -54,7 +55,10 @@ impl Snapshot {
             });
             let result = (|| -> io::Result<()> {
                 let mut header = String::new();
-                let mut output = io::BufWriter::new(&mut snapshot);
+                // Transfer this immutable member for every control and answer.
+                // Compressing it once keeps large repeated trees off the Docker pipe.
+                let mut output =
+                    GzEncoder::new(io::BufWriter::new(&mut snapshot), Compression::fast());
                 for f in &regular {
                     header.clear();
                     blobs.by_ref().take(128).read_line(&mut header)?;
@@ -74,7 +78,7 @@ impl Snapshot {
                     }
                 }
                 output.write_all(&[0; 12])?;
-                output.flush()
+                output.finish()?.flush()
             })();
             if result.is_err() {
                 let _ = child.kill();
@@ -91,7 +95,7 @@ impl Snapshot {
         Ok(Self(Mutex::new(snapshot)))
     }
 
-    pub fn copy_to(&self, output: &mut impl Write) -> io::Result<()> {
+    pub fn copy_gzip_to(&self, output: &mut impl Write) -> io::Result<()> {
         // Anonymous storage is removed by the OS even after a crash or Ctrl-C.
         let mut file = self
             .0
