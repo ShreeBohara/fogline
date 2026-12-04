@@ -19,3 +19,32 @@ FOGLINE_DRILL_CORPUS=/absolute/path/to/bench/repos \
 FOGLINE_DRILL_RELIABILITY_SECONDS=7200 \
 cargo test -p fogline --bin fogline extended_reliability -- --ignored --nocapture
 ```
+
+## Run conditions
+
+The sample used the wrapper-aware generator and compressed snapshot transport in commit `ff256a8861fdb97d8f0797ec452f299314d70c67` and grader image `sha256:e215d4612aae0b12111c31810fdfbbdc284ea77ed1a2f6968b10d104ff57f598`. Later constructor-specific discovery was outside this run.
+
+Rounds 1–9 completed before the local Docker daemon became unavailable. They sampled 450 declarations and issued 46 exercises. All 46 independently passed the correct answer and rejected the wrong control. The first 485 declarations produced 50 issued exercises and all 50 distinguished the specified answer pair. Declaration 486 was the first to report a grader infrastructure error. Docker Desktop logged a disk-space error, then its local socket timed out and returned HTTP 500. Infrastructure errors stay in the original [per-declaration record](reliability-extended.jsonl).
+
+## Original result
+
+The original run stopped at the preregistered limit of 550 sampled declarations after 3,513.30 seconds. It issued **54 exercises for 550 declarations** (9.8%), below the target of 60 newly issued exercises. Each of the 54 accepted the canonical correct answer and rejected the specified wrong control in fresh containers. These exercises used 49 distinct project tests. Twenty-nine asked the learner to order statements and 25 asked them to predict a result. This comparison measures the two specified answers for each issued exercise. [All 550 rows, including declines and failures](reliability-extended.jsonl)
+
+| Repository | Sampled | Supported | Test found | Generated | Baseline passed | Target reached | Issued | Fresh wrong rejected | Fresh correct passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| CodebaseQA | 110 | 88 | 39 | 29 | 0 | 0 | 0 | 0 | 0 |
+| codegraph | 110 | 92 | 58 | 43 | 24 | 8 | 7 | 7 | 7 |
+| Graphify | 110 | 110 | 84 | 75 | 52 | 31 | 21 | 21 | 21 |
+| Django | 110 | 110 | 104 | 62 | 51 | 18 | 15 | 15 | 15 |
+| Fogline viewer | 110 | 110 | 42 | 29 | 23 | 15 | 11 | 11 | 11 |
+| **Total** | **550** | **510** | **327** | **238** | **150** | **72** | **54** | **54** | **54** |
+
+Twenty-one declarations reported at least one grader infrastructure error, between ordinals 486 and 526. The daemon recovered before the original run finished. On the first nine unaffected rounds, CodebaseQA recorded 43 candidate baselines with missing offline dependencies and four with collection or setup errors. No CodebaseQA exercise qualified in this run. Across the 150 declarations with at least one passing baseline, only 72 demonstrated target execution. In 18 of those, no candidate passed the subsequent wrong-control gate before the search ended.
+
+The preceding two disjoint groups reported eight issued exercises from 50 declarations and six from 50. All 14 passed the same fresh grading checks, giving 68 distinct issued functions across the three original groups. The first 100 used the earlier discovery implementation. [Earlier protocols and complete results](availability.md)
+
+## Recovery protocol
+
+Before the daemon recovered, reserve all 100 declarations from rounds 10 and 11 for a separate replay. Keep their original order, including rows that had already succeeded and rows with no candidate. Retain the original 550 rows. Compare the replay with the original last 100 by repository, Git revision, within-repository rank, path, symbol and source extent.
+
+To reproduce the replay, use a disposable checkout at `ff256a8861fdb97d8f0797ec452f299314d70c67`. In `crates/fogline/src/drill/availability.rs`, change the extended sampler's single round range from `0..11` to `9..11` and run the command above with the same five revisions, grader image and time limit. The local replay executable was built from that one-line change. Its SHA-256 was `fe24a9ee6ebf00c7043fc9292bcff3890d59d4f81b09a24d136021235b854b73`.

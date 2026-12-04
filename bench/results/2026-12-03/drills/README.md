@@ -31,10 +31,30 @@ The fixed set exercises Python and TypeScript unit tests. Some cases use known t
 
 When a private helper is tested through a public function in the same source file, Fogline can use a call to that public function to find a candidate test. A fixture exercises two branches of a single wrapper. Its zero-input case bypasses the helper and is declined. Its positive-input case reaches the helper, rejects the wrong edit, and accepts the restored source. Reproduce with `cargo test -p fogline --bin fogline real_wrapper_grading -- --ignored --nocapture`. [Extended reliability sample and stopping rule](reliability.md)
 
+## Observed test coverage
+
+Run `fogline coverage --repo PATH` to list project tests that Fogline has observed exercising a function at the checked-out revision. Add `--json` for the source and test paths, exact Git blob IDs, function name and line range, framework selector, executed test digest and grader image. An empty list means no qualifying local observation has been saved for this checkout and revision.
+
+Starting a real exercise checks the baseline, instruments the target and runs a wrong control. Once the same test passes all three checks, Fogline saves the edge before it displays the prompt. Quitting retains that observation. Only a learner's passing answer can create a practice receipt or affect their score. The guide combines observed functions with catalog starters, and every later exercise repeats the live checks. An exact range remains visible in the CLI when the guide's name-only link would open a different same-named declaration.
+
+Coverage records live under `$FOGLINE_STATE_DIR/coverage/<checkout-key>/<git-revision>/` when the environment override is set. The default uses Fogline's private state directory. Repeating the same observation on the same image is idempotent. A branch with a different commit starts with its own coverage map even when the source and test blobs match.
+
+Run `cargo test -p fogline --test coverage` for the revision and receipt-isolation checks. With a local grader installed, `cargo test -p fogline --test coverage quitting_a_real_exercise -- --ignored --nocapture` starts and quits the same real exercise twice, checks that it wrote one coverage edge and verifies that the learner received no credit.
+
+## A practice session on Fogline
+
+The learner opens `readSource` in Fogline’s viewer and chooses **Practice this function**. The project’s line-ending test rejects `[]` and passes the corrected prediction. **Show on map** returns to `source.ts`, where the tile marks practiced lines 26–76 and shows the file’s evidence score. The recording cuts idle time while the offline grader runs.
+
+![Recorded exercise and file evidence in the Fogline viewer](practice.webp)
+
 ## Five browser journeys
 
-With empty learner state, the browser test opened a local map, tried an incorrect answer, passed the same project test, returned to the map, and closed the server. The exercise remained recorded after reopening on a new port. The CLI reported the same number of practiced lines and the same next review date. Chromium covered CodebaseQA, Django and the viewer. Firefox covered codegraph. WebKit covered Graphify on a phone-size screen. In these runs preparation took 3.9–9.6 seconds, including the baseline and both controls. [Revisions, timings and observed outcomes](browser.json)
+With empty learner state, the browser test opened a local map, tried an incorrect answer, passed the same project test, returned to the map, and closed the server. The exercise remained recorded after reopening on a new port. The CLI reported the same number of practiced lines and the same next review date. Chromium covered CodebaseQA, Django and the viewer. Firefox covered codegraph. WebKit covered Graphify on a phone-size screen. In these runs preparation took 3.0–9.0 seconds, including the baseline and both controls. An earlier five-repository run under heavier load reached 25.0 seconds. [Revisions, timings and observed outcomes](browser.json)
 
 ```sh
 node packages/viewer/test/drill-live.mjs target/release/fogline /absolute/path/to/bench/repos target/practice-journeys.json
 ```
+
+## Terminal and coding agent
+
+An independent coding agent read the installed binary's `fogline drill-skill`, started a persistent JSON session on codegraph's `splitIdentifierSegments`, and waited for a simulated learner's choices. It relayed Fogline's hint without selecting an answer. The learner explicitly chose option 2 and then option 1. The same Vitest case failed the first answer and passed the second. The initial prompt identified lines 30–47. The CLI exited successfully after recording practice and scheduled December 9, 2026 for review. The binary used a separate learner state outside the repository.
