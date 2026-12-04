@@ -42,8 +42,7 @@ function cloudTile() {
     for (let x = 0; x < width; x++) {
       const u = x / width,
         v = y / height;
-      // Broad air masses carry finer billows. The small folds catch warmer
-      // light at the cloud tops while the translucent edges stay cool.
+      // Fine folds catch the light across one continuous sheet of mist.
       const w = u + 0.12 * noise(u + 0.28, v, 4);
       const h = v + 0.14 * noise(u, v - 0.34, 4) + 0.07 * Math.sin(2 * Math.PI * u);
       const folds = 1 - Math.abs(2 * noise(w + 0.27, h, 16) - 1);
@@ -55,14 +54,12 @@ function cloudTile() {
         0.045 * noise(w, h, 32) +
         0.025 * noise(w, h, 64);
       const light = Math.max(0, Math.min(1, (density - 0.31) / 0.39));
-      const edge = Math.max(0, 1 - Math.abs(2 * light - 1));
       const i = 4 * (x + width * y);
-      pixels.data[i] = 151 + 72 * light;
-      pixels.data[i + 1] = 181 + 51 * light;
-      pixels.data[i + 2] = 189 + 42 * light + edge * 4;
-      // Keep a visible veil even between bright wisps. A hole in the
-      // weather texture must never look like a verified patch in a file.
-      pixels.data[i + 3] = 147 + light * light * (3 - 2 * light) * 48;
+      pixels.data[i] = 170 + 36 * light;
+      pixels.data[i + 1] = 191 + 29 * light;
+      pixels.data[i + 2] = 199 + 24 * light;
+      // Motion changes only the tint. Only a file's score lifts its veil.
+      pixels.data[i + 3] = 176;
     }
   }
   ctx.putImageData(pixels, 0, 0);

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Layer, ramps } from "./colors";
 export type View = "map" | "files";
+export type ExerciseKind = "predict" | "parsons" | "refix";
 export interface Route {
+  kind: ExerciseKind | "";
   wrap: boolean | null;
   outline: "symbols" | "imports" | "incoming";
   outlinePage: number;
@@ -27,6 +29,7 @@ export interface Route {
 export type OutlineRoute = Pick<Route, "outline" | "outlinePage" | "outlineFilter" | "outlineRow">;
 
 const initial: Route = {
+  kind: "",
   wrap: null,
   outline: "symbols",
   outlinePage: 0,
@@ -52,11 +55,14 @@ const initial: Route = {
 export function readRoute(hash: string): Route {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const layer = p.get("layer") ?? "";
+  const kind = p.get("kind");
   const line = Number(p.get("line"));
   const page = Number(p.get("page"));
   const outlinePage = Number(p.get("outlinePage"));
   const outlineRow = Number(p.get("outlineRow"));
   return {
+    kind:
+      p.get("file") && (kind === "predict" || kind === "parsons" || kind === "refix") ? kind : "",
     wrap: p.get("wrap") === "1" ? true : p.get("wrap") === "0" ? false : null,
     outline:
       p.get("outline") === "imports"
@@ -113,7 +119,9 @@ export function useRoute() {
     };
   }, []);
   const go = useCallback((patch: Partial<Route>, replace = false) => {
-    const next = { ...readRoute(location.hash), ...patch };
+    const previous = readRoute(location.hash);
+    const next = { ...previous, ...patch };
+    if (next.file !== previous.file || next.line !== previous.line) next.kind = patch.kind ?? "";
     const hash = routeHash(next);
     if ((location.hash || "") === hash) return;
     history[replace ? "replaceState" : "pushState"](

@@ -4,6 +4,7 @@ import { num } from "./facts";
 import { CanvasMap, type Connection, type KeyboardTarget } from "./map/canvas";
 import type { Layer } from "./map/colors";
 import { type Cell, type Node, territoryCount } from "./map/layout";
+import type { SymbolSpan } from "./structure";
 
 declare global {
   interface Window {
@@ -19,6 +20,8 @@ export function MapView({
   camera,
   selected,
   located,
+  practiced,
+  hasPractice,
   connection,
   onCamera,
   onPick,
@@ -33,9 +36,11 @@ export function MapView({
   camera: string;
   selected: number | null;
   located: number | null;
+  practiced: SymbolSpan | null;
+  hasPractice: (node: Node) => boolean;
   connection: Connection | null;
   onCamera: (c: string, replace?: boolean) => void;
-  onPick: (cell: Cell) => void;
+  onPick: (cell: Cell, practice?: boolean) => void;
   onAscend?: (camera: string) => void;
   onExitReader?: () => void;
 }) {
@@ -84,7 +89,7 @@ export function MapView({
   freeNavigation.current = selected === null && !connection;
   const flight = useRef<Animation[]>([]);
   const lockUntil = useRef(0);
-  const descend = useCallback((cell: Cell, scrolling = false) => {
+  const descend = useCallback((cell: Cell, scrolling = false, practice = false) => {
     const scene = canvas.current?.parentElement;
     const mapBounds = map.current?.bounds(cell);
     clearTimeout(timer.current);
@@ -96,7 +101,7 @@ export function MapView({
     if (scrolling) {
       if (cell.node.index === null)
         entranceCameras.current.set(cell.node, map.current?.camera() ?? "");
-      pick.current(cell);
+      pick.current(cell, practice);
       if (!quiet && cell.node.index === null) {
         const { x, y, w, h } = mapBounds;
         for (const c of scene.querySelectorAll<HTMLCanvasElement>("canvas:not([hidden])")) {
@@ -115,7 +120,7 @@ export function MapView({
       return;
     }
     if (quiet) {
-      pick.current(cell);
+      pick.current(cell, practice);
       lockUntil.current = performance.now() + 200;
       return;
     }
@@ -142,7 +147,7 @@ export function MapView({
     flight.current = animations;
     Promise.all(animations.map((a) => a.finished)).then(
       () => {
-        if (from === location.href) pick.current(cell);
+        if (from === location.href) pick.current(cell, practice);
         for (const animation of animations) animation.cancel();
         flight.current = [];
       },
@@ -233,6 +238,7 @@ export function MapView({
   useLayoutEffect(() => {
     map.current?.setMetric(layer, values, historical);
   }, [layer, values, historical]);
+  useLayoutEffect(() => map.current?.setPractice(hasPractice), [hasPractice]);
   useEffect(
     () =>
       map.current?.setSelection(
@@ -240,8 +246,9 @@ export function MapView({
         connection,
         files.path[selected ?? located ?? -1] ?? "",
         root,
+        practiced,
       ),
-    [selected, located, connection, files.path, root],
+    [selected, located, connection, files.path, root, practiced],
   );
   useLayoutEffect(() => {
     if (located !== null && map.current) {
@@ -258,7 +265,7 @@ export function MapView({
     setHover(null);
     settle();
   }
-  function activate(cell: Cell) {
+  function activate(cell: Cell, practice = false) {
     setHover(null);
     if (connection && cell.node.index === null) {
       clearTimeout(timer.current);
@@ -270,7 +277,7 @@ export function MapView({
       callback.current(to, false);
       setMagnification(Number(to.split(",")[0]) || 1);
     } else if (connection) onPick(cell);
-    else descend(cell);
+    else descend(cell, false, practice);
   }
   const index = hover?.node.index;
   return (
@@ -296,7 +303,7 @@ export function MapView({
           if (e.key === "Enter" || e.key === " ") {
             if (!keyboardTarget) return;
             e.preventDefault();
-            activate(keyboardTarget.cell);
+            activate(keyboardTarget.cell, layer === "fog" && hasPractice(keyboardTarget.cell.node));
             return;
           }
           if (e.key === "Escape" && selected === null && map.current?.camera()) {
@@ -432,7 +439,11 @@ export function MapView({
           if (e.detail <= 1) activatedSequence.current = false;
           if (!cell || moved.current || activatedSequence.current) return;
           activatedSequence.current = true;
-          activate(cell);
+          const bounds = e.currentTarget.getBoundingClientRect();
+          activate(
+            cell,
+            map.current?.practiceAt(cell, e.clientX - bounds.left, e.clientY - bounds.top),
+          );
         }}
       />
       {keyboardTarget && (
@@ -463,6 +474,9 @@ export function MapView({
                   ? `Folder · ${keyboardTarget.cell.node.path}/`
                   : `File · ${keyboardTarget.cell.node.path}`}
             </strong>
+            {layer === "fog" && hasPractice(keyboardTarget.cell.node) && (
+              <span>Contains practiced code</span>
+            )}
             <span aria-hidden="true">Arrow keys to browse · Enter to open</span>
           </div>
         </>
@@ -498,6 +512,7 @@ export function MapView({
               ? `Range · ${hover.node.range.first} … ${hover.node.range.last}`
               : hover.node.path + (index == null ? "/" : "")}
           </strong>
+          {layer === "fog" && hasPractice(hover.node) && <span>Contains practiced code</span>}
           <span>
             {index == null
               ? `${territoryCount(hover.node, historical)} · ${hover.node.range ? "Open range" : "Open folder"}`
@@ -512,9 +527,11 @@ export function MapView({
           className="weather-control"
           aria-pressed={!motion}
           aria-label={motion ? "Pause fog motion" : "Resume fog motion"}
+          title={motion ? "Pause fog motion" : "Resume fog motion"}
           onClick={() => setMotion(!motion)}
         >
-          <span aria-hidden="true">{motion ? "Ⅱ" : "▷"}</span> {motion ? "Pause fog" : "Resume fog"}
+          <span aria-hidden="true">{motion ? "Ⅱ" : "▷"}</span>
+          <span className="weather-action">{motion ? " Pause fog" : " Resume fog"}</span>
         </button>
       )}
       <fieldset

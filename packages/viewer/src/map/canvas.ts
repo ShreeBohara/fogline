@@ -1,4 +1,5 @@
 import { evidencePoints } from "../facts";
+import type { SymbolSpan } from "../structure";
 import { type Layer, missingColor, ramps } from "./colors";
 import { type Connection, drawConnection } from "./connections";
 import { Fog } from "./fog";
@@ -46,6 +47,7 @@ export class CanvasMap {
   private keyboardNode: Node | null = null;
   private keyboardEntry: Node | null = null;
   private previews: Mark[] = [];
+  private practiceMarkers = new Map<number, { x: number; y: number }>();
   private byFile = new Map<number, Mark>();
   private frame = 0;
   private gpuFrame = 0;
@@ -54,6 +56,8 @@ export class CanvasMap {
   private enteredRange: { node: Node; camera: string } | null = null;
   private selected: number | null = null;
   private selectedPath = "";
+  private practiced: SymbolSpan | null = null;
+  private hasPractice: (node: Node) => boolean = () => false;
   private selectedBranch = new Set<Node>();
   private connection: Connection | null = null;
   private connectionStrips: { top: number; bottom: number } | null = null;
@@ -83,6 +87,10 @@ export class CanvasMap {
     if (!terrain) throw Error("Cannot open the terrain canvas.");
     this.terrain = terrain;
     this.fog = new Fog(weather);
+  }
+  setPractice(contains: (node: Node) => boolean) {
+    this.hasPractice = contains;
+    this.redraw();
   }
   setMotion(on: boolean) {
     this.fog.setMotion(on);
@@ -150,7 +158,14 @@ export class CanvasMap {
     this.signals = new WeakMap();
     this.redraw();
   }
-  setSelection(id: number | null, connection: Connection | null, path: string, root: Node) {
+  setSelection(
+    id: number | null,
+    connection: Connection | null,
+    path: string,
+    root: Node,
+    practiced: SymbolSpan | null,
+  ) {
+    this.practiced = practiced;
     this.selectedPath = path;
     this.selectedBranch.clear();
     if (id !== null && !connection) {
@@ -389,6 +404,10 @@ export class CanvasMap {
     this.keyboardNode = chosen?.cell.node ?? null;
     this.keyboardChanged(chosen ?? null);
   }
+  practiceAt(cell: Cell, x: number, y: number) {
+    const marker = cell.node.index !== null && this.practiceMarkers.get(cell.node.index);
+    return !!marker && Math.abs(x - marker.x) <= 22 && Math.abs(y - marker.y) <= 22;
+  }
   pick(x: number, y: number): Cell | null {
     if (
       this.connectionStrips &&
@@ -495,6 +514,7 @@ export class CanvasMap {
         historical: this.historical,
         filePrefix: this.filePrefix,
         selected: this.selected,
+        hasPractice: this.hasPractice,
       },
       this.labelCache,
     );
@@ -504,6 +524,7 @@ export class CanvasMap {
       labels.annotate(m);
     }
     this.previews = labels.entrances;
+    this.practiceMarkers = labels.practiceMarkers;
     for (const entry of this.previews) {
       const id = entry.cell.node.index;
       if (id !== null) this.byFile.set(id, entry);
@@ -526,12 +547,36 @@ export class CanvasMap {
           ctx.strokeRect(left, top, width, height);
           if (width > 95 && height > 48) {
             const name = this.selectedPath.split("/").at(-1) ?? "";
-            const caption = anchor.cell.node.index === this.selected ? name : `Inside · ${name}`;
+            const file = anchor.cell.node.index === this.selected;
+            const score = file && this.layer === "fog" ? this.values[this.selected] : null;
+            const points = score == null ? null : evidencePoints(score);
+            const range =
+              file && this.practiced ? `L${this.practiced.start}–${this.practiced.end}` : "";
+            const caption = !file
+              ? `Inside · ${name}`
+              : range
+                ? `Practiced ${range}`
+                : points !== null
+                  ? `${points}/100 file evidence`
+                  : "Selected file";
+            const detail = range && points !== null ? `${points}/100 file evidence` : "";
             const font = "600 11px Menlo,Consolas,monospace";
-            const plate = Math.min(width - 3, Math.max(60, labels.measure(caption, font) + 12));
+            const plate = Math.min(
+              width - 3,
+              Math.max(60, labels.measure(caption, font) + 12, labels.measure(detail, font) + 12),
+            );
+            const plateHeight = (detail ? 34 : 18) + (points !== null ? 4 : 0);
+            const y = top + height - plateHeight;
             ctx.fillStyle = "#17353c";
-            ctx.fillRect(left + 1, top + height - 18, plate, 17);
-            labels.label(caption, left + 5, top + height - 6, plate - 6, "#fff7dc", font);
+            ctx.fillRect(left + 1, y, plate, plateHeight - 1);
+            labels.label(caption, left + 6, y + 12, plate - 9, "#fff7dc", font);
+            if (detail) labels.label(detail, left + 6, y + 27, plate - 9, "#ebeee1", font);
+            if (score != null) {
+              ctx.fillStyle = "#587074";
+              ctx.fillRect(left + 6, top + height - 5, plate - 12, 2);
+              ctx.fillStyle = "#f7cc7e";
+              ctx.fillRect(left + 6, top + height - 5, (plate - 12) * score, 2);
+            }
           }
         }
       }

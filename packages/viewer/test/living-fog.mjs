@@ -6,22 +6,54 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
   await page.setViewportSize(desktop);
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
   await open("fog-journey", "?dense");
+  for (const size of [{ width: 320, height: 568 }, desktop]) {
+    await page.setViewportSize(size);
+    await frame(page);
+    const summary = page.locator(".map-scope summary");
+    await summary.getByText("No recorded evidence").waitFor();
+    assert.match(await summary.innerText(), /0\/100 in all [\d,]+ scored files/);
+    const line = await summary.boundingBox();
+    const area = await page.locator(".map-interaction").boundingBox();
+    assert(
+      line.y >= 0 && line.y + line.height <= area.y + 1,
+      "scope evidence is visible above the map",
+    );
+  }
   const weather = page.locator(".map-weather");
   await weather.waitFor();
   const image = () => weather.evaluate((c) => c.toDataURL());
+  await frame(page);
+  const opacity = () =>
+    weather.evaluate((canvas) => {
+      const { width, height } = canvas;
+      const image = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+      const samples = [];
+      for (let y = 4; y < height - 4; y += 11) {
+        for (let x = 4; x < width - 4; x += 11) samples.push(image[(y * width + x) * 4 + 3]);
+      }
+      return samples;
+    });
   const still = await image();
+  const originalOpacity = await opacity();
   await page.waitForTimeout(220);
-  assert.equal(await image(), still, "reduced motion holds the cloud field still");
+  assert((await image()) === still, "reduced motion holds the cloud field still");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(
     (initial) => document.querySelector(".map-weather").toDataURL() !== initial,
     still,
   );
+  const movingOpacity = await opacity();
+  assert(originalOpacity.some((alpha) => alpha > 0));
+  assert(
+    movingOpacity.length === originalOpacity.length &&
+      movingOpacity.every((value, i) => Math.abs(value - originalOpacity[i]) <= 1),
+    "weather moves without changing any file's evidence opacity",
+  );
   await page.getByRole("button", { name: "Pause fog motion" }).click();
   await frame(page);
   const paused = await image();
   await page.waitForTimeout(220);
-  assert.equal(await image(), paused, "pause holds the field still");
+  assert((await image()) === paused, "pause holds the field still");
   await page.getByRole("button", { name: "Resume fog motion" }).click();
   await page.waitForFunction(
     (initial) => document.querySelector(".map-weather").toDataURL() !== initial,

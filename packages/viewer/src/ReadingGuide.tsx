@@ -2,13 +2,15 @@ import { useMemo } from "react";
 import type { Files } from "./bundle/data";
 import { num, quantity } from "./facts";
 import { testPath } from "./map/layout";
+import { practicedFunction } from "./map/practice";
 import type { Structure, SymbolSpan } from "./structure";
-import type { Starter } from "./useProofs";
+import type { PracticeRange, Starter } from "./useProofs";
 
 export function ReadingGuide({
   files,
   order,
   starters,
+  practiced,
   onPractice,
   counts,
   structure,
@@ -25,6 +27,7 @@ export function ReadingGuide({
   files: Files;
   order: number[];
   starters: Starter[];
+  practiced: ReadonlyMap<number, PracticeRange[]>;
   onPractice: (file: number, line: number, opener: HTMLElement) => void;
   counts: Uint32Array;
   structure: Structure | null;
@@ -61,7 +64,10 @@ export function ReadingGuide({
       // holding no behavior to learn. Lead readers to a real function body.
       const symbols = structure?.byFile.get(id)?.symbols;
       const functions = symbols?.filter(
-        (s) => (s.kind === "function" || s.kind === "method") && s.end >= s.start + 2,
+        (s) =>
+          (s.kind === "function" || s.kind === "method") &&
+          s.end >= s.start + 2 &&
+          !practicedFunction(practiced.get(id), s),
       );
       // Prefer an ordinary project function over an injection hook or a
       // tiny accessor. Keep file priority independent of this starting point.
@@ -73,7 +79,7 @@ export function ReadingGuide({
       if (rows.length === 4) break;
     }
     return rows;
-  }, [order, files.path, scope.folder, scope.members, scope.hideTests, structure]);
+  }, [order, files.path, scope.folder, scope.members, scope.hideTests, structure, practiced]);
   const rows = hot;
   const practice = starters
     .flatMap(({ file, symbol }) => {
@@ -83,9 +89,11 @@ export function ReadingGuide({
           : scope.folder && !files.path[file]?.startsWith(`${scope.folder}/`)
       )
         return [];
+      if (!scope.generated && (files.flags[file] ?? 0) & 6) return [];
       if (scope.hideTests && testPath(files.path[file] ?? "")) return [];
       const item = structure?.byFile.get(file)?.symbols.find((s) => s.name === symbol);
-      return item ? [{ file, symbol, first: item.start }] : [];
+      if (!item || practicedFunction(practiced.get(file), item)) return [];
+      return [{ file, symbol, first: item.start }];
     })
     .at(0);
   return (

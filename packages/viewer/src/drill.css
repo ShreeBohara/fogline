@@ -78,6 +78,12 @@
   background: var(--accent);
   color: var(--paper);
 }
+.fogline .drill-grade:enabled:is(:hover, :focus-visible),
+.fogline .drill-cleared button:is(:hover, :focus-visible) {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
 .fogline .drill-test {
   display: block;
   margin-top: 0.9rem;

@@ -12,7 +12,7 @@ const cases =
     " ",
   );
 
-export function denseScenario(template) {
+export function denseScenario(template, narrowRange = false) {
   const manifest = structuredClone(template);
   const paths = [];
   for (const subject of subjects)
@@ -24,6 +24,14 @@ export function denseScenario(template) {
     for (const name of cases) paths.push(`docs/${shelf}/${name}.md`);
   const generated = "grammars/query/parser.c";
   paths.push(generated);
+  if (narrowRange) {
+    paths.length = 0;
+    for (const subject of subjects) {
+      for (const name of ["cascade", "resolver", "sequence"]) {
+        paths.push(`src/resolution/${subject}${name}-lookup.py`);
+      }
+    }
+  }
   paths.sort();
   const files = { n: paths.length, langs: ["C", "Markdown", "Python"], path: paths };
   const regions = [];
@@ -230,7 +238,46 @@ export async function checkDenseAtlas({
     `phone retains named districts: ${labels.slice(0, 24).join(", ")}`,
   );
   await snapshot("dense-phone-overview");
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open("narrow-range", "?dense#folder=src%2Fresolution");
+  await frame(page);
+  const rows = await page.evaluate(() => window.atlasLabels);
+  const wrapped = rows.filter((label) => label.text.startsWith("–"));
+  assert(wrapped.length, "the narrow directory exercises two-line range names");
+  let measured = 0;
+  for (const endpoint of wrapped) {
+    const count = rows.find(
+      (label) =>
+        label.x === endpoint.x &&
+        label.y >= endpoint.y &&
+        label.y <= endpoint.y + 25 &&
+        /^\d+ mapped/.test(label.text),
+    );
+    if (count) {
+      measured++;
+      assert(count.y - endpoint.y >= 12, `mapped count overlaps ${endpoint.text}`);
+    }
+  }
+  assert(measured, "a wrapped range shows a mapped-file count beneath its endpoints");
+  await chooseLabel(wrapped[0].text);
+  const status = page.locator(".range-focus");
+  await status.waitFor();
+  const countBounds = await status.boundingBox();
+  const pauseBounds = await page.getByRole("button", { name: "Pause fog motion" }).boundingBox();
+  assert(
+    countBounds.x + countBounds.width <= pauseBounds.x,
+    "range count and motion control have independent space",
+  );
+  assert(
+    await status.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    ),
+    "the entire mapped-file count is visible",
+  );
+
   await page.setViewportSize(desktop);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await open("dense", "?keyboard");
   const caption = page.locator(".map-key-caption strong");
   const ring = page.locator(".map-key-ring");

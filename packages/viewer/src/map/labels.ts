@@ -32,6 +32,7 @@ type LabelView = {
   root: Cell;
   filePrefix: string;
   selected: number | null;
+  hasPractice: (node: Node) => boolean;
 };
 export class LabelCache {
   widths = new Map<string, number>();
@@ -41,6 +42,7 @@ export class LabelCache {
  * while drawing, so hit testing and the keyboard use the exact painted rows. */
 export class MapLabels {
   entrances: Mark[] = [];
+  practiceMarkers = new Map<number, { x: number; y: number }>();
   constructor(
     private view: LabelView,
     private cache: LabelCache,
@@ -66,21 +68,51 @@ export class MapLabels {
     const w = Math.min(this.view.w, m.x + m.w) - left;
     const h = Math.min(this.view.h, m.y + m.h) - y;
     const pad = w >= 110 ? 8 : 4;
-    const x = left + pad;
+    const practiced =
+      this.view.layer === "fog" && this.view.hasPractice(node) && w >= 15 && h >= 15;
+    const markerWidth = practiced ? 17 : 0;
+    const x = left + pad + markerWidth;
+    if (practiced) {
+      const cx = Math.min(left + w - 7, left + pad + 6);
+      const cy = y + (h >= 48 && isDir ? 15 : 9);
+      if (node.index !== null) this.practiceMarkers.set(node.index, { x: cx, y: cy });
+      ctx.fillStyle = "#164a41";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6.5, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText("✓", cx - 4, cy + 3.5);
+    }
+    if (
+      this.view.layer === "fog" &&
+      isDir &&
+      !node.range &&
+      m.cell.depth <= 2 &&
+      w >= 55 &&
+      h >= 42
+    ) {
+      // Shelf lines mark actual directory boundaries over the shared weather.
+      // Draw in world coordinates so a partly off-screen folder gains no false edge.
+      ctx.strokeStyle = m.cell.depth === 1 ? "rgba(29,62,68,.78)" : "rgba(29,62,68,.52)";
+      ctx.lineWidth = m.cell.depth === 1 ? 2.5 : 1.5;
+      ctx.strokeRect(m.x + 1, m.y + 1, m.w - 2, m.h - 2);
+    }
     if (isDir && m.expanded) {
       const head = Math.min(h, m.y + m.cell.header * this.view.scale - y);
       if (head >= 13 && w > 36) {
         const primary = m.cell.depth === 1 && head >= 22;
         const font = primary
-          ? "600 15px 'Avenir Next',sans-serif"
+          ? "700 16px 'Avenir Next',sans-serif"
           : "600 12px 'Avenir Next',sans-serif";
         const count = territoryCount(node, this.view.historical);
         const width = this.measure(count, "10px Menlo,Consolas,monospace") + 12;
         const name = node.range ? node.name : `${node.name}/`;
         const nameWidth = Math.min(135, this.measure(name, font));
-        const countWidth = w >= Math.max(165, width + nameWidth + pad * 2) ? width : 0;
+        const countWidth =
+          w >= Math.max(165, width + nameWidth + pad * 2 + markerWidth) ? width : 0;
         const base = y + Math.min(primary ? 21 : 16, head - 3);
-        this.label(name, x, base, w - pad * 2 - countWidth, ink, font);
+        this.label(name, x, base, w - pad * 2 - countWidth - markerWidth, ink, font);
         if (countWidth)
           this.label(
             count,
@@ -108,9 +140,11 @@ export class MapLabels {
         ? `⊞ ${node.name}`
         : node.name
       : node.name + (isDir ? "/" : "");
-    const width = w - pad * 2;
+    const width = w - pad * 2 - markerWidth;
     const baseline = y + (major ? 30 : roomy ? 22 : Math.min(15, h * 0.75));
-    if (node.range && !node.name.endsWith("*") && h >= 40 && this.measure(title, font) > width) {
+    const wrappedRange =
+      node.range && !node.name.endsWith("*") && h >= 40 && this.measure(title, font) > width;
+    if (wrappedRange && node.range) {
       const [first, last] = rangeEndpoints(node.range.first, node.range.last);
       this.label(first, x, baseline, width, ink, font);
       this.label(`–${last}`, x, baseline + 14, width, ink, font);
@@ -152,19 +186,21 @@ export class MapLabels {
       );
       previewTop = 83;
     }
-    if (roomy && !(node.range && this.measure(title, font) > width && h < 85)) {
+    const countBaseline = major ? 48 : wrappedRange ? 53 : 39;
+    if (roomy && h >= countBaseline + 4) {
+      previewTop = Math.max(previewTop, countBaseline + 9);
       const countFont = "10px Menlo,Consolas,monospace";
       const count = territoryCount(node, this.view.historical);
       const parts = count.split(" · ");
-      if (parts.length === 2 && h >= 57 && this.measure(count, countFont) > width) {
-        this.label(parts[0] ?? "", x, y + (major ? 48 : 39), width, ink, countFont);
+      if (parts.length === 2 && h >= countBaseline + 18 && this.measure(count, countFont) > width) {
+        this.label(parts[0] ?? "", x, y + countBaseline, width, ink, countFont);
         previewTop += 14;
         this.label(
           this.measure(parts[1] ?? "", countFont) <= width
             ? (parts[1] ?? "")
             : `${number.format(node.files)} ${this.view.historical ? "now" : "mapped"}`,
           x,
-          y + 53,
+          y + countBaseline + 14,
           width,
           ink,
           countFont,
@@ -174,7 +210,7 @@ export class MapLabels {
           this.measure(count, countFont) <= width
             ? count
             : `${number.format(node.files)} ${this.view.historical ? "now" : "mapped"}`;
-        this.label(text, x, y + (major ? 48 : 39), width, ink, countFont);
+        this.label(text, x, y + countBaseline, width, ink, countFont);
       }
     }
     if (roomy && w >= 108 && h >= 80 && !m.expanded) {
@@ -193,11 +229,11 @@ export class MapLabels {
         const child = sample[i];
         if (!child) continue;
         const top = y + previewTop + i * 19;
-        const cx = x + 4;
+        const cx = left + pad + 4;
         const cw = Math.min(245, w - pad * 2 - 4);
         this.view.ctx.globalAlpha = 0.35;
         this.view.ctx.fillStyle = ink;
-        this.view.ctx.fillRect(x, top, cw, 0.65);
+        this.view.ctx.fillRect(left + pad, top, cw, 0.65);
         this.view.ctx.globalAlpha = 1;
         let text = child.name + (child.index === null ? "/" : "");
         if (
@@ -208,7 +244,7 @@ export class MapLabels {
         this.label(text, cx, top + 14, cw - 4, ink, "10px Menlo,Consolas,monospace");
         const cell = {
           node: child,
-          x: (x - this.view.x) / this.view.scale,
+          x: (left + pad - this.view.x) / this.view.scale,
           y: (top - this.view.y) / this.view.scale,
           w: cw / this.view.scale,
           h: 19 / this.view.scale,
@@ -218,7 +254,7 @@ export class MapLabels {
         };
         const entrance = {
           cell,
-          x,
+          x: left + pad,
           y: top,
           w: cw,
           h: 19,

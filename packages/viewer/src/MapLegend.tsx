@@ -25,11 +25,48 @@ function EvidenceSample({ score }: { score: number }) {
   );
 }
 
+export function MapScope({
+  counts,
+  layer,
+  locator,
+}: {
+  counts: Counts & { positive: number };
+  layer: Layer;
+  locator: string;
+}) {
+  const describe = layer === "fog" && counts.scored > 0;
+  return (
+    <div className="map-scope">
+      {locator ? (
+        <output className="proof-location">{locator}</output>
+      ) : (
+        <ScopeCounts
+          counts={counts}
+          label={
+            describe ? (
+              counts.positive === 0 ? (
+                <>
+                  <strong>No recorded evidence</strong> · 0/100 in all {num(counts.scored)} scored{" "}
+                  {counts.scored === 1 ? "file" : "files"}
+                </>
+              ) : (
+                <>
+                  <strong>Recorded evidence</strong> · {num(counts.positive)} of{" "}
+                  {num(counts.scored)} scored {counts.scored === 1 ? "file" : "files"}
+                </>
+              )
+            ) : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}
+
 export function MapLegend({
+  practiced,
   layer,
   hasMetric,
-  locator,
-  counts,
   treeDate,
   month,
   tests,
@@ -37,9 +74,8 @@ export function MapLegend({
   onHideTests,
 }: {
   layer: Layer;
+  practiced: boolean;
   hasMetric: boolean;
-  locator: string;
-  counts: Counts & { allZero: boolean };
   treeDate: number;
   month: number;
   tests: number;
@@ -50,7 +86,7 @@ export function MapLegend({
   return (
     <div className="map-caption">
       <div className="legend">
-        <span className="metric-title">{conventional?.[2] ?? "Evidence · one score per tile"}</span>
+        <span className="metric-title">{conventional?.[2] ?? "Evidence per file"}</span>
         {hasMetric &&
           (layer === "fog" ? (
             <span
@@ -73,24 +109,20 @@ export function MapLegend({
               <span>{conventional?.[1]}</span>
             </>
           ))}
+        {practiced && (
+          <span className="practice-key">
+            <i aria-hidden="true">✓</i> Practiced code
+          </span>
+        )}
         <span className="map-size-rule">Current tree · {formatDate(treeDate)} · Area = √lines</span>
         <span className="no-data">{month >= 0 ? "No additions yet" : "No data"}</span>
-      </div>
-      <div className="scope-caption">
-        {locator ? (
-          <output className="proof-location">{locator}</output>
-        ) : (
-          <ScopeCounts
-            counts={counts}
-            label={
-              layer === "fog" && counts.allZero && counts.scored > 0
-                ? `All ${num(counts.scored)} scored ${counts.scored === 1 ? "file is" : "files are"} at 0.`
-                : undefined
-            }
-          />
-        )}
         {tests > 0 && (
-          <button type="button" aria-pressed={hideTests} onClick={() => onHideTests(!hideTests)}>
+          <button
+            className="test-path-filter"
+            type="button"
+            aria-pressed={hideTests}
+            onClick={() => onHideTests(!hideTests)}
+          >
             {hideTests ? "Show test paths" : "Hide test paths"}
           </button>
         )}

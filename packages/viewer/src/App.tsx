@@ -9,10 +9,11 @@ import { ConnectionBar } from "./ConnectionBar";
 import { FileTable } from "./FileTable";
 import { evidencePoints } from "./facts";
 import { HistoryBar } from "./HistoryBar";
-import { MapLegend } from "./MapLegend";
+import { MapLegend, MapScope } from "./MapLegend";
 import { MapView } from "./MapView";
 import type { Layer } from "./map/colors";
 import { testPath } from "./map/layout";
+import { practiceIndex } from "./map/practice";
 import { enteredRanges, rangeKey } from "./map/ranges";
 import { useRoute } from "./map/route";
 import { useAtlasDirectory } from "./map/useAtlasDirectory";
@@ -100,6 +101,10 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     starters,
     proofsUnavailable,
   } = useProofs(bundleUrl, m.repo.head.sha);
+  const hasPractice = useMemo(
+    () => practiceIndex(files.path, verifiedByFile),
+    [files.path, verifiedByFile],
+  );
   const [located, setLocated] = useState<{ id: number; proof?: SymbolSpan } | null>(null);
   const { available, layer, calendar, month, model, counts, values } = useAtlasLayers(
     data,
@@ -172,7 +177,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     ? [
         `Outlined file · ${files.path[locatedFile.id]?.split("/").at(-1)}`,
         locatedFile.proof &&
-          `${locatedFile.proof.name} · verified L${locatedFile.proof.start}–${locatedFile.proof.end}`,
+          `Project test passed · ${locatedFile.proof.name} · practiced L${locatedFile.proof.start}–${locatedFile.proof.end}`,
         layer === "fog" &&
           locatedScore != null &&
           `${evidencePoints(locatedScore)}/100 file evidence`,
@@ -183,17 +188,17 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   const hasMetric = useMemo(() => values.some((v) => v !== null), [values]);
   const evidenceScope = useMemo(() => {
     let scored = 0,
-      allZero = true;
+      positive = 0;
     for (const i of scope.ids) {
       if ((files.lines[i] ?? 0) <= 0 || (files.flags[i] ?? 0) & 9) continue;
       const value = model.fog[i];
       if (value == null) continue;
       scored++;
-      if (value > 0) allZero = false;
+      if (value > 0) positive++;
     }
     return {
       scored,
-      allZero,
+      positive,
       mapped: scope.mapped,
       included: scope.ids.length,
       tracked: scope.total,
@@ -389,6 +394,9 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               }}
             />
           )}
+          {visibleView === "map" && (
+            <MapScope counts={evidenceScope} layer={layer} locator={locator} />
+          )}
           {visibleView === "map" ? (
             <MapView
               historical={month >= 0}
@@ -396,6 +404,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               files={files}
               selected={id}
               located={locatedFile?.id ?? null}
+              practiced={locatedFile?.proof ?? null}
+              hasPractice={hasPractice}
               connection={connection}
               values={values}
               layer={layer}
@@ -410,10 +420,11 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
                     }
                   : undefined
               }
-              onPick={(cell) => {
+              onPick={(cell, practice) => {
                 setLocated(null);
                 const n = cell.node;
-                if (n.index !== null) pickFile(n.index);
+                if (n.index !== null)
+                  pickFile(n.index, practice ? proofRanges.get(n.index)?.[0]?.first : 1);
                 else changeFolder(n.path, rangeKey([...ranges, ...enteredRanges(cell)]));
               }}
             />
@@ -436,10 +447,9 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           )}
           {visibleView === "map" && (
             <MapLegend
-              locator={locator}
+              practiced={layer === "fog" && hasPractice(mapFolder)}
               layer={layer}
               hasMetric={hasMetric}
-              counts={evidenceScope}
               treeDate={m.repo.head.committed_at}
               month={month}
               tests={scope.members ? 0 : scope.tests}
@@ -451,6 +461,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         {guide && !connectionsOpen && (
           <ReadingGuide
             starters={starters}
+            practiced={proofRanges}
             onPractice={(file, line, opener) => {
               practiceRequest.current = { file, line };
               pickFile(file, line, opener);
@@ -478,6 +489,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             data={data}
             files={files}
             score={model.fog[id] ?? null}
+            preferredKind={route.kind || undefined}
             consumePractice={consumePractice}
             verifiedRanges={proofRanges.get(id)}
             onLocate={(proof) => {
@@ -520,7 +532,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             structure={structure}
             structureLoading={indexing}
             onClose={close}
-            onLine={(line) => go({ line }, true)}
+            onLine={(line, replace = true) => go({ line }, replace)}
             onFile={pickFile}
           />
         )}

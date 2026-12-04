@@ -1,4 +1,5 @@
 import { memo } from "react";
+import type { SymbolSpan } from "./structure";
 
 const keywords = new Set(
   (
@@ -27,9 +28,15 @@ function tokenClass(token: string, python: boolean, rest: string) {
 export const SyntaxLine = memo(function SyntaxLine({
   text,
   language,
+  number,
+  names,
+  onPreview,
 }: {
   text: string;
   language: string;
+  number?: number;
+  names?: ReadonlyMap<string, SymbolSpan | null>;
+  onPreview?: (declaration: SymbolSpan, anchor: HTMLButtonElement) => void;
 }) {
   const line = text.replace(/\r$/u, "") || " ";
   if (
@@ -46,11 +53,31 @@ export const SyntaxLine = memo(function SyntaxLine({
     const kind = tokenClass(word, python, line.slice(at + word.length, at + word.length + 12));
     if (!kind) continue;
     if (end < at) spans.push(line.slice(end, at));
-    spans.push(
-      <span key={at} className={`syntax-${kind}`}>
-        {word}
-      </span>,
-    );
+    const declaration = kind === "call" && names?.get(word);
+    if (
+      declaration &&
+      declaration.start !== number &&
+      onPreview &&
+      !/(?:(?<!\.)\.|::)\s*$/u.test(line.slice(0, at))
+    ) {
+      spans.push(
+        <button
+          type="button"
+          key={at}
+          className="source-call"
+          title={`Preview local declaration at L${declaration.start}`}
+          aria-label={`Preview local declaration of ${word}`}
+          onClick={(e) => onPreview(declaration, e.currentTarget)}
+        >
+          {word}
+        </button>,
+      );
+    } else
+      spans.push(
+        <span key={at} className={`syntax-${kind}`}>
+          {word}
+        </span>,
+      );
     end = at + word.length;
   }
   spans.push(line.slice(end));

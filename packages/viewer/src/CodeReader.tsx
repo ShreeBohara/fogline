@@ -1,12 +1,15 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Bundle, Files } from "./bundle/data";
+import { type CallSelection, DeclarationPreview } from "./DeclarationPreview";
 import { FileStructure } from "./FileStructure";
 import { FunctionDrill } from "./FunctionDrill";
 import { evidencePoints, formatDate, num } from "./facts";
-import type { OutlineRoute } from "./map/route";
+import { practicedFunction } from "./map/practice";
+import type { ExerciseKind, OutlineRoute } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
 import { classes, evidenceLabels, originAt, readSource, type Source } from "./source";
 import type { Structure, SymbolSpan } from "./structure";
+import type { PracticeRange } from "./useProofs";
 
 const ROW = 20;
 const WRAPPED_PAGE = 120;
@@ -42,6 +45,7 @@ export function CodeReader({
   onOutline,
   score,
   verifiedRanges,
+  preferredKind,
   consumePractice,
   onLocate,
   colour,
@@ -67,14 +71,15 @@ export function CodeReader({
   outline: OutlineRoute;
   onOutline: (patch: Partial<OutlineRoute>, replace?: boolean) => void;
   score: number | null;
+  preferredKind?: ExerciseKind;
   consumePractice: (id: number, line: number) => boolean;
-  verifiedRanges?: { first: number; last: number }[];
+  verifiedRanges?: PracticeRange[];
   onLocate: (proof?: SymbolSpan) => void;
   colour: "origin" | "author";
   wrap: boolean;
   setWrap: (wrap: boolean) => void;
   setColour: (colour: "origin" | "author") => void;
-  onLine: (n: number) => void;
+  onLine: (n: number, replace?: boolean) => void;
   onFile: (id: number) => void;
   onMap: (direction: "imports" | "incoming", target: number) => void;
   onClose: () => void;
@@ -188,6 +193,16 @@ export function CodeReader({
       requestedFocus.current = null;
     }
   }, [code, panel, selected, start, stop]);
+  const [call, setCall] = useState<CallSelection | null>(null);
+  const names = useMemo(() => {
+    const known = new Map<string, SymbolSpan | null>();
+    for (const entry of structure?.byFile.get(id)?.symbols ?? []) {
+      // This is a same-file name lookup. Ambiguous names and qualified calls
+      // have no single local declaration to preview.
+      known.set(entry.name, !known.has(entry.name) && entry.kind === "function" ? entry : null);
+    }
+    return known;
+  }, [structure, id]);
   const declarations = useMemo(() => {
     const starts = new Map<number, SymbolSpan>();
     for (const s of structure?.byFile.get(id)?.symbols ?? []) {
@@ -207,12 +222,6 @@ export function CodeReader({
     }
     return body;
   }, [declarations, selected]);
-  const isVerified = (span: SymbolSpan | undefined) =>
-    !!span &&
-    (verifiedRanges ?? []).reduce(
-      (end, r) => (r.first <= end + 1 ? Math.max(end, r.last) : end),
-      span.start - 1,
-    ) >= span.end;
   const retreat = useRef({ amount: 0, last: 0 });
   function wheelBack(event: React.WheelEvent<HTMLElement>) {
     // Source keeps normal document scrolling. The title is a stable place
@@ -232,6 +241,20 @@ export function CodeReader({
   const origin = code ? originAt(code.ranges, selected) : undefined;
   return (
     <aside className="reader" aria-label="File details">
+      {call && code && panel === "code" && call.anchor.isConnected && (
+        <DeclarationPreview
+          selection={call}
+          lines={code.lines}
+          language={language}
+          onClose={() => setCall(null)}
+          onOpen={() => {
+            setCall(null);
+            onLine(call.from);
+            requestedFocus.current = call.declaration.start;
+            onLine(call.declaration.start, false);
+          }}
+        />
+      )}
       <header
         className="reader-title"
         onWheel={wheelBack}
@@ -380,6 +403,7 @@ export function CodeReader({
                     const n = start + k + 1;
                     const r = originAt(code.ranges, n);
                     const declaration = declarations.get(n);
+                    const practiced = verifiedRanges?.some((r) => r.first <= n && r.last >= n);
                     const author = r?.author ? `Author ${r.author}` : "Author unavailable";
                     const label = colour === "author" ? author : classes[r?.class ?? "unknown"];
                     return (
@@ -387,9 +411,7 @@ export function CodeReader({
                         className={`code-row origin-${r?.class ?? "unknown"}`}
                         key={n}
                         data-active={n === selected}
-                        data-verified={
-                          verifiedRanges?.some((r) => r.first <= n && r.last >= n) || undefined
-                        }
+                        data-practiced={practiced || undefined}
                         style={{
                           height: wrap ? undefined : ROW,
                           ...(colour === "author" && authorColour(r?.author)),
@@ -398,19 +420,27 @@ export function CodeReader({
                         <button
                           type="button"
                           tabIndex={-1}
-                          aria-label={`Line ${n}, ${label}`}
+                          aria-label={`Line ${n}, ${label}${practiced ? ", practiced source range" : ""}`}
                           aria-current={n === selected ? "location" : undefined}
                           aria-describedby={`source-line-${n}`}
                           onClick={(event) => {
                             event.currentTarget.focus({ preventScroll: true });
                             onLine(n);
                           }}
-                          title={`Line ${n} · ${label} · ${r?.commit.slice(0, 8) ?? "No history"}`}
+                          title={`Line ${n} · ${label} · ${r?.commit.slice(0, 8) ?? "No history"}${practiced ? " · Practiced source range" : ""}`}
                         >
                           {n}
                         </button>
                         <code id={`source-line-${n}`}>
-                          <SyntaxLine text={s} language={language} />
+                          <SyntaxLine
+                            text={s}
+                            language={language}
+                            names={names}
+                            number={n}
+                            onPreview={(declaration, anchor) =>
+                              setCall({ declaration, from: n, anchor })
+                            }
+                          />
                         </code>
                         {declaration && declaration !== symbol && (
                           <span className="line-drill">
@@ -421,7 +451,7 @@ export function CodeReader({
                               symbol={declaration}
                               sourceLines={code.lines}
                               language={language}
-                              verified={isVerified(declaration)}
+                              verified={practicedFunction(verifiedRanges, declaration)}
                               onShowMap={() => onLocate(declaration)}
                             />
                           </span>
@@ -462,6 +492,7 @@ export function CodeReader({
               </nav>
             )}
             <FunctionDrill
+              preferredKind={preferredKind}
               consumePractice={consumePractice}
               bundleUrl={bundleUrl}
               id={id}
@@ -469,7 +500,7 @@ export function CodeReader({
               symbol={symbol}
               sourceLines={code.lines}
               language={language}
-              verified={isVerified(symbol)}
+              verified={practicedFunction(verifiedRanges, symbol)}
               onShowMap={() => onLocate(symbol)}
             />
             <footer className="origin-detail">
@@ -527,8 +558,38 @@ export function CodeReader({
           <p>
             {score === null
               ? "No score is available for this file."
-              : "Passing a project test verifies the lines in that exercise. Recorded human authorship gives partial credit to its lines. A separate reviewer’s trailer gives weaker evidence that fades with age. Unsigned edits contribute zero."}
+              : "A passing project test records one behavior. The score credits the practiced function’s share of this file. Recorded human authorship contributes partial credit. Independent review credit fades with age. Unsigned edits contribute zero."}
           </p>
+          {!!verifiedRanges?.length && (
+            <section className="practice-receipts" aria-label="Local practice history">
+              <h3>Project tests passed</h3>
+              <ul>
+                {verifiedRanges.map((entry) => (
+                  <li key={JSON.stringify([entry.first, entry.last, entry.test, entry.selector])}>
+                    <strong>
+                      {entry.symbol && <code>{entry.symbol} · </code>}Practiced L{entry.first}–
+                      {entry.last}
+                    </strong>
+                    {entry.test && (
+                      <p>
+                        <code>
+                          {entry.test}
+                          {entry.testLine ? `:${entry.testLine}` : ""}
+                        </code>
+                      </p>
+                    )}
+                    {entry.selector && <p>{entry.selector}</p>}
+                    {entry.assertion && (
+                      <figure>
+                        <figcaption>Passing assertion</figcaption>
+                        <pre>{entry.assertion}</pre>
+                      </figure>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <dl className="facts">
             {[
               [

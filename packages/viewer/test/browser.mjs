@@ -98,7 +98,8 @@ function scenario(name) {
   if (name === "many-authors") return manyAuthorsScenario(scenario("long"));
   if (name === "endpoint-connection") return endpointScenario(scenario("atlas"));
   if (name === "many-imports") return manyImportsScenario(denseScenario(canonical[0]));
-  if (name === "dense") return denseScenario(canonical[0]);
+  if (name === "dense" || name === "narrow-range")
+    return denseScenario(canonical[0], name === "narrow-range");
   const modern = [
     "atlas",
     "fog-journey",
@@ -172,6 +173,11 @@ function scenario(name) {
     manifest.totals.lines = files.lines.reduce((a, b) => a + b, 0);
   }
   if (name === "fog-journey") {
+    for (const region of timeline.regions) {
+      region.review_at = null;
+      region.edit_at = null;
+      region.human_lines = 0;
+    }
     files.flags.fill(2, 2);
     files.flags[0] = 0;
     files.flags[1] = 0;

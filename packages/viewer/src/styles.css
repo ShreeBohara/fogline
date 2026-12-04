@@ -1372,8 +1372,11 @@
   }
 }
 
-.fogline .map-pane.with-connection {
+.fogline .map-pane:has(.map-scope) {
   grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.fogline .map-pane.with-connection {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 .fogline .connection-bar {
   display: flex;
@@ -1539,6 +1542,11 @@
     border-top: 1px solid var(--rule);
     border-radius: 0;
     box-shadow: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .fogline .map-stage:has(.weather-control) .map-controls:has(.range-focus) {
+      padding-inline-end: 98px;
+    }
   }
   .fogline .range-map .range-focus {
     margin-left: auto;
@@ -1899,7 +1907,7 @@
 .fogline .syntax-call {
   color: light-dark(#215f75, #9ecfe4);
 }
-.fogline .code-row[data-verified="true"] > button {
+.fogline .code-row[data-practiced="true"] > button {
   color: var(--accent);
   box-shadow: inset 2px 0 0 var(--accent);
   font-weight: 700;
@@ -1975,12 +1983,11 @@
     sans-serif;
 }
 .fogline .map-caption {
-  min-height: 54px;
+  min-height: 34px;
   padding: 6px 1px;
 }
 .fogline .evidence-samples,
-.fogline .evidence-sample,
-.fogline .scope-caption {
+.fogline .evidence-sample {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1997,15 +2004,23 @@
   border: 1px solid var(--rule);
   border-radius: 2px;
 }
-.fogline .scope-caption {
+.fogline .map-scope {
   display: flex;
-  justify-content: space-between;
-  min-height: 18px;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 11px;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 2px 5px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.25;
 }
-.fogline .scope-caption button {
+.fogline .map-scope strong {
+  color: var(--accent);
+}
+.fogline .map-scope .scope-counts > div {
+  top: calc(100% + 5px);
+  bottom: auto;
+}
+.fogline .test-path-filter {
   margin-left: auto;
   padding: 2px 0 2px 8px;
   color: var(--accent);
@@ -2017,13 +2032,13 @@
 }
 @media (max-width: 620px) {
   .fogline .map-caption {
-    min-height: 70px;
+    min-height: 56px;
     padding: 5px 0;
   }
   .fogline .legend .metric-title {
     flex-basis: auto;
   }
-  .fogline .scope-caption button {
+  .fogline .test-path-filter {
     padding-block: 5px;
   }
 }
@@ -2135,8 +2150,10 @@
     min-height: 34px;
     padding: 3px 0;
   }
-  .fogline .scope-caption:empty {
-    display: none;
+  .fogline .map-scope {
+    font-size: 11px;
+    min-height: 18px;
+    padding-block: 1px 3px;
   }
   .fogline .history-bar .timeline {
     padding-block: 1px 10px;
@@ -2220,15 +2237,10 @@
   }
   .fogline .map-caption .map-size-rule {
     order: 6;
-    flex-basis: 100%;
+    flex-basis: auto;
   }
-  .fogline .map-caption .scope-counts {
-    flex: 1;
-  }
-  .fogline .map-caption .scope-counts > summary {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .fogline .test-path-filter {
+    order: 7;
   }
 }
 @media (max-width: 620px) and (max-height: 650px) {
@@ -2241,4 +2253,59 @@
   .fogline .map-heading {
     padding-block: 3px;
   }
+}
+
+@media (max-width: 400px) and (prefers-reduced-motion: no-preference) {
+  .fogline .map-stage:has(.weather-control) .map-controls:has(.range-focus) {
+    padding-inline-end: 48px;
+  }
+  .fogline .map-stage:has(.range-focus) .weather-control {
+    width: 44px;
+    font-size: 15px;
+  }
+  .fogline .map-stage:has(.range-focus) .weather-action {
+    display: none;
+  }
+}
+
+.fogline .practice-receipts ul {
+  padding: 0;
+  list-style: none;
+}
+.fogline .practice-receipts li {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--wash);
+  overflow-wrap: anywhere;
+}
+.fogline .practice-receipts li p,
+.fogline .practice-receipts figure {
+  margin: 4px 0 0;
+}
+.fogline .practice-receipts figcaption {
+  font-size: 11px;
+  color: var(--muted);
+}
+.fogline .practice-receipts pre {
+  margin: 2px 0 0;
+  font: 11px / 1.4 var(--mono);
+  white-space: pre-wrap;
+}
+
+.fogline .practice-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+}
+.fogline .practice-key i {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: white;
+  background: #164a41;
+  font: bold 10px / 1 sans-serif;
 }
