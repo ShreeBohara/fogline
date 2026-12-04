@@ -1,0 +1,316 @@
+{
+  "revision": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+  "image_ids": {
+    "original": "sha256:e215d4612aae0b12111c31810fdfbbdc284ea77ed1a2f6968b10d104ff57f598",
+    "dom": "sha256:471d91ab236e71e97301f8816d38ba5d24ae294fd834d4e747ade9b72dd9a5e1",
+    "dom_initial": "sha256:be5c43e61e792560bcb8fd5b1e7cbd2982c6b6fda5f7770cdce10440a175cb45",
+    "lesson": "sha256:4c69de78c6341f349cd80584716343edb340455ec045998869db12da07af04fa"
+  },
+  "inspect_size_bytes": {
+    "original": 140478288,
+    "dom": 166271645,
+    "lesson": 196624528
+  },
+  "cli": [
+    {
+      "file": "ChallengeView.tsx",
+      "line": 206,
+      "issued": false,
+      "message": "The test could not distinguish a control answer for this function."
+    },
+    {
+      "file": "ChallengeView.tsx",
+      "line": 213,
+      "issued": false,
+      "message": "This test did not demonstrate that it exercises the selected function."
+    },
+    {
+      "file": "ChallengeView.tsx",
+      "line": 400,
+      "issued": false,
+      "message": "This test did not demonstrate that it exercises the selected function."
+    },
+    {
+      "file": "ChallengeView.tsx",
+      "line": 305,
+      "issued": false,
+      "message": "This test did not demonstrate that it exercises the selected function."
+    },
+    {
+      "file": "lesson-view.tsx",
+      "line": 183,
+      "issued": false,
+      "message": "This test did not demonstrate that it exercises the selected function."
+    }
+  ],
+  "framework_runs": [
+    {
+      "group": "project baseline and target probes",
+      "file": "ChallengeView.test.tsx",
+      "edit": "baseline",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "ChallengeView.test.tsx",
+      "edit": "BugHuntChallenge",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "failed",
+        "passed": 0,
+        "failed": 1,
+        "probe": true,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "ChallengeView.test.tsx",
+      "edit": "handleSubmit",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "failed",
+        "passed": 0,
+        "failed": 1,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "ChallengeView.test.tsx",
+      "edit": "FillBlankChallenge",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "ChallengeView.test.tsx",
+      "edit": "CodeTraceChallenge",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "lesson-view.test.tsx",
+      "edit": "baseline",
+      "selector": "^LessonView renders lesson title and content$",
+      "outcome": {
+        "outcome": "unavailable",
+        "reason": "The project test failed during collection or setup."
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "lesson-view.test.tsx",
+      "edit": "handleRegenerate",
+      "selector": "^LessonView renders lesson title and content$",
+      "outcome": {
+        "outcome": "unavailable",
+        "reason": "The project test failed during collection or setup."
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "lesson-view.test.tsx",
+      "edit": "baseline",
+      "selector": "^LessonView loads and displays file content$",
+      "outcome": {
+        "outcome": "unavailable",
+        "reason": "The project test failed during collection or setup."
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "lesson-view.test.tsx",
+      "edit": "handleRegenerate",
+      "selector": "^LessonView loads and displays file content$",
+      "outcome": {
+        "outcome": "unavailable",
+        "reason": "The project test failed during collection or setup."
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "lesson-view.test.tsx",
+      "edit": "baseline",
+      "selector": "^LessonView handles quiz generation$",
+      "outcome": {
+        "outcome": "unavailable",
+        "reason": "The project test failed during collection or setup."
+      }
+    },
+    {
+      "group": "project baseline and target probes",
+      "file": "lesson-view.test.tsx",
+      "edit": "handleRegenerate",
+      "selector": "^LessonView handles quiz generation$",
+      "outcome": {
+        "outcome": "unavailable",
+        "reason": "The project test failed during collection or setup."
+      }
+    },
+    {
+      "group": "manual behavior controls",
+      "file": "ChallengeView.test.tsx",
+      "edit": "baseline",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "manual behavior controls",
+      "file": "ChallengeView.test.tsx",
+      "edit": "BugHuntChallenge off-by-one",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "failed",
+        "passed": 0,
+        "failed": 1,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "manual behavior controls",
+      "file": "ChallengeView.test.tsx",
+      "edit": "restored",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "manual behavior controls",
+      "file": "ChallengeView.test.tsx",
+      "edit": "handleSubmit off-by-one",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "failed",
+        "passed": 0,
+        "failed": 1,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "manual behavior controls",
+      "file": "ChallengeView.test.tsx",
+      "edit": "restored",
+      "selector": "^ChallengeView validates bug hunt answers through backend API$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "fb381b44ea2ac67d55133a0ab2d36178006848a89de2c4208e2de5df4876840a"
+      }
+    },
+    {
+      "group": "lesson baseline and target probes with Mermaid",
+      "file": "lesson-view.test.tsx",
+      "edit": "baseline",
+      "selector": "^LessonView renders lesson title and content$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "bc88ef5b26134dd64c129199d99e9cd459c2cfbe1a5aab5d41fa58ea65335c4e"
+      }
+    },
+    {
+      "group": "lesson baseline and target probes with Mermaid",
+      "file": "lesson-view.test.tsx",
+      "edit": "handleRegenerate",
+      "selector": "^LessonView renders lesson title and content$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "bc88ef5b26134dd64c129199d99e9cd459c2cfbe1a5aab5d41fa58ea65335c4e"
+      }
+    },
+    {
+      "group": "lesson baseline and target probes with Mermaid",
+      "file": "lesson-view.test.tsx",
+      "edit": "baseline",
+      "selector": "^LessonView loads and displays file content$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "cf725364194343473adaa1ff6c92a22046d66f518751e9820d824e1fbae7eccc"
+      }
+    },
+    {
+      "group": "lesson baseline and target probes with Mermaid",
+      "file": "lesson-view.test.tsx",
+      "edit": "handleRegenerate",
+      "selector": "^LessonView loads and displays file content$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "cf725364194343473adaa1ff6c92a22046d66f518751e9820d824e1fbae7eccc"
+      }
+    },
+    {
+      "group": "lesson baseline and target probes with Mermaid",
+      "file": "lesson-view.test.tsx",
+      "edit": "baseline",
+      "selector": "^LessonView handles quiz generation$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "395220f3029771127a78b2e5326204e50a7c85c1f9dd12631f702311475e0131"
+      }
+    },
+    {
+      "group": "lesson baseline and target probes with Mermaid",
+      "file": "lesson-view.test.tsx",
+      "edit": "handleRegenerate",
+      "selector": "^LessonView handles quiz generation$",
+      "outcome": {
+        "outcome": "passed",
+        "passed": 1,
+        "failed": 0,
+        "probe": false,
+        "case": "395220f3029771127a78b2e5326204e50a7c85c1f9dd12631f702311475e0131"
+      }
+    }
+  ]
+}

@@ -45,3 +45,13 @@ node packages/viewer/test/browser.mjs tests/contract/f2 target/living-fog-browse
 ```
 
 Add `--reduced-motion` for the still-field comparison.
+
+## Reader and guide follow-up
+
+The build with the passive fallback link and named callable was measured across nine more fresh sessions using the same 50,000-file fixture. All camera operations passed the draw-rate and frame-interval checks in every browser by the same median criteria.
+
+| Browser | Launch to browser ready (s) | Bundle to paint (ms) | Pan draws/s | Zoom draws/s | Sweep draws/s | Largest median p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| [Chromium](callable-reader-chromium.json) | 13.03 | 175.2 | 60.0 | 60.0 | 59.3 | 17.8 |
+| [Firefox](callable-reader-firefox.json) | 9.68 | 145.0 | 120.0 | 119.6 | 101.9 | 16.0 |
+| [WebKit](callable-reader-webkit.json) | 9.61 | 125.0 | 60.0 | 60.0 | 59.3 | 18.0 |
