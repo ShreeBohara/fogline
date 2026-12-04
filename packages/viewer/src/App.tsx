@@ -7,11 +7,11 @@ import { useMapIndices } from "./bundle/useMapIndices";
 import { CodeReader } from "./CodeReader";
 import { ConnectionBar } from "./ConnectionBar";
 import { FileTable } from "./FileTable";
-import { evidencePoints } from "./facts";
+import { evidencePoints, quantity } from "./facts";
 import { HistoryBar } from "./HistoryBar";
 import { MapLegend, MapScope } from "./MapLegend";
 import { MapView } from "./MapView";
-import type { Layer } from "./map/colors";
+import { type Layer, metricSummary } from "./map/colors";
 import { testPath } from "./map/layout";
 import { practiceIndex } from "./map/practice";
 import { enteredRanges, rangeKey } from "./map/ranges";
@@ -178,9 +178,10 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         `Outlined file · ${files.path[locatedFile.id]?.split("/").at(-1)}`,
         locatedFile.proof &&
           `Project test passed · ${locatedFile.proof.name} · practiced L${locatedFile.proof.start}–${locatedFile.proof.end}`,
-        layer === "fog" &&
-          locatedScore != null &&
-          `${evidencePoints(locatedScore)}/100 file evidence`,
+        layer === "fog" && locatedScore != null
+          ? `${evidencePoints(locatedScore)}/100 file evidence`
+          : metricSummary(layer, values[locatedFile.id]),
+        layer === "churn" && quantity(files.commits[locatedFile.id] ?? 0, "changing commit"),
       ]
         .filter(Boolean)
         .join(" · ")

@@ -1,6 +1,6 @@
 import { evidencePoints } from "../facts";
 import type { SymbolSpan } from "../structure";
-import { type Layer, missingColor, ramps } from "./colors";
+import { type Layer, metricSummary, missingColor, ramps } from "./colors";
 import { type Connection, drawConnection } from "./connections";
 import { Fog } from "./fog";
 import { LabelCache, MapLabels, type Mark } from "./labels";
@@ -8,20 +8,10 @@ import { type Cell, divide, mapChildren, type Node, rootCell, territoryCount } f
 import { WebGLFills } from "./webgl";
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-const number = new Intl.NumberFormat("en-US");
 export type KeyboardTarget = { cell: Cell; x: number; y: number; w: number; h: number };
 export type { Connection } from "./connections";
 
 type Signal = { sum: number; weight: number };
-const captions: Record<Layer, string> = {
-  fog: "estimated evidence",
-  risk: "relative risk",
-  churn: "churn intensity",
-  ownership: "ownership concentration",
-  surviving: "agent-attributed surviving share",
-  share: "estimated agent-attributed additions",
-};
-
 /** Lazily descend the directory tree only where the children will be visible.
  * Picking, labels and both fill backends use that same set of marks. */
 export class CanvasMap {
@@ -234,16 +224,7 @@ export class CanvasMap {
   }
   summary(n: Node) {
     const s = this.signal(n);
-    const prefix = n.index === null ? "Area-weighted " : "";
-    const label = prefix + captions[this.layer];
-    if (!s.weight) return "No data";
-    const percent =
-      this.layer === "fog"
-        ? evidencePoints(s.sum / s.weight)
-        : number.format(Math.round((100 * s.sum) / s.weight));
-    return this.layer === "fog" || this.layer === "risk" || this.layer === "churn"
-      ? `${label} ${percent}/100`
-      : `${label} ${percent}%`;
+    return metricSummary(this.layer, s.weight ? s.sum / s.weight : null, n.index === null);
   }
   private resize() {
     const r = this.canvas.getBoundingClientRect();
@@ -558,7 +539,7 @@ export class CanvasMap {
                 ? `Practiced ${range}`
                 : points !== null
                   ? `${points}/100 file evidence`
-                  : "Selected file";
+                  : metricSummary(this.layer, this.values[this.selected]);
             const detail = range && points !== null ? `${points}/100 file evidence` : "";
             const font = "600 11px Menlo,Consolas,monospace";
             const plate = Math.min(

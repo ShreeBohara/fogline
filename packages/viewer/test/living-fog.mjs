@@ -12,6 +12,12 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
     const summary = page.locator(".map-scope summary");
     await summary.getByText("No recorded evidence").waitFor();
     assert.match(await summary.innerText(), /0\/100 in all [\d,]+ scored files/);
+    await summary.click();
+    const meaning = page.locator(".map-scope details[open]");
+    await meaning.getByText("How to add evidence").waitFor();
+    assert.match(await meaning.innerText(), /Practice this function/);
+    assert.match(await meaning.innerText(), /human authorship.*review trailer/);
+    await summary.click();
     const line = await summary.boundingBox();
     const area = await page.locator(".map-interaction").boundingBox();
     assert(
@@ -158,5 +164,28 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
     "1×",
     "a short folder retains its neighboring files",
   );
+  for (const [value, name] of [
+    ["risk", "relative risk"],
+    ["churn", "churn intensity"],
+  ]) {
+    await page.getByRole("combobox", { name: "Map layer" }).selectOption(value);
+    const location = page.locator(".proof-location");
+    assert.match(await location.innerText(), new RegExp(name + " [0-9]+/100"));
+    if (value === "churn") assert.match(await location.innerText(), /changing commit/);
+    const area = await page.locator(".map-interaction").boundingBox();
+    const point = { x: area.x + area.width * 0.3, y: area.y + area.height * 0.55 };
+    await page.touchscreen.tap(point.x, point.y);
+    const tip = page.getByRole("tooltip");
+    await tip.waitFor();
+    await page.locator(".map-key-ring").waitFor();
+    assert.match(await tip.innerText(), new RegExp(name + " [0-9]+/100"));
+    assert.match(await tip.innerText(), /Tap again to open/);
+    const file = await tip.locator("strong").innerText();
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator(".reader-title").waitFor();
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("file"), file);
+    await page.getByRole("button", { name: "Locate on map" }).click();
+    await location.waitFor();
+  }
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
 }

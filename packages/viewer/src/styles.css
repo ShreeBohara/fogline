@@ -1932,6 +1932,9 @@
   display: none;
 }
 @media (max-width: 620px) {
+  .fogline .map-stage {
+    --map-control-row: 46px;
+  }
   .fogline .map-stage canvas {
     height: calc(100% - 46px);
   }
@@ -2189,6 +2192,15 @@
   background: var(--paper);
   color: var(--ink);
   font-size: 12px;
+}
+.fogline .scope-counts > div {
+  max-height: min(62vh, 400px);
+  overflow-y: auto;
+}
+.fogline .scope-counts section {
+  margin-bottom: 7px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--rule);
 }
 .fogline .scope-counts p {
   margin: 5px 0 0;

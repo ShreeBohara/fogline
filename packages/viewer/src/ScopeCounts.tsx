@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
 import { num, quantity } from "./facts";
 export type Counts = { scored: number; mapped: number; included: number; tracked: number };
-export function ScopeCounts({ counts, label }: { counts: Counts; label?: ReactNode }) {
+export function ScopeCounts({
+  counts,
+  label,
+  zero = false,
+}: {
+  counts: Counts;
+  label?: ReactNode;
+  zero?: boolean;
+}) {
   const { scored, mapped, included, tracked } = counts;
   return (
     <details className="scope-counts">
@@ -9,6 +17,19 @@ export function ScopeCounts({ counts, label }: { counts: Counts; label?: ReactNo
         {label ?? `${num(scored)} scored · ${num(included)} included · ${num(tracked)} tracked`}
       </summary>
       <div>
+        {zero && (
+          <section>
+            <strong>How to add evidence</strong>
+            <p>
+              Open a function in a local map and choose <b>Practice this function</b>. A passing
+              project test credits its practiced source range.
+            </p>
+            <p>
+              Explicit human authorship and an independent review trailer also contribute to a
+              file’s score.
+            </p>
+          </section>
+        )}
         <strong>Files in the current tree</strong>
         <p>
           Of {quantity(tracked, "tracked path")} here, the active filters include {num(included)} in

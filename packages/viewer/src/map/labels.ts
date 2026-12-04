@@ -67,6 +67,18 @@ export class MapLabels {
     const y = Math.max(0, m.y);
     const w = Math.min(this.view.w, m.x + m.w) - left;
     const h = Math.min(this.view.h, m.y + m.h) - y;
+    if (this.view.layer === "fog" && (!isDir || node.range) && w >= 8 && h >= 8) {
+      // Draw the shared edge above the mist so equally scored neighbors remain separate.
+      const right = Math.round(m.x + m.w) - 0.5,
+        bottom = Math.round(m.y + m.h) - 0.5;
+      ctx.strokeStyle = "rgba(30,59,64,.43)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(right, m.y);
+      ctx.lineTo(right, bottom);
+      ctx.lineTo(m.x, bottom);
+      ctx.stroke();
+    }
     const pad = w >= 110 ? 8 : 4;
     const practiced =
       this.view.layer === "fog" && this.view.hasPractice(node) && w >= 15 && h >= 15;

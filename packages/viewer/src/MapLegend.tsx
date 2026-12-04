@@ -42,6 +42,7 @@ export function MapScope({
       ) : (
         <ScopeCounts
           counts={counts}
+          zero={describe && counts.positive === 0}
           label={
             describe ? (
               counts.positive === 0 ? (

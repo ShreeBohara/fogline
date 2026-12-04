@@ -53,6 +53,7 @@ export function MapView({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
+  const inspectedTouch = useRef<Cell | null>(null);
   const callback = useRef(onCamera);
   callback.current = onCamera;
   const released = useRef<Cell | null>(null);
@@ -234,9 +235,12 @@ export function MapView({
     map.current?.restore(camera);
     setMagnification(Number(camera.split(",")[0]) || 1);
     setHover(null);
+    inspectedTouch.current = null;
   }, [root, camera]);
   useLayoutEffect(() => {
     map.current?.setMetric(layer, values, historical);
+    inspectedTouch.current = null;
+    setHover(null);
   }, [layer, values, historical]);
   useLayoutEffect(() => map.current?.setPractice(hasPractice), [hasPractice]);
   useEffect(
@@ -280,6 +284,11 @@ export function MapView({
     else descend(cell, false, practice);
   }
   const index = hover?.node.index;
+  const touchCell = inspectedTouch.current;
+  const touchBounds =
+    touchCell && hover?.touch && touchCell.node === hover.node
+      ? map.current?.bounds(touchCell)
+      : null;
   return (
     <div
       className={root.range ? "map-stage range-map" : "map-stage"}
@@ -350,8 +359,10 @@ export function MapView({
               const x = e.clientX - b.left,
                 y = e.clientY - b.top;
               hold.current = setTimeout(() => {
-                const node = map.current?.pick(x, y)?.node;
-                if (node) {
+                const cell = map.current?.pick(x, y);
+                if (cell) {
+                  const node = cell.node;
+                  if (layer === "risk" || layer === "churn") inspectedTouch.current = cell;
                   held.current = true;
                   activatedSequence.current = false;
                   setHover({ node, x, y, touch: true });
@@ -427,7 +438,22 @@ export function MapView({
           // Pointer events retain subpixel coordinates. A native click may
           // round across a one-pixel gutter onto a different file or folder.
           const b = e.currentTarget.getBoundingClientRect();
-          released.current = map.current?.pick(e.clientX - b.left, e.clientY - b.top) ?? null;
+          const x = e.clientX - b.left,
+            y = e.clientY - b.top;
+          const cell = map.current?.pick(x, y) ?? null;
+          if (
+            e.pointerType === "touch" &&
+            cell &&
+            (layer === "risk" || layer === "churn") &&
+            !connection &&
+            inspectedTouch.current?.node !== cell.node
+          ) {
+            inspectedTouch.current = cell;
+            setHover({ node: cell.node, x, y, touch: true });
+            return;
+          }
+          inspectedTouch.current = null;
+          released.current = cell;
         }}
         onClick={(e) => {
           // The first click can replace every cell beneath the pointer. Its
@@ -446,6 +472,18 @@ export function MapView({
           );
         }}
       />
+      {touchBounds && (
+        <span
+          aria-hidden="true"
+          className="map-key-ring"
+          style={{
+            left: touchBounds.x,
+            top: touchBounds.y,
+            width: touchBounds.w,
+            height: touchBounds.h,
+          }}
+        />
+      )}
       {keyboardTarget && (
         <>
           <span
@@ -463,7 +501,7 @@ export function MapView({
             role="status"
             style={
               keyboardTarget.y < (canvas.current?.clientHeight ?? 0) / 2
-                ? { bottom: 8 }
+                ? { bottom: "calc(var(--map-control-row, 0px) + 8px)" }
                 : { top: 8 }
             }
           >
@@ -477,6 +515,7 @@ export function MapView({
             {layer === "fog" && hasPractice(keyboardTarget.cell.node) && (
               <span>Contains practiced code</span>
             )}
+            <span>{map.current?.summary(keyboardTarget.cell.node)}</span>
             <span aria-hidden="true">Arrow keys to browse · Enter to open</span>
           </div>
         </>
@@ -501,7 +540,7 @@ export function MapView({
               ? {
                   left: 8,
                   ...(hover.y < (canvas.current?.clientHeight ?? 0) / 2
-                    ? { bottom: 8 }
+                    ? { bottom: "calc(var(--map-control-row, 0px) + 8px)" }
                     : { top: 8 }),
                 }
               : { left: hover.x, top: hover.y }
@@ -519,6 +558,9 @@ export function MapView({
               : `${num(files.lines[index] ?? 0)} ${files.lines[index] === 1 ? "line" : "lines"} · ${num(files.commits[index] ?? 0)} ${files.commits[index] === 1 ? "commit" : "commits"}`}
           </span>
           <span>{map.current?.summary(hover.node)}</span>
+          {hover.touch && inspectedTouch.current?.node === hover.node && (
+            <span>Tap again to open</span>
+          )}
         </div>
       )}
       {layer === "fog" && !connection && (

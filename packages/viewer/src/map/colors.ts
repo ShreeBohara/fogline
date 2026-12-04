@@ -1,3 +1,4 @@
+import { evidencePoints } from "../facts";
 export type Layer = "fog" | "risk" | "ownership" | "surviving" | "share" | "churn";
 
 const shareRamp = ["#e7edcf", "#c3dca9", "#8dbb91", "#589a85", "#327779", "#195a69", "#123c51"];
@@ -34,4 +35,20 @@ export function fileLabelColor(fill: string): string {
   // Prefer the map's ink when it meets the 4.5:1 requirement for small text.
   if (background / (inkLuminance + 0.05) >= 4.5) return ink;
   return 1.05 / background >= background / 0.05 ? "#ffffff" : "#000000";
+}
+
+const captions: Record<Layer, string> = {
+  fog: "estimated evidence",
+  risk: "relative risk",
+  churn: "churn intensity",
+  ownership: "ownership concentration",
+  surviving: "agent-attributed surviving share",
+  share: "estimated agent-attributed additions",
+};
+
+export function metricSummary(layer: Layer, value?: number | null, folder = false) {
+  if (value == null) return "No data";
+  const units = layer === "fog" || layer === "risk" || layer === "churn" ? "/100" : "%";
+  const points = layer === "fog" ? evidencePoints(value) : Math.round(value * 100);
+  return `${folder ? "Area-weighted " : ""}${captions[layer]} ${points}${units}`;
 }
