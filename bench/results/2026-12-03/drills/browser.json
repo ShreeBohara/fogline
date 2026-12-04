@@ -9,9 +9,9 @@
     "correct": "passed",
     "restarted": true,
     "next_review": "2026-12-09",
-    "prepare_ms": 5079,
-    "wrong_grade_ms": 1356,
-    "correct_grade_ms": 1371,
+    "prepare_ms": 3957,
+    "wrong_grade_ms": 845,
+    "correct_grade_ms": 845,
     "verified_lines": 14
   },
   {
@@ -24,9 +24,9 @@
     "correct": "passed",
     "restarted": true,
     "next_review": "2026-12-09",
-    "prepare_ms": 5898,
-    "wrong_grade_ms": 1961,
-    "correct_grade_ms": 4714,
+    "prepare_ms": 5426,
+    "wrong_grade_ms": 2520,
+    "correct_grade_ms": 2485,
     "verified_lines": 18
   },
   {
@@ -39,9 +39,9 @@
     "correct": "passed",
     "restarted": true,
     "next_review": "2026-12-09",
-    "prepare_ms": 8959,
-    "wrong_grade_ms": 2401,
-    "correct_grade_ms": 1860,
+    "prepare_ms": 3359,
+    "wrong_grade_ms": 1347,
+    "correct_grade_ms": 1343,
     "verified_lines": 12
   },
   {
@@ -54,14 +54,14 @@
     "correct": "passed",
     "restarted": true,
     "next_review": "2026-12-09",
-    "prepare_ms": 6357,
-    "wrong_grade_ms": 1847,
-    "correct_grade_ms": 2387,
+    "prepare_ms": 7341,
+    "wrong_grade_ms": 2347,
+    "correct_grade_ms": 2349,
     "verified_lines": 43
   },
   {
     "repository": "viewer",
-    "revision": "0a6e1d67af268b223d4f0e0e8266ff13e4b4bafe",
+    "revision": "2713a3c55a4199a7f60220b4bcb75890cb77c4ea",
     "engine": "chromium",
     "file": "packages/viewer/src/source.ts",
     "symbol": "readSource",
@@ -69,9 +69,9 @@
     "correct": "passed",
     "restarted": true,
     "next_review": "2026-12-09",
-    "prepare_ms": 3048,
-    "wrong_grade_ms": 844,
-    "correct_grade_ms": 1347,
+    "prepare_ms": 5335,
+    "wrong_grade_ms": 1375,
+    "correct_grade_ms": 2883,
     "verified_lines": 51
   }
 ]
