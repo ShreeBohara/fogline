@@ -290,6 +290,40 @@ async function runCase(c) {
     assert((await receipt.innerText()).includes(`${proof.test}:${proof.testLine}`));
     assert((await receipt.innerText()).includes(proof.selector));
     assert.equal(await receipt.locator("pre").textContent(), proof.assertion);
+    // Follow the returning visitor's recorded-evidence total to the exact
+    // practiced callable after a fresh server start. Navigation runs no tests.
+    const scope = new URLSearchParams({ folder: c.path.slice(0, c.path.lastIndexOf("/")) });
+    await page.goto(`${server.url}#${scope}`);
+    const evidenceSummary = page.locator(".map-scope summary");
+    await evidenceSummary.getByText("Recorded evidence", { exact: true }).waitFor();
+    await evidenceSummary.click();
+    const evidenceLink = page
+      .getByRole("region", { name: "Files with recorded evidence" })
+      .getByRole("link")
+      .filter({ hasText: c.path });
+    await evidenceLink.waitFor();
+    assert(
+      (await evidenceLink.textContent()).includes(
+        `Practiced ${c.symbol}() · L${proof.first}–${proof.last}`,
+      ),
+    );
+    let startsOnVisit = 0;
+    const countStart = (req) => {
+      if (new URL(req.url()).pathname.endsWith("/drill/start")) startsOnVisit++;
+    };
+    page.on("request", countStart);
+    await evidenceLink.click();
+    await page
+      .getByRole("button", { name: `Practice ${c.symbol} again with a project test`, exact: true })
+      .waitFor();
+    const practicedRoute = new URLSearchParams(new URL(page.url()).hash.slice(1));
+    assert.equal(practicedRoute.get("line"), String(proof.first));
+    assert.equal(practicedRoute.get("file"), c.path);
+    await page.goBack();
+    await evidenceLink.waitFor();
+    assert.equal(new URL(page.url()).hash, `#${scope}`);
+    assert.equal(startsOnVisit, 0);
+    page.off("request", countStart);
     if (c.name === "codegraph") {
       // Follow only the durable painted checkmarks, with no use of search or
       // knowledge of the file's path to decide where to click.

@@ -5,6 +5,74 @@ import assert from "node:assert/strict";
 export async function checkLivingFog({ page, open, frame, desktop, phone }) {
   await page.setViewportSize(desktop);
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  // The synthetic scan has positive review evidence, zero local practice
+  // receipts, a generated file and a test path in the same folder.
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const [folder, flags, expectedTest, expectedGenerated] of [
+    ["notes", "", true, false],
+    ["notes", "&hideTests=1&generated=1", false, true],
+    ["src", "", false, false],
+  ]) {
+    await open("evidence-list", `#folder=${folder}${flags}`);
+    const summary = page.locator(".map-scope summary");
+    await summary.click();
+    const listing = page.getByRole("region", { name: "Files with recorded evidence" });
+    const links = listing.getByRole("link");
+    await links.first().waitFor();
+    const original = new URL(page.url()).hash;
+    const firstPath = await links.first().locator("b").textContent();
+    const hit = await links.first().boundingBox();
+    assert(hit.height >= 44 && hit.x >= 0 && hit.x + hit.width <= 320);
+    await links.first().click();
+    await page.getByRole("heading", { name: "Evidence at the current revision" }).waitFor();
+    const target = new URLSearchParams(new URL(page.url()).hash.slice(1));
+    assert.equal(target.get("file"), firstPath);
+    assert.equal(target.get("panel"), "facts");
+    assert.equal(await page.getByRole("region", { name: "Local practice history" }).count(), 0);
+    await page.goBack();
+    await links.first().waitFor();
+    assert.equal(new URL(page.url()).hash, original);
+    const paths = [];
+    const next = listing.getByRole("button", { name: "Next" });
+    for (;;) {
+      const visible = await links.locator("b").allTextContents();
+      paths.push(...visible);
+      assert(visible.length > 0 && visible.length <= 6);
+      if (!(await next.count()) || !(await next.isEnabled())) break;
+      await next.click();
+      await page.waitForFunction(
+        (first) => document.querySelector(".recorded-files li b")?.textContent !== first,
+        visible[0],
+      );
+    }
+    assert(paths.every((p) => p.startsWith(`${folder}/`)));
+    assert.equal(new Set(paths).size, paths.length);
+    const count = Number(
+      (await summary.textContent()).match(/ · ([\d,]+) of /)[1].replaceAll(",", ""),
+    );
+    assert.equal(paths.length, count);
+    assert.equal(paths.includes("notes/example.test.ts"), expectedTest);
+    if (folder === "notes") {
+      const files = await page.evaluate(
+        async () => await (await fetch("bundle/files.json")).json(),
+      );
+      assert.equal(paths.includes(files.path.at(-1)), expectedGenerated);
+    }
+  }
+  const range = JSON.stringify([["tests", "test_auth_alias.py", "test_auth_values.py"]]);
+  await open("dense", `?dense#${new URLSearchParams({ folder: "tests", range })}`);
+  await page.locator(".range-focus").waitFor();
+  await page.locator(".map-scope summary").click();
+  const grouped = page
+    .getByRole("region", { name: "Files with recorded evidence" })
+    .getByRole("link");
+  await grouped.first().waitFor();
+  for (const href of await grouped.evaluateAll((links) => links.map((link) => link.hash))) {
+    const target = new URLSearchParams(href.slice(1));
+    assert(target.get("file").startsWith("tests/test_auth_"));
+    assert.equal(target.get("range"), range);
+  }
+  await page.setViewportSize(desktop);
   await open("fog-journey", "?dense");
   for (const size of [{ width: 320, height: 568 }, desktop]) {
     await page.setViewportSize(size);

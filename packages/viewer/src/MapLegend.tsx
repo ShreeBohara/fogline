@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { formatDate, num } from "./facts";
 import { type Layer, ramps } from "./map/colors";
 import { drawEvidenceSwatch } from "./map/fog";
-import { type Counts, ScopeCounts } from "./ScopeCounts";
+import { type Counts, type EvidenceFile, EvidenceFiles, ScopeCounts } from "./ScopeCounts";
 
 const legends: Record<Exclude<Layer, "fog">, [string, string, string]> = {
   surviving: ["0%", "100%", "Agent-attributed surviving lines"],
@@ -29,12 +29,17 @@ export function MapScope({
   counts,
   layer,
   locator,
+  evidenceFile,
+  onFollow,
 }: {
-  counts: Counts & { positive: number };
+  counts: Counts & { recordedFiles: number[] };
+  evidenceFile: (id: number) => EvidenceFile;
+  onFollow: (link: HTMLAnchorElement) => void;
   layer: Layer;
   locator: string;
 }) {
   const describe = layer === "fog" && counts.scored > 0;
+  const positive = counts.recordedFiles.length;
   return (
     <div className="map-scope">
       {locator ? (
@@ -42,23 +47,27 @@ export function MapScope({
       ) : (
         <ScopeCounts
           counts={counts}
-          zero={describe && counts.positive === 0}
+          zero={describe && positive === 0}
           label={
             describe ? (
-              counts.positive === 0 ? (
+              positive === 0 ? (
                 <>
                   <strong>No recorded evidence</strong> · 0/100 in all {num(counts.scored)} scored{" "}
                   {counts.scored === 1 ? "file" : "files"}
                 </>
               ) : (
                 <>
-                  <strong>Recorded evidence</strong> · {num(counts.positive)} of{" "}
-                  {num(counts.scored)} scored {counts.scored === 1 ? "file" : "files"}
+                  <strong>Recorded evidence</strong> · {num(positive)} of {num(counts.scored)}{" "}
+                  scored {counts.scored === 1 ? "file" : "files"}
                 </>
               )
             ) : undefined
           }
-        />
+        >
+          {describe && positive > 0 && (
+            <EvidenceFiles files={counts.recordedFiles} entry={evidenceFile} onFollow={onFollow} />
+          )}
+        </ScopeCounts>
       )}
     </div>
   );

@@ -51,6 +51,8 @@ The ninth reviewer independently completed a codegraph exercise on desktop and a
 
 The tenth reviewer passed exercises in both repositories, then paged to Django’s `options.py` L241 on a phone. The selected method’s declaration had scrolled out of view and the persistent action omitted its name. The action now displays the selected callable beside its label, including for long names on small screens. [OpenStreetMap](https://www.openstreetmap.org/) · [GitHub’s Django source reader](https://github.com/django/django/blob/main/django/utils/text.py)
 
+The eleventh reviewer returned to the Django root and opened its “Recorded evidence” count. It showed the number of scored files but gave no way to reopen the practice. The disclosure now links to the recorded files in the selected folder or map range, with practiced files first. A receipt opens the first practiced line. Other positive scores open the file’s Evidence tab. Links are paged six at a time and follow the map filters.
+
 The reviewers compared explicit area and proximity encodings, directed first tasks, mobile map panels, source navigation and time-range controls. [GitHub Next’s repository visualization](https://githubnext.com/projects/repo-visualization/) · [Map of GitHub](https://github.com/anvaka/map-of-github) · [Felt’s mobile map](https://help.felt.com/field-app/tour-the-field-app) · [Chrome DevTools navigation](https://developer.chrome.com/blog/devtools-navigate-and-filter)
 
 [Independent grader review](drills/security-review.md) · [Grading and availability](drills/README.md) · [Camera benchmarks](living-fog/README.md)

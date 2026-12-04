@@ -103,6 +103,7 @@ function scenario(name) {
   const modern = [
     "atlas",
     "fog-journey",
+    "evidence-list",
     "live-guide",
     "long-connection",
     "sparse",
@@ -171,6 +172,10 @@ function scenario(name) {
       );
     }
     manifest.totals.lines = files.lines.reduce((a, b) => a + b, 0);
+  }
+  if (name === "evidence-list") {
+    files.path[2] = "notes/example.test.ts";
+    for (const region of timeline.regions) region.review_at = manifest.repo.head.committed_at;
   }
   if (name === "fog-journey") {
     for (const region of timeline.regions) {

@@ -217,23 +217,24 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     : "";
   const hasMetric = useMemo(() => values.some((v) => v !== null), [values]);
   const evidenceScope = useMemo(() => {
-    let scored = 0,
-      positive = 0;
+    let scored = 0;
+    const practiced: number[] = [];
+    const otherEvidence: number[] = [];
     for (const i of scope.ids) {
       if ((files.lines[i] ?? 0) <= 0 || (files.flags[i] ?? 0) & 9) continue;
       const value = model.fog[i];
       if (value == null) continue;
       scored++;
-      if (value > 0) positive++;
+      if (value > 0) (proofRanges.has(i) ? practiced : otherEvidence).push(i);
     }
     return {
       scored,
-      positive,
+      recordedFiles: practiced.concat(otherEvidence),
       mapped: scope.mapped,
       included: scope.ids.length,
       tracked: scope.total,
     };
-  }, [scope, model.fog, files.lines, files.flags]);
+  }, [scope, model.fog, files.lines, files.flags, proofRanges]);
   const pickFile = (i: number, line = 1, opener?: HTMLElement) => {
     if (id === null) {
       const active = opener ?? document.activeElement;
@@ -425,7 +426,38 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             />
           )}
           {visibleView === "map" && (
-            <MapScope counts={evidenceScope} layer={layer} locator={locator} />
+            <MapScope
+              key={JSON.stringify([
+                folder.path,
+                route.range,
+                route.generated,
+                route.hideTests,
+                layer,
+              ])}
+              counts={evidenceScope}
+              layer={layer}
+              locator={locator}
+              evidenceFile={(file) => {
+                const path = files.path[file] ?? "";
+                const practice = proofRanges.get(file)?.[0];
+                return {
+                  path,
+                  score: evidencePoints(model.fog[file] ?? 0),
+                  practice,
+                  href: routeHash({
+                    ...route,
+                    file: path,
+                    line: practice?.first ?? 1,
+                    panel: practice && options.source ? "code" : "facts",
+                    connection: "",
+                    kind: "",
+                  }),
+                };
+              }}
+              onFollow={(link) => {
+                if (id === null) firstFocus.current = link;
+              }}
+            />
           )}
           {visibleView === "map" ? (
             <MapView

@@ -1,22 +1,106 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import type { PracticeRange } from "./useProofs";
+import "./scope.css";
 import { num, quantity } from "./facts";
 export type Counts = { scored: number; mapped: number; included: number; tracked: number };
+export type EvidenceFile = { path: string; score: string; href: string; practice?: PracticeRange };
+
+const PAGE_SIZE = 6;
+export function EvidenceFiles({
+  files,
+  entry,
+  onFollow,
+}: {
+  files: number[];
+  entry: (file: number) => EvidenceFile;
+  onFollow: (link: HTMLAnchorElement) => void;
+}) {
+  const [requested, setPage] = useState(0);
+  const page = Math.min(requested, Math.max(0, Math.ceil(files.length / PAGE_SIZE) - 1));
+  const start = page * PAGE_SIZE;
+  return (
+    <section className="recorded-files" aria-label="Files with recorded evidence">
+      <strong>Files with recorded evidence</strong>
+      <ul>
+        {files.slice(start, start + PAGE_SIZE).map((id) => {
+          const { href, path, score, practice } = entry(id);
+          return (
+            <li key={id}>
+              <a
+                href={href}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
+                    onFollow(e.currentTarget);
+                }}
+              >
+                <b>{path}</b>
+                <small>
+                  {practice ? (
+                    <>
+                      Practiced {practice.symbol && <>{practice.symbol}() · </>}L{practice.first}–
+                      {practice.last}
+                    </>
+                  ) : (
+                    "File evidence"
+                  )}
+                  {" · "}
+                  {score}/100
+                </small>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      {files.length > PAGE_SIZE && (
+        <nav aria-label="Recorded evidence pages">
+          <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>
+            Previous
+          </button>
+          <span role="status">
+            {num(start + 1)}–{num(Math.min(files.length, start + PAGE_SIZE))} of {num(files.length)}
+          </span>
+          <button
+            type="button"
+            disabled={start + PAGE_SIZE >= files.length}
+            onClick={() => setPage(page + 1)}
+          >
+            Next
+          </button>
+        </nav>
+      )}
+    </section>
+  );
+}
+
 export function ScopeCounts({
   counts,
   label,
   zero = false,
+  children,
 }: {
   counts: Counts;
   label?: ReactNode;
   zero?: boolean;
+  children?: ReactNode;
 }) {
   const { scored, mapped, included, tracked } = counts;
+  const [open, setOpen] = useState(false);
   return (
-    <details className="scope-counts">
+    <details
+      className="scope-counts"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !e.currentTarget.open) return;
+        e.stopPropagation();
+        e.currentTarget.open = false;
+        e.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
       <summary>
         {label ?? `${num(scored)} scored · ${num(included)} included · ${num(tracked)} tracked`}
       </summary>
       <div>
+        {open && children}
         {zero && (
           <section>
             <strong>How to add evidence</strong>
