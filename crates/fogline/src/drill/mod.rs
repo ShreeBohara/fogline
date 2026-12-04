@@ -187,7 +187,7 @@ impl Service {
                     tests: verdict.passed,
                     next_review: Some(next_review),
                     message:
-                        "The project test passed. This function is now verified at this revision."
+                        "Your answer passed the selected test. Practice was recorded for the highlighted source range."
                             .into(),
                 })
             }

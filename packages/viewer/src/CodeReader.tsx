@@ -1,12 +1,14 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Bundle, Files } from "./bundle/data";
 import { FileStructure } from "./FileStructure";
+import { FunctionDrill } from "./FunctionDrill";
 import { evidencePoints, formatDate, num } from "./facts";
 import type { OutlineRoute } from "./map/route";
+import { SyntaxLine } from "./SyntaxLine";
 import { classes, evidenceLabels, originAt, readSource, type Source } from "./source";
-import type { Structure } from "./structure";
+import type { Structure, SymbolSpan } from "./structure";
 
-const ROW = 24;
+const ROW = 20;
 const WRAPPED_PAGE = 120;
 const authorTones = [
   ["45% 38%", "48% 68%"],
@@ -39,6 +41,9 @@ export function CodeReader({
   outline,
   onOutline,
   score,
+  verifiedRanges,
+  consumePractice,
+  onLocate,
   colour,
   wrap,
   setWrap,
@@ -62,6 +67,9 @@ export function CodeReader({
   outline: OutlineRoute;
   onOutline: (patch: Partial<OutlineRoute>, replace?: boolean) => void;
   score: number | null;
+  consumePractice: (id: number, line: number) => boolean;
+  verifiedRanges?: { first: number; last: number }[];
+  onLocate: (proof?: SymbolSpan) => void;
   colour: "origin" | "author";
   wrap: boolean;
   setWrap: (wrap: boolean) => void;
@@ -72,6 +80,7 @@ export function CodeReader({
   onClose: () => void;
 }) {
   const path = files.path[id] ?? "";
+  const language = files.langs[files.lang[id] ?? -1] ?? "";
   const [source, setSource] = useState<Source | null>(null);
   const [copied, setCopied] = useState("");
   const [copiedView, setCopiedView] = useState("");
@@ -179,10 +188,55 @@ export function CodeReader({
       requestedFocus.current = null;
     }
   }, [code, panel, selected, start, stop]);
+  const declarations = useMemo(() => {
+    const starts = new Map<number, SymbolSpan>();
+    for (const s of structure?.byFile.get(id)?.symbols ?? []) {
+      if (s.kind === "function" || s.kind === "method") starts.set(s.start, s);
+    }
+    return starts;
+  }, [structure, id]);
+  const symbol = useMemo(() => {
+    let body: SymbolSpan | undefined;
+    for (const s of declarations.values()) {
+      if (
+        s.start <= selected &&
+        s.end >= selected &&
+        (!body || s.end - s.start < body.end - body.start)
+      )
+        body = s;
+    }
+    return body;
+  }, [declarations, selected]);
+  const isVerified = (span: SymbolSpan | undefined) =>
+    !!span &&
+    (verifiedRanges ?? []).reduce(
+      (end, r) => (r.first <= end + 1 ? Math.max(end, r.last) : end),
+      span.start - 1,
+    ) >= span.end;
+  const retreat = useRef({ amount: 0, last: 0 });
+  function wheelBack(event: React.WheelEvent<HTMLElement>) {
+    // Source keeps normal document scrolling. The title is a stable place
+    // to reverse the map's zoom direction without losing a reading position.
+    const now = performance.now();
+    if (event.ctrlKey || event.deltaY <= 0 || now - retreat.current.last > 350)
+      retreat.current.amount = 0;
+    retreat.current.last = now;
+    if (event.ctrlKey || event.deltaY <= 0) return;
+    retreat.current.amount +=
+      event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 300 : 1);
+    if (retreat.current.amount >= 170) {
+      retreat.current.amount = 0;
+      onClose();
+    }
+  }
   const origin = code ? originAt(code.ranges, selected) : undefined;
   return (
     <aside className="reader" aria-label="File details">
-      <header className="reader-title">
+      <header
+        className="reader-title"
+        onWheel={wheelBack}
+        title="Scroll down over this title to return to the map"
+      >
         <div>
           <small>
             {path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "Repository root"}
@@ -205,6 +259,11 @@ export function CodeReader({
         {files.langs[files.lang[id] ?? -1] ?? "File"} ·{" "}
         {count < 0 ? "Binary" : `${num(count)} lines`} ·{" "}
         <code>{data.manifest.repo.head.sha.slice(0, 8)}</code>
+        {count > 0 && !((files.flags[id] ?? 0) & 9) && (
+          <button type="button" className="reader-locate" onClick={() => onLocate()}>
+            Locate on map
+          </button>
+        )}
       </div>
       {historyMonth && (
         <p className="history-context">
@@ -320,6 +379,7 @@ export function CodeReader({
                   {code.lines.slice(start, stop).map((s, k) => {
                     const n = start + k + 1;
                     const r = originAt(code.ranges, n);
+                    const declaration = declarations.get(n);
                     const author = r?.author ? `Author ${r.author}` : "Author unavailable";
                     const label = colour === "author" ? author : classes[r?.class ?? "unknown"];
                     return (
@@ -327,6 +387,9 @@ export function CodeReader({
                         className={`code-row origin-${r?.class ?? "unknown"}`}
                         key={n}
                         data-active={n === selected}
+                        data-verified={
+                          verifiedRanges?.some((r) => r.first <= n && r.last >= n) || undefined
+                        }
                         style={{
                           height: wrap ? undefined : ROW,
                           ...(colour === "author" && authorColour(r?.author)),
@@ -346,7 +409,23 @@ export function CodeReader({
                         >
                           {n}
                         </button>
-                        <code id={`source-line-${n}`}>{s.replace(/\r$/, "") || " "}</code>
+                        <code id={`source-line-${n}`}>
+                          <SyntaxLine text={s} language={language} />
+                        </code>
+                        {declaration && declaration !== symbol && (
+                          <span className="line-drill">
+                            <FunctionDrill
+                              bundleUrl={bundleUrl}
+                              id={id}
+                              line={n}
+                              symbol={declaration}
+                              sourceLines={code.lines}
+                              language={language}
+                              verified={isVerified(declaration)}
+                              onShowMap={() => onLocate(declaration)}
+                            />
+                          </span>
+                        )}
                       </div>
                     );
                   })}
@@ -382,6 +461,17 @@ export function CodeReader({
                 </button>
               </nav>
             )}
+            <FunctionDrill
+              consumePractice={consumePractice}
+              bundleUrl={bundleUrl}
+              id={id}
+              line={selected}
+              symbol={symbol}
+              sourceLines={code.lines}
+              language={language}
+              verified={isVerified(symbol)}
+              onShowMap={() => onLocate(symbol)}
+            />
             <footer className="origin-detail">
               L{selected} ·{" "}
               {origin
@@ -437,15 +527,8 @@ export function CodeReader({
           <p>
             {score === null
               ? "No score is available for this file."
-              : `Each line identified as human by a local attribution record receives full weight. For the rest, the model takes the stronger of an unsigned replacement edit (up to 45 points) and a recorded review by a separate reviewer (up to 35). Both lose half their weight each year. Ages are measured at the pinned revision on ${formatDate(data.manifest.repo.head.committed_at)} UTC.`}
+              : "Passing a project test verifies the lines in that exercise. Recorded human authorship gives partial credit to its lines. A separate reviewer’s trailer gives weaker evidence that fades with age. Unsigned edits contribute zero."}
           </p>
-          {score !== null && !files.surviving_agent && (
-            <p>
-              {data.manifest.repo.shallow
-                ? "This shallow clone shows only changes with an available parent revision."
-                : "The edit estimate uses historical additions until surviving-line counts are available."}
-            </p>
-          )}
           <dl className="facts">
             {[
               [

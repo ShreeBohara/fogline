@@ -54,7 +54,7 @@ export async function checkTouchTargets({ page, open, desktop, fitsViewport }) {
     const map = await page.locator(".map-stage").boundingBox();
     assert(
       map.height >= size.height * 0.42,
-      `navigation leaves too little map at ${size.width}×${size.height}`,
+      `navigation leaves ${map.height}px of map at ${size.width}×${size.height}`,
     );
     await button("Search repository").tap({ position: { x: 5, y: 5 } });
     const search = page.getByRole("dialog", { name: "Search the repository" });

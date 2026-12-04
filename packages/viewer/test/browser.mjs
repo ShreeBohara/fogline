@@ -9,14 +9,15 @@ import { chromium, firefox, webkit } from "playwright";
 import { checkAuthorColours, manyAuthorsScenario } from "./author-colours.mjs";
 import { checkConnectionEndpoints, endpointScenario } from "./connection-endpoints.mjs";
 import { checkConnectionPaths, longImporter } from "./connection-paths.mjs";
-import { checkDenseAtlas, denseScenario } from "./dense.mjs";
+import { checkDenseAtlas, denseScenario, recordPaintedLabels } from "./dense.mjs";
+import { checkLivingFog } from "./living-fog.mjs";
 import { checkStructureSearch, manyImportsScenario } from "./structure-search.mjs";
 import { checkTouchTargets } from "./touch-targets.mjs";
 
 const fixture = process.argv[2];
 const images = process.argv[3];
 if (!fixture) throw Error("Usage: node test/browser.mjs <bundle-directory> [screenshot-directory]");
-const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const dist = process.env.FOGLINE_VIEWER_DIST || fileURLToPath(new URL("../dist/", import.meta.url));
 // For an intentional redesign, rerun with FOGLINE_UPDATE_SCREENSHOTS=1,
 // review the Chromium reference images, then rerun without the flag.
 // Pass --dense-only after the output directory to check just the crowded maps.
@@ -100,6 +101,7 @@ function scenario(name) {
   if (name === "dense") return denseScenario(canonical[0]);
   const modern = [
     "atlas",
+    "fog-journey",
     "live-guide",
     "long-connection",
     "sparse",
@@ -169,17 +171,22 @@ function scenario(name) {
     }
     manifest.totals.lines = files.lines.reduce((a, b) => a + b, 0);
   }
+  if (name === "fog-journey") {
+    files.flags.fill(2, 2);
+    files.flags[0] = 0;
+    files.flags[1] = 0;
+  }
   if (name.startsWith("live")) {
     manifest.options.history = "all";
     manifest.options.live_origins = true;
   }
   if (name === "live-guide") {
-    // These two files deliberately swap places when their surviving classes arrive.
+    // A high-churn text fixture has no function. Exact origin counts do not affect which functions have evidence.
     manifest.options.source = false;
     delete files.surviving_agent;
     delete files.surviving_automation;
     files.flags.fill(2);
-    for (const i of [2, 3]) {
+    for (const i of [0, 2]) {
       files.flags[i] = 0;
       timeline.regions[i].edit_at = manifest.repo.head.committed_at;
       timeline.regions[i].review_at = null;
@@ -490,6 +497,14 @@ async function run(engine) {
     async function verifyLayer(value) {
       assert.equal(await layer.inputValue(), value);
     }
+    if (process.argv.includes("--fog-only")) {
+      await page.addInitScript(recordPaintedLabels);
+      await checkLivingFog({ page, open, frame, desktop, phone });
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(unexpected, []);
+      console.log(`${browserName}: fog motion, playback geometry and wheel-to-source passed.`);
+      return;
+    }
     await checkDenseAtlas({
       page,
       open,
@@ -507,6 +522,7 @@ async function run(engine) {
       );
       return;
     }
+    await checkLivingFog({ page, open, frame, desktop, phone });
     await checkAuthorColours(page, open);
     await checkStructureSearch({ page, open, desktop, fitsViewport });
     await checkTouchTargets({ page, open, desktop, fitsViewport });
@@ -716,7 +732,9 @@ async function run(engine) {
       .toISOString()
       .slice(0, 10);
     await aboutDialog
-      .getByText(`Ages are measured at the pinned revision on ${pinnedDay} UTC.`, { exact: false })
+      .getByText(`The clock for reviews is the scanned revision on ${pinnedDay} UTC.`, {
+        exact: false,
+      })
       .waitFor();
     await aboutDialog.waitFor();
     assert((await aboutDialog.locator("li").count()) > 0);
@@ -731,7 +749,14 @@ async function run(engine) {
     await open("atlas");
     await snapshot(page, browserName, "phone-overview");
     await fitsViewport(page);
-    await button("Files").press("Enter");
+    assert(
+      !requests.includes("bundle/structure.json"),
+      "a phone overview leaves the symbol index on the server until a view needs it",
+    );
+    await Promise.all([
+      page.waitForRequest((request) => request.url().endsWith("/bundle/structure.json")),
+      button("Files").press("Enter"),
+    ]);
     const table = page.getByRole("region", { name: "File metrics table" });
     await table
       .getByRole("columnheader", { name: "Evidence score" })
@@ -851,6 +876,9 @@ async function run(engine) {
     await visibleFocus(lines.getByRole("button", { name: /^Line 1,/ }));
     await open("long", "#file=src%2Freport.ts&line=1081&colour=author");
     await physicalLine.waitFor();
+    assert(await wrap.isChecked(), "phone source wraps by default");
+    await wrap.uncheck();
+    assert.equal(hash().get("wrap"), "0", "an explicit unwrapped view has a shareable address");
     await wrap.check();
     assert.equal(hash().get("wrap"), "1");
     assert.equal(hash().get("line"), "1081");
@@ -1021,16 +1049,18 @@ async function run(engine) {
       const choice = page.locator(".guide li button").first();
       const label = choice.locator("b");
       await label.waitFor();
-      assert.equal(await label.textContent(), "amp-thread.txt");
+      assert.equal(await label.textContent(), "label.ts");
       if (interaction === "hover") await choice.hover();
       else await choice.focus();
       release.resolve();
       await page.waitForFunction(() => window.__fogline?.origins);
-      assert.equal(await label.textContent(), "amp-thread.txt", "the active target stays put");
+      assert.equal(await label.textContent(), "label.ts", "the active target stays put");
       if (interaction === "hover") await page.mouse.move(0, 0);
       else await button("Map").focus();
-      await page.waitForFunction(
-        () => document.querySelector(".guide li b")?.textContent === "almost-an-address.txt",
+      assert.equal(
+        await label.textContent(),
+        "label.ts",
+        "surviving agent counts do not imply understanding",
       );
     }
     await open("atlas", "#view=files&layer=churn", false);
@@ -1089,7 +1119,9 @@ async function run(engine) {
         await fills.waitFor({ state: "hidden" });
         await frame(page);
         assert.equal(
-          await canvas.evaluate((c) => c.getContext("2d").getImageData(0, 0, 1, 1).data[3]),
+          await page
+            .locator(".map-ground")
+            .evaluate((c) => c.getContext("2d").getImageData(0, 0, 1, 1).data[3]),
           255,
         );
         assert.equal(await page.evaluate(() => window.readyEvents), 1);

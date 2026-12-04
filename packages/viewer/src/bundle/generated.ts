@@ -29,6 +29,13 @@ export interface FileColumns {
   surviving_automation?: number[];
 }
 
+export interface FileStructure {
+  id: number;
+  imports: Import[];
+  partial: boolean;
+  symbols: Symbol[];
+}
+
 export interface Head {
   committed_at: number;
   ref: string | null;
@@ -39,6 +46,11 @@ export interface Host {
   arch: string;
   cores: number;
   os: string;
+}
+
+export interface Import {
+  line: number;
+  targets: number[];
 }
 
 export interface Link {
@@ -72,6 +84,7 @@ export interface Region {
   human_lines: number;
   months: number[];
   review_at: number | null;
+  score?: number;
   top_commits: number;
 }
 
@@ -98,12 +111,52 @@ export interface SignatureTotals {
   id: string;
 }
 
+export type SourceDocument = SourceText | SourceUnavailable;
+
+export interface SourceOrigin {
+  author: number | null;
+  class: string;
+  commit: string;
+  evidence: string;
+  first: number;
+  last: number;
+  origin_class: string;
+  revision: string;
+}
+
+export interface SourceText {
+  encoding?: string;
+  head: string;
+  id: number;
+  ranges: SourceOrigin[];
+  text: string;
+}
+
+export interface SourceUnavailable {
+  head: string;
+  id: number;
+  reason: string;
+}
+
+export interface Structure {
+  files: FileStructure[];
+  head: string;
+}
+
+export interface Symbol {
+  end: number;
+  kind: string;
+  name: string;
+  start: number;
+}
+
 export interface Timeline {
   added: number[];
   added_agent: number[];
   bucket: string;
   commits: number[];
   commits_agent: number[];
+  evidence_model?: string;
   regions?: Region[];
   t: string[];
 }

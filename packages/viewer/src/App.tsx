@@ -1,34 +1,27 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { About } from "./About";
+import { AtlasMast, AtlasToolbar, Brand } from "./AtlasNavigation";
 import type { Bundle } from "./bundle/data";
 import { type LoadState, loadBundle, SUPPORTED_SCHEMA } from "./bundle/load";
 import { useMapIndices } from "./bundle/useMapIndices";
 import { CodeReader } from "./CodeReader";
 import { ConnectionBar } from "./ConnectionBar";
-import { calendarMonths } from "./calendar";
-import { atMonth, playback, priorities } from "./evidence";
 import { FileTable } from "./FileTable";
-import { survivingShare } from "./facts";
+import { evidencePoints } from "./facts";
 import { HistoryBar } from "./HistoryBar";
+import { MapLegend } from "./MapLegend";
 import { MapView } from "./MapView";
-import { type Layer, ramps } from "./map/colors";
-import { type Node, tree } from "./map/layout";
-import { enteredRanges, rangeFiles, rangeKey, readRanges } from "./map/ranges";
+import type { Layer } from "./map/colors";
+import { testPath } from "./map/layout";
+import { enteredRanges, rangeKey } from "./map/ranges";
 import { useRoute } from "./map/route";
+import { useAtlasDirectory } from "./map/useAtlasDirectory";
+import { useAtlasLayers } from "./map/useAtlasLayers";
 import { ReadingGuide } from "./ReadingGuide";
 import { destinations, Search } from "./Search";
-import { filterPaths, OUTLINE_PAGE, relatedFiles } from "./structure";
+import { filterPaths, OUTLINE_PAGE, relatedFiles, type SymbolSpan } from "./structure";
+import { useProofs } from "./useProofs";
 
-function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-mark" aria-hidden="true">
-        ≋
-      </span>
-      Fogline
-    </div>
-  );
-}
 export function App({ bundleUrl }: { bundleUrl: URL }) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   useEffect(() => {
@@ -59,32 +52,19 @@ export function App({ bundleUrl }: { bundleUrl: URL }) {
   );
 }
 
-const names: Record<Layer, string> = {
-  fog: "Evidence",
-  surviving: "Surviving lines",
-  risk: "Risk",
-  churn: "Churn",
-  ownership: "Ownership",
-  share: "Added lines",
-};
-const legends: Record<Layer, [string, string, string]> = {
-  fog: ["Little evidence", "Strong", "Estimated evidence of understanding"],
-  surviving: ["0%", "100%", "Agent-attributed surviving lines"],
-  share: ["0%", "100%", "Estimated agent-attributed additions"],
-  risk: ["Lower", "Higher", "Priority from evidence, changes and local imports"],
-  churn: ["1 commit", "Most", "Changing commits · logarithmic scale"],
-  ownership: ["0%", "100%", "Largest recorded address’s share of changing commits"],
-};
 const keys: Layer[] = ["share", "churn", "surviving", "fog", "risk", "ownership"];
 function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   const { manifest: m, timeline } = data;
   const { route, go } = useRoute();
-  const { files, structure, structureError, originsError, indexing, guidePending, originsPending } =
-    useMapIndices(data, bundleUrl);
   const [search, setSearch] = useState(false),
     [about, setAbout] = useState(false);
   const [guide, setGuide] = useState(() => matchMedia("(min-width: 900px)").matches);
   const [phone, setPhone] = useState(() => matchMedia("(max-width: 620px)").matches);
+  const { files, structure, structureError, originsError, indexing, guidePending } = useMapIndices(
+    data,
+    bundleUrl,
+    guide || search || !!route.file || route.layer === "risk" || route.view === "files",
+  );
   useEffect(() => {
     const rail = matchMedia("(min-width: 900px)");
     const narrow = matchMedia("(max-width: 620px)");
@@ -98,6 +78,13 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     };
   }, []);
   const firstFocus = useRef<HTMLElement | null>(null);
+  const practiceRequest = useRef<{ file: number; line: number } | null>(null);
+  const consumePractice = useCallback((file: number, line: number) => {
+    const pending = practiceRequest.current;
+    if (!pending || pending.file !== file || pending.line !== line) return false;
+    practiceRequest.current = null;
+    return true;
+  }, []);
   const aboutButton = useRef<HTMLButtonElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
   const searchFromReader = useRef<HTMLElement | null>(null);
@@ -107,116 +94,35 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     guideButton.current?.focus();
   }, []);
   const options = m.options;
-  const available = useMemo(
-    () =>
-      (["fog", "surviving", "risk", "churn", "ownership", "share"] as Layer[]).filter((l) => {
-        if (l === "fog" || l === "risk" || l === "ownership") return !!timeline.regions;
-        if (l === "surviving") return !!files.surviving_agent && files.lines.some((v) => v > 0);
-        return true;
-      }),
-    [files.surviving_agent, files.lines, timeline.regions],
+  const {
+    verifiedByFile,
+    ranges: proofRanges,
+    starters,
+    proofsUnavailable,
+  } = useProofs(bundleUrl, m.repo.head.sha);
+  const [located, setLocated] = useState<{ id: number; proof?: SymbolSpan } | null>(null);
+  const { available, layer, calendar, month, model, counts, values } = useAtlasLayers(
+    data,
+    files,
+    structure,
+    route,
+    verifiedByFile,
   );
-  const defaultLayer: Layer = timeline.regions
-    ? "fog"
-    : available.includes("surviving")
-      ? "surviving"
-      : m.totals.commits_agent
-        ? "share"
-        : "churn";
-  const calendar = useMemo(() => calendarMonths(timeline), [timeline]);
-  const month = timeline.regions
-    ? (calendar.buckets[calendar.dates.indexOf(route.month)] ?? -1)
-    : -1;
-  const layer =
-    month >= 0 && timeline.regions
-      ? "share"
-      : available.includes(route.layer)
-        ? route.layer
-        : defaultLayer;
-  const root = useMemo(
-    () => tree(data.files, route.generated, true),
-    [data.files, route.generated],
+  const { root, folders, folder, range, ranges, trail, scope } = useAtlasDirectory(
+    data,
+    files,
+    route,
   );
-  const folders = useMemo(() => {
-    const dirs = new Map<string, Node>();
-    function add(n: Node) {
-      if (n.index !== null) return;
-      dirs.set(n.path, n);
-      for (const c of n.children) add(c);
-    }
-    add(root);
-    return dirs;
-  }, [root]);
-  const folder = useMemo(() => {
-    const drawn = folders.get(route.folder);
-    if (drawn) return drawn;
-    // Search includes folders whose children are all empty, binary or hidden by the map scope.
-    if (data.files.path.some((p) => p.startsWith(`${route.folder}/`)))
-      return {
-        name: route.folder.split("/").at(-1) ?? "",
-        path: route.folder,
-        index: null,
-        weight: 0,
-        files: 0,
-        children: [],
-      } satisfies Node;
-    return root;
-  }, [root, folders, route.folder, data.files.path]);
-  const ranges = useMemo(
-    () => readRanges(route.range, folder.path, folders),
-    [route.range, folder.path, folders],
-  );
-  const lastRange = ranges.at(-1);
-  const range = lastRange?.path === folder.path ? lastRange : undefined;
-  const members = useMemo(() => (range ? rangeFiles(range) : null), [range]);
-  const trail = useMemo(() => {
-    const crumbs: { label: string; folder: string; range: string }[] = [];
-    const parts = folder.path.split("/").filter(Boolean);
-    const parents: Node[] = [];
-    for (let i = 0; i <= parts.length; i++) {
-      const dir = parts.slice(0, i).join("/");
-      crumbs.push({ label: parts[i - 1] ?? m.repo.name, folder: dir, range: rangeKey(parents) });
-      for (const n of ranges.filter((r) => r.path === dir)) {
-        parents.push(n);
-        crumbs.push({ label: `Range · ${n.name}`, folder: dir, range: rangeKey(parents) });
-      }
-    }
-    return crumbs;
-  }, [folder.path, ranges, m.repo.name]);
   const pathIds = useMemo(() => new Map(data.files.path.map((p, i) => [p, i])), [data.files.path]);
   const id = pathIds.get(route.file) ?? null;
+  useLayoutEffect(() => {
+    const pending = practiceRequest.current;
+    if (pending && (id !== pending.file || route.line !== pending.line || route.panel !== "code"))
+      practiceRequest.current = null;
+  }, [id, route.line, route.panel]);
   const missingFile = id === null && route.file;
   const missingFolder = route.folder !== folder.path && route.folder;
   const missingRange = !!route.range && !ranges.length;
-  const blankIncoming = useMemo(() => new Uint32Array(files.n), [files.n]);
-  const counts = structure?.counts ?? blankIncoming;
-  const model = useMemo(() => priorities(data, files, counts), [data, files, counts]);
-  const history = useMemo(() => playback(timeline.regions), [timeline.regions]);
-  const values = useMemo(() => {
-    if (month >= 0 && history) return history.map((s) => atMonth(s, month));
-    if (layer === "fog") return model.fog;
-    if (layer === "risk") {
-      const highest = route.generated
-        ? model.risk.reduce<number>(
-            (top, v, i) => ((files.flags[i] ?? 0) & 9 ? top : Math.max(top, v ?? 0)),
-            1,
-          )
-        : Math.max(model.maxRisk, 1);
-      return model.risk.map((v) => (v === null ? null : Math.min(1, v / highest)));
-    }
-    const max = files.commits.reduce((a, b) => Math.max(a, b), 1);
-    return files.path.map((_, i) => {
-      const commits = files.commits[i] ?? 0,
-        added = files.added[i] ?? 0;
-      if (layer === "surviving") return survivingShare(files, i);
-      if (layer === "ownership") {
-        const top = timeline.regions?.[i]?.top_commits ?? 0;
-        return commits && top ? top / commits : null;
-      }
-      if (layer === "share") return added ? (files.added_agent[i] ?? 0) / added : null;
-      return commits ? Math.log1p(commits) / Math.log1p(max) : null;
-    });
-  }, [layer, month, history, model, files, timeline.regions, route.generated]);
   const connectionsOpen = id !== null && route.panel === "structure" && !!route.connection;
   const incoming = route.outline === "incoming";
   const related = useMemo(() => {
@@ -254,31 +160,45 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     () => (search ? destinations(files.path, structure) : []),
     [search, files.path, structure],
   );
-  const scope = useMemo(() => {
-    const prefix = folder.path ? `${folder.path}/` : "";
-    let total = 0,
-      hidden = 0;
-    const ids: number[] = [];
-    for (const [i, p] of files.path.entries()) {
-      if (members ? !members.has(i) : !p.startsWith(prefix)) continue;
-      total++;
-      if ((files.flags[i] ?? 0) & 6) {
-        hidden++;
-        if (!route.generated) continue;
-      }
-      ids.push(i);
+  const locatedFile =
+    located &&
+    id === null &&
+    !connectionsOpen &&
+    (files.path[located.id] ?? "").split("/").slice(0, -1).join("/") === mapFolder.path
+      ? located
+      : null;
+  const locatedScore = locatedFile && model.fog[locatedFile.id];
+  const locator = locatedFile
+    ? [
+        `Outlined file · ${files.path[locatedFile.id]?.split("/").at(-1)}`,
+        locatedFile.proof &&
+          `${locatedFile.proof.name} · verified L${locatedFile.proof.start}–${locatedFile.proof.end}`,
+        layer === "fog" &&
+          locatedScore != null &&
+          `${evidencePoints(locatedScore)}/100 file evidence`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const hasMetric = useMemo(() => values.some((v) => v !== null), [values]);
+  const evidenceScope = useMemo(() => {
+    let scored = 0,
+      allZero = true;
+    for (const i of scope.ids) {
+      if ((files.lines[i] ?? 0) <= 0 || (files.flags[i] ?? 0) & 9) continue;
+      const value = model.fog[i];
+      if (value == null) continue;
+      scored++;
+      if (value > 0) allZero = false;
     }
     return {
-      ids,
-      hidden,
-      total,
-      members,
-      mapped: range?.files ?? folder.files,
-      generated: route.generated,
-      folder: folder.path,
+      scored,
+      allZero,
+      mapped: scope.mapped,
+      included: scope.ids.length,
+      tracked: scope.total,
     };
-  }, [files.path, files.flags, folder.path, folder.files, route.generated, members, range]);
-  const hasMetric = useMemo(() => values.some((v) => v !== null), [values]);
+  }, [scope, model.fog, files.lines, files.flags]);
   const pickFile = (i: number, line = 1, opener?: HTMLElement) => {
     if (id === null) {
       const active = opener ?? document.activeElement;
@@ -310,8 +230,8 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   }, [id]);
   const close = useCallback(() => go({ file: "", line: 1, panel: "code" }), [go]);
   const changeFolder = useCallback(
-    (path: string, range = "") =>
-      go({ folder: path, range, file: "", line: 1, camera: "", filter: "", page: 0 }),
+    (path: string, range = "", camera = "") =>
+      go({ folder: path, range, file: "", line: 1, camera, filter: "", page: 0 }),
     [go],
   );
   const setMonth = useCallback(
@@ -325,7 +245,15 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   );
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || search || about || e.altKey || e.isComposing) return;
+      if (
+        e.defaultPrevented ||
+        search ||
+        about ||
+        e.altKey ||
+        e.isComposing ||
+        (e.target instanceof Element && e.target.closest("dialog[open]"))
+      )
+        return;
       if (
         ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") ||
         (e.key === "/" && !(e.target instanceof HTMLInputElement))
@@ -386,149 +314,49 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           })),
       ]
     : trail;
-  const crumbBar = useRef<HTMLElement>(null);
-  const currentCrumb = crumbs.at(-1);
-  useLayoutEffect(() => {
-    const bar = crumbBar.current;
-    if (!bar || !currentCrumb) return;
-    // Keep the current location visible on entry and rotation. The remaining
-    // ancestors stay reachable by swiping the trail or tabbing backwards.
-    const showOverflow = () => {
-      bar.toggleAttribute("data-scrolled", bar.scrollLeft > 1);
-    };
-    const revealCurrent = () => {
-      bar.scrollLeft = bar.scrollWidth;
-      showOverflow();
-    };
-    revealCurrent();
-    const size = new ResizeObserver(revealCurrent);
-    size.observe(bar);
-    bar.addEventListener("scroll", showOverflow, { passive: true });
-    return () => {
-      size.disconnect();
-      bar.removeEventListener("scroll", showOverflow);
-    };
-  }, [currentCrumb]);
-  const [low, high, description] = legends[layer];
+
   return (
     <main className="atlas">
-      <header className="mast">
-        <Brand />
-        <i className="mast-divider" />
-        <div className="repo-lockup">
-          <strong>{m.repo.name}</strong>
-          <span>
-            {m.repo.head.ref ?? "Detached HEAD"} <code>{m.repo.head.sha.slice(0, 7)}</code>
-          </span>
-        </div>
-        <div className="mast-actions">
-          <button
-            type="button"
-            className="search-trigger"
-            ref={searchButton}
-            aria-label="Search repository"
-            onClick={() => {
-              searchFromReader.current = null;
-              setSearch(true);
-            }}
-          >
-            <span className="magnifier" aria-hidden="true" />
-            <span>Search repository</span>
-            <kbd>/</kbd>
-          </button>
-          <button
-            type="button"
-            ref={aboutButton}
-            className="info-trigger"
-            aria-label="About this data"
-            title="About this data"
-            onClick={() => setAbout(true)}
-          >
-            i
-          </button>
-        </div>
-      </header>
-      <div className="map-heading">
-        <div>
-          <nav className="breadcrumbs" aria-label="Folder path" ref={crumbBar}>
-            {crumbs.map((crumb, i) => (
-              <span key={JSON.stringify([crumb.folder, crumb.range])}>
-                {i > 0 && <em>/</em>}
-                <button
-                  type="button"
-                  aria-current={i === crumbs.length - 1 ? "location" : undefined}
-                  onClick={() => changeFolder(crumb.folder, crumb.range)}
-                >
-                  {crumb.label}
-                </button>
-              </span>
-            ))}
-          </nav>
-          <h1>
-            {connectionsOpen
-              ? "Local imports"
-              : range
-                ? range.name
-                : folder === root
-                  ? "Repository atlas"
-                  : folder.name}
-          </h1>
-        </div>
-        <div className="map-settings">
-          <label className="layer-select">
-            <span>Layer</span>
-            <select
-              aria-label="Map layer"
-              value={layer}
-              onChange={(e) => go({ layer: e.target.value as Layer, month: "" })}
-            >
-              {available.map((l) => (
-                <option value={l} key={l}>
-                  {month < 0
-                    ? names[l]
-                    : l === "share"
-                      ? `Added lines · ${route.month}`
-                      : `${names[l]} · present`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="view-switch">
-            {(["map", "files"] as const).map((v) => (
-              <button
-                type="button"
-                key={v}
-                aria-pressed={visibleView === v}
-                onClick={(e) => {
-                  if (id !== null) firstFocus.current = e.currentTarget;
-                  if (phone) setGuide(false);
-                  go({ view: v, file: "", line: 1, panel: "code" });
-                }}
-              >
-                {v === "map" ? "Map" : "Files"}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="guide-trigger"
-            ref={guideButton}
-            aria-expanded={guide && id === null}
-            title="Look here first"
-            onClick={(e) => {
-              if (id === null) setGuide(!guide);
-              else {
-                firstFocus.current = e.currentTarget;
-                close();
-                setGuide(true);
-              }
-            }}
-          >
-            <span aria-hidden="true">☷</span>
-            <span className="guide-label">{phone ? "Start here" : "Guide"}</span>
-          </button>
-        </div>
-      </div>
+      <AtlasMast
+        repo={m.repo}
+        searchButton={searchButton}
+        aboutButton={aboutButton}
+        onSearch={() => {
+          searchFromReader.current = null;
+          setSearch(true);
+        }}
+        onAbout={() => setAbout(true)}
+      />
+      <AtlasToolbar
+        crumbs={crumbs}
+        heading={
+          connectionsOpen
+            ? "Local imports"
+            : (range?.name ?? (folder === root ? "Repository atlas" : folder.name))
+        }
+        changeFolder={changeFolder}
+        layer={layer}
+        available={available}
+        month={month < 0 ? "" : route.month}
+        visibleView={visibleView}
+        onLayer={(layer) => go({ layer, month: "" })}
+        onView={(v, button) => {
+          if (id !== null) firstFocus.current = button;
+          if (phone) setGuide(false);
+          go({ view: v, file: "", line: 1, panel: "code" });
+        }}
+        guideButton={guideButton}
+        guideOpen={guide && id === null}
+        phone={phone}
+        onGuide={(button) => {
+          if (id === null) setGuide(!guide);
+          else {
+            firstFocus.current = button;
+            close();
+            setGuide(true);
+          }
+        }}
+      />
       <div className={`workspace ${guide && !connectionsOpen ? "guide-open" : ""}`}>
         <section
           className={`map-pane${connectionsOpen ? " with-connection" : ""}`}
@@ -563,15 +391,27 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
           )}
           {visibleView === "map" ? (
             <MapView
+              historical={month >= 0}
               root={mapFolder}
               files={files}
               selected={id}
+              located={locatedFile?.id ?? null}
               connection={connection}
               values={values}
               layer={layer}
               camera={connectionsOpen ? route.connectionCamera : route.camera}
               onCamera={setCamera}
+              onExitReader={id !== null && !connectionsOpen ? close : undefined}
+              onAscend={
+                trail.length > 1
+                  ? (camera) => {
+                      const parent = trail.at(-2);
+                      if (parent) changeFolder(parent.folder, parent.range, camera);
+                    }
+                  : undefined
+              }
               onPick={(cell) => {
+                setLocated(null);
                 const n = cell.node;
                 if (n.index !== null) pickFile(n.index);
                 else changeFolder(n.path, rangeKey([...ranges, ...enteredRanges(cell)]));
@@ -583,6 +423,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               data={data}
               files={files}
               scope={scope.ids}
+              counts={evidenceScope}
               month={month >= 0 ? route.month : ""}
               layer={layer}
               values={values}
@@ -594,44 +435,39 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             />
           )}
           {visibleView === "map" && (
-            <div className="map-caption">
-              <div className="legend">
-                <span className="metric-title">
-                  {layer === "fog"
-                    ? "Hatching marks little evidence of human engagement."
-                    : description}
-                </span>
-                {hasMetric && (
-                  <>
-                    <span className={layer === "fog" ? "hatch-key" : undefined}>{low}</span>
-                    <span aria-hidden="true" className="ramp">
-                      {ramps[layer].map((c) => (
-                        <i key={c} style={{ background: c }} />
-                      ))}
-                    </span>
-                    <span>{high}</span>
-                  </>
-                )}
-                <span className="no-data">{month >= 0 ? "No additions yet" : "No data"}</span>
-              </div>
-            </div>
+            <MapLegend
+              locator={locator}
+              layer={layer}
+              hasMetric={hasMetric}
+              counts={evidenceScope}
+              treeDate={m.repo.head.committed_at}
+              month={month}
+              tests={scope.members ? 0 : scope.tests}
+              hideTests={route.hideTests}
+              onHideTests={(hideTests) => go({ hideTests, range: "", camera: "", page: 0 })}
+            />
           )}
         </section>
         {guide && !connectionsOpen && (
           <ReadingGuide
-            key={JSON.stringify([folder.path, route.range, route.generated])}
+            starters={starters}
+            onPractice={(file, line, opener) => {
+              practiceRequest.current = { file, line };
+              pickFile(file, line, opener);
+            }}
+            key={JSON.stringify([folder.path, route.range, route.generated, route.hideTests])}
             files={files}
             order={model.order}
             counts={counts}
-            indexed={!!structure}
+            structure={structure}
             evidenceAvailable={!!timeline.regions}
             pending={guidePending}
-            originsPending={originsPending}
             historical={month >= 0}
             covered={id !== null}
             scope={scope}
             onClose={dismissGuide}
             onPick={pickFile}
+            onHideTests={(hideTests) => go({ hideTests, range: "", camera: "", page: 0 })}
             onScopeChange={(generated) => go({ generated, range: "", camera: "", page: 0 })}
           />
         )}
@@ -642,8 +478,27 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             data={data}
             files={files}
             score={model.fog[id] ?? null}
+            consumePractice={consumePractice}
+            verifiedRanges={proofRanges.get(id)}
+            onLocate={(proof) => {
+              if (phone) setGuide(false);
+              const path = files.path[id] ?? "";
+              setLocated({ id, proof });
+              go({
+                file: "",
+                folder: path.split("/").slice(0, -1).join("/"),
+                range: "",
+                camera: "",
+                line: 1,
+                hideTests: route.hideTests && !testPath(path),
+                generated: route.generated || !!((files.flags[id] ?? 0) & 6),
+                view: "map",
+                ...(proof ? { layer: "fog" as const, month: "" } : {}),
+                panel: "code",
+              });
+            }}
             colour={route.colour}
-            wrap={route.wrap}
+            wrap={route.wrap ?? phone}
             setWrap={(wrap) => go({ wrap })}
             setColour={(colour) => go({ colour })}
             sourceAvailable={options.source === true}
@@ -673,6 +528,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
       {(missingFile ||
         missingFolder ||
         missingRange ||
+        proofsUnavailable ||
         originsError ||
         structureError ||
         m.repo.shallow ||
@@ -711,6 +567,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
               </button>{" "}
             </span>
           )}
+          {proofsUnavailable ? "Local practice history could not be refreshed. " : ""}
           {originsError ? "Surviving-line counts could not be loaded. " : ""}
           {structureError ? "Structure index unavailable. " : ""}
           {m.options.history === "none"
@@ -721,6 +578,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         </div>
       )}
       <HistoryBar
+        compact={phone && id !== null && !connectionsOpen}
         calendar={calendar}
         available={!!timeline.regions}
         month={route.month}

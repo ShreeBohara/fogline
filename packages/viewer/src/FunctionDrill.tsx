@@ -1,0 +1,389 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { drawEvidenceSwatch } from "./map/fog";
+import { SyntaxLine } from "./SyntaxLine";
+import { liveDrillUrl, proofChanged } from "./useProofs";
+import "./drill.css";
+
+type SymbolRange = { name: string; start: number; end: number };
+type Started = {
+  id: string;
+  prompt: {
+    kind: string;
+    symbol: string;
+    instruction: string;
+    snippet: string;
+    context?: string;
+    choices: string[];
+    hint: string;
+  };
+  test: { path: string; selector: string | null };
+};
+async function post<T>(url: URL, body: unknown, signal: AbortSignal): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    redirect: "error",
+    signal,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Fogline-Drill": "1",
+    },
+    body: JSON.stringify(body),
+  });
+  const value = await response.json();
+  if (!response.ok) throw new Error(value?.error || "The local grader could not finish.");
+  return value as T;
+}
+
+function ExerciseExcerpt({ text, label }: { text: string; label: string }) {
+  const [location, ...lines] = text.split("\n");
+  const code = lines.join("\n");
+  const blank = code.indexOf("<?>");
+  return (
+    <figure className="drill-excerpt">
+      <figcaption>
+        <strong>{label}</strong> <span>{location}</span>
+      </figcaption>
+      <pre>
+        <code>
+          {blank < 0 ? (
+            code
+          ) : (
+            <>
+              {code.slice(0, blank)}
+              <mark>{"<?>"}</mark>
+              {code.slice(blank + 3)}
+            </>
+          )}
+        </code>
+      </pre>
+    </figure>
+  );
+}
+
+function ClearedSource({
+  symbol,
+  lines,
+  language,
+}: {
+  symbol: SymbolRange;
+  lines: string[];
+  language: string;
+}) {
+  const fog = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (fog.current) drawEvidenceSwatch(fog.current, 0);
+  }, []);
+  const rows = [];
+  for (let number = symbol.start; number <= Math.min(symbol.end, symbol.start + 2); number++) {
+    const text = lines[number - 1];
+    if (text !== undefined)
+      rows.push(
+        <code key={number}>
+          <span className="cleared-line-number">{number}</span>
+          <SyntaxLine text={text} language={language} />
+        </code>,
+      );
+  }
+  return (
+    <figure className="cleared-source" aria-label={`Practiced source for ${symbol.name}`}>
+      <pre>{rows}</pre>
+      <span aria-hidden="true">
+        <canvas ref={fog} width={480} height={96} />
+      </span>
+    </figure>
+  );
+}
+
+function Exercise({
+  bundleUrl,
+  id,
+  line,
+  symbol,
+  verified = false,
+  sourceLines,
+  language,
+  onShowMap,
+  consumePractice,
+}: {
+  bundleUrl: URL;
+  id: number;
+  line: number;
+  symbol?: SymbolRange | null;
+  verified?: boolean;
+  sourceLines: string[];
+  language: string;
+  onShowMap?: () => void;
+  consumePractice?: (id: number, line: number) => boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const generation = useRef(0);
+  const [stage, setStage] = useState<
+    "idle" | "preparing" | "answer" | "grading" | "passed" | "unavailable"
+  >("idle");
+  const [exercise, setExercise] = useState<Started | null>(null);
+  const [answer, setAnswer] = useState<number[]>([]);
+  const [message, setMessage] = useState("");
+  const [hint, setHint] = useState(false);
+  const title = useId();
+  const endpoint = liveDrillUrl(bundleUrl, "start");
+  useEffect(() => {
+    const sheet = dialog.current;
+    return () => {
+      generation.current++;
+      request.current?.abort();
+      sheet?.close();
+    };
+  }, []);
+  useEffect(() => {
+    // Only the guide’s explicit Start exercise click creates this one-use
+    // request. A shared file/line address simply opens its source.
+    if (trigger.current && consumePractice?.(id, line)) trigger.current.click();
+  }, [consumePractice, id, line]);
+  if (!symbol || !endpoint) return null;
+
+  function close() {
+    generation.current++;
+    request.current?.abort();
+    dialog.current?.close();
+    setStage("idle");
+  }
+  function beginRequest() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    return { signal: controller.signal, version: ++generation.current };
+  }
+  async function start(kind?: string) {
+    if (!endpoint) return;
+    const { signal, version } = beginRequest();
+    setStage("preparing");
+    setExercise(null);
+    setAnswer([]);
+    setMessage("");
+    setHint(false);
+    if (!dialog.current?.open) dialog.current?.showModal();
+    try {
+      const value = await post<Started>(endpoint, { file: id, line, kind }, signal);
+      if (generation.current !== version) return;
+      setExercise(value);
+      setStage("answer");
+    } catch (e) {
+      if (generation.current !== version) return;
+      setMessage(e instanceof Error ? e.message : "The local grader is unavailable.");
+      setStage("unavailable");
+    }
+  }
+  async function grade() {
+    const url = liveDrillUrl(bundleUrl, "answer");
+    if (!url || !exercise) return;
+    const { signal, version } = beginRequest();
+    setStage("grading");
+    setMessage("");
+    try {
+      const value = await post<{ passed: boolean; message: string; next_review?: string }>(
+        url,
+        { id: exercise.id, answer },
+        signal,
+      );
+      if (value.passed) window.dispatchEvent(new Event(proofChanged));
+      if (generation.current !== version) return;
+      setStage(value.passed ? "passed" : "answer");
+      setMessage(
+        value.passed && value.next_review
+          ? `${value.message} Review it again on ${value.next_review} UTC.`
+          : value.message,
+      );
+    } catch (e) {
+      if (generation.current !== version) return;
+      setStage("answer");
+      setMessage(e instanceof Error ? e.message : "The test did not finish.");
+    }
+  }
+  const order = exercise?.prompt.kind === "parsons";
+  function choose(index: number) {
+    if (stage !== "answer") return;
+    setMessage("");
+    if (!order) {
+      setAnswer([index]);
+      return;
+    }
+    setAnswer((previous) =>
+      previous.includes(index) ? previous.filter((i) => i !== index) : [...previous, index],
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        ref={trigger}
+        className="drill-trigger"
+        onClick={() => start()}
+        aria-label={`${verified ? "Practice" : "Verify"} ${symbol.name} with a project test`}
+      >
+        {verified ? "✓ Test passed · Practice again" : "Verify this function"}
+      </button>
+      <dialog ref={dialog} className="function-drill" aria-labelledby={title} onCancel={close}>
+        <header>
+          <div>
+            <small>
+              {symbol.name} · lines {symbol.start}–{symbol.end}
+            </small>
+            <h2 id={title}>
+              {stage === "passed"
+                ? "Project test passed"
+                : stage === "unavailable"
+                  ? "Exercise unavailable"
+                  : stage === "preparing"
+                    ? "Checking the project test"
+                    : order
+                      ? "Put the statements in order"
+                      : exercise?.prompt.kind === "refix"
+                        ? "Repair the historical bug"
+                        : "Predict the test result"}
+            </h2>
+          </div>
+          <button type="button" onClick={close} aria-label="Close exercise">
+            ×
+          </button>
+        </header>
+        {stage === "preparing" && (
+          <>
+            <p role="status">
+              Checking that the project test passes on the original code and catches a change.
+            </p>
+            <details className="drill-context">
+              <summary>Read {symbol.name} while the test runs</summary>
+              <ExerciseExcerpt
+                label="Pinned source"
+                text={[
+                  `Lines ${symbol.start}–${Math.min(symbol.end, symbol.start + 39)}`,
+                  ...sourceLines.slice(symbol.start - 1, Math.min(symbol.end, symbol.start + 39)),
+                  ...(symbol.end > symbol.start + 39 ? [`… through line ${symbol.end}`] : []),
+                ].join("\n")}
+              />
+            </details>
+          </>
+        )}
+        {stage === "unavailable" && <p role="status">{message}</p>}
+        {stage === "passed" && (
+          <div className="drill-cleared">
+            <ClearedSource symbol={symbol} lines={sourceLines} language={language} />
+            <p role="status">{message}</p>
+            {exercise?.prompt.kind === "predict" && answer[0] !== undefined && (
+              <ExerciseExcerpt
+                text={exercise.prompt.snippet.replace(
+                  "<?>",
+                  () => exercise.prompt.choices[answer[0]!] ?? "<?>",
+                )}
+                label="Passing assertion"
+              />
+            )}
+            {exercise?.prompt.kind === "refix" && exercise.prompt.context && (
+              <ExerciseExcerpt text={exercise.prompt.context} label="Passing regression test" />
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onShowMap?.();
+              }}
+            >
+              {onShowMap ? "Show on map" : "Return to code"}
+            </button>
+          </div>
+        )}
+        {exercise && (stage === "answer" || stage === "grading") && (
+          <>
+            <p>{exercise.prompt.instruction}</p>
+            <ExerciseExcerpt
+              text={exercise.prompt.snippet}
+              label={exercise.prompt.kind === "predict" ? "Project test" : "Function"}
+            />
+            {exercise.prompt.context && (
+              <details className="drill-context">
+                <summary>
+                  {exercise.prompt.kind === "predict"
+                    ? "Read the function"
+                    : "Read the regression test"}
+                </summary>
+                <ExerciseExcerpt
+                  text={exercise.prompt.context}
+                  label={exercise.prompt.kind === "predict" ? "Function" : "Project test"}
+                />
+              </details>
+            )}
+            <fieldset
+              className="drill-choices"
+              aria-label={order ? "Select statements in order" : "Choose an answer"}
+            >
+              {exercise.prompt.choices.map((choice, i) => (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={answer.includes(i)}
+                  disabled={stage === "grading"}
+                  onClick={() => choose(i)}
+                >
+                  <span>
+                    {order
+                      ? answer.includes(i)
+                        ? answer.indexOf(i) + 1
+                        : "·"
+                      : String.fromCharCode(65 + i)}
+                  </span>
+                  <code>{choice}</code>
+                </button>
+              ))}
+            </fieldset>
+            <footer>
+              <button
+                className="drill-grade"
+                type="button"
+                disabled={
+                  stage === "grading" ||
+                  answer.length !== (order ? exercise.prompt.choices.length : 1)
+                }
+                onClick={grade}
+              >
+                {stage === "grading" ? "Running test…" : "Check with project test"}
+              </button>
+              <button type="button" onClick={() => setHint(!hint)} aria-expanded={hint}>
+                Hint
+              </button>
+              {order && answer.length > 0 && (
+                <button type="button" onClick={() => setAnswer([])} disabled={stage === "grading"}>
+                  Reset order
+                </button>
+              )}
+            </footer>
+            {hint && <p>{exercise.prompt.hint}</p>}
+            {message && <p role="status">{message}</p>}
+            <small className="drill-test">
+              Graded by <code>{exercise.test.path}</code>
+            </small>
+          </>
+        )}
+        {(stage === "answer" || stage === "unavailable") && (
+          <details className="drill-types">
+            <summary>Choose an exercise type</summary>
+            <button type="button" onClick={() => start("parsons")}>
+              Order statements
+            </button>
+            <button type="button" onClick={() => start("predict")}>
+              Predict a test
+            </button>
+            <button type="button" onClick={() => start("refix")}>
+              Repair a past bug
+            </button>
+          </details>
+        )}
+      </dialog>
+    </>
+  );
+}
+
+export function FunctionDrill(props: Parameters<typeof Exercise>[0]) {
+  return <Exercise key={`${props.bundleUrl.href}:${props.id}:${props.symbol?.start}`} {...props} />;
+}

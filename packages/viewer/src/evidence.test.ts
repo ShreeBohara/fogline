@@ -2,32 +2,51 @@ import { describe, expect, it } from "vitest";
 import files from "../../../tests/contract/f1/files.json";
 import manifest from "../../../tests/contract/f1/manifest.json";
 import timeline from "../../../tests/contract/f1/timeline.json";
+import modelCases from "../../../tests/evidence-v2.json";
 import { type Bundle, isTimeline } from "./bundle/data";
 import { calendarMonths } from "./calendar";
-import { atMonth, evidence, fileEvidence, playback, priorities } from "./evidence";
+import {
+  atMonth,
+  evidence,
+  evidenceModel,
+  fileEvidence,
+  playback,
+  priorities,
+  verifiedLineCount,
+} from "./evidence";
 
 const now = 1_800_000_000;
 const base = { human_lines: 0, edit_at: null, review_at: null, months: [], top_commits: 0 };
 describe("evidence at the scanned revision", () => {
-  it("counts recorded coverage once and decays only dated indirect evidence", () => {
-    expect(evidence({ ...base, human_lines: 4 }, 10, now, 0)).toBe(0.4);
-    expect(evidence({ ...base, review_at: now - 365 * 86400 }, 10, now, 0)).toBe(0.175);
-    expect(evidence({ ...base, edit_at: now }, 10, now, 0)).toBe(0);
-    expect(evidence({ ...base, edit_at: now }, 10, now, 1)).toBe(0.45);
-    expect(evidence({ ...base, edit_at: now + 1 }, 10, now, 1)).toBe(0);
+  it("matches the Rust model for current records, legacy unsigned edits and verified spans", () => {
+    expect(evidenceModel).toBe(modelCases.model);
+    for (const c of modelCases.cases) {
+      const value = evidence(
+        { ...base, human_lines: c.human, edit_at: now, review_at: c.review },
+        c.lines,
+        modelCases.head,
+        c.passed,
+      );
+      if (c.expected === null) expect(value, c.name).toBeNull();
+      else expect(value, c.name).toBeCloseTo(c.expected, 12);
+    }
   });
-  it("uses the stronger dated signal only on lines outside explicit human coverage", () => {
-    const region = { ...base, human_lines: 2, edit_at: now, review_at: now };
-    expect(evidence(region, 10, now, 1)).toBeCloseTo(0.2 + 0.8 * 0.45);
-    expect(evidence(region, 10, now, 0.5)).toBeCloseTo(0.2 + 0.8 * 0.35);
-    expect(evidence({ ...region, human_lines: 10 }, 10, now, 1)).toBe(1);
-  });
-  it("gives explicit AI ranges no unsigned edit credit and retains separate review evidence", () => {
-    const region = { ...base, edit_at: now, agent_lines: 10 };
-    expect(evidence(region, 10, now, 1)).toBe(0);
-    expect(evidence({ ...region, review_at: now }, 10, now, 1)).toBe(0.35);
-    // Two human, six AI and two uncovered lines in a file with unsigned origins.
-    expect(evidence({ ...region, human_lines: 2, agent_lines: 6 }, 10, now, 1)).toBeCloseTo(0.29);
+  it("counts the union of valid inclusive exercise ranges once", () => {
+    const spans: [number, number][] = [
+      [2, 3],
+      [3, 4],
+      [9, 9],
+      [2, 3],
+      [0, 2],
+      [9, 12],
+      [6, 5],
+    ];
+    expect(
+      verifiedLineCount(
+        spans.map(([first, last]) => ({ first, last })),
+        10,
+      ),
+    ).toBe(4);
   });
   it("accepts earlier maps and rejects overlapping or invalid explicit line counts", () => {
     const current = { ...files, n: 1, lines: [4], commits: [1] };

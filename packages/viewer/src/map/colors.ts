@@ -3,7 +3,7 @@ export type Layer = "fog" | "risk" | "ownership" | "surviving" | "share" | "chur
 const shareRamp = ["#e7edcf", "#c3dca9", "#8dbb91", "#589a85", "#327779", "#195a69", "#123c51"];
 
 export const ramps = {
-  fog: ["#596b70", "#748589", "#93a29d", "#adbdac", "#c4cfac", "#dfdfb6", "#f3edca"],
+  fog: ["#65828a", "#6d8989", "#7d9589", "#91a28a", "#a7b38d", "#bac597", "#d0d5a4"],
   risk: ["#ebe9d5", "#ddd7b7", "#cfbf99", "#c4a17d", "#b18167", "#925c53", "#713e43"],
   ownership: ["#eceddf", "#cddbd3", "#abc5c1", "#8aafaf", "#729395", "#557679", "#38585d"],
   surviving: shareRamp,

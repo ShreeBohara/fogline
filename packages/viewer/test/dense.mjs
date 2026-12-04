@@ -95,7 +95,7 @@ export function denseScenario(template) {
 // Record the labels actually painted on the interaction canvas and their CSS
 // positions. This catches a missing label even if its small patch of pixels
 // passes the page-level screenshot tolerance. Only runs on this scenario.
-function recordPaintedLabels() {
+export function recordPaintedLabels() {
   if (location.search !== "?dense") return;
   const proto = CanvasRenderingContext2D.prototype;
   const transform = proto.setTransform,

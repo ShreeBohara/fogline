@@ -1,0 +1,58 @@
+import { memo } from "react";
+
+const keywords = new Set(
+  (
+    "as async await break case catch class const continue def default defer del do else enum " +
+    "except export extends false False finally fn for from func function go if impl import in " +
+    "interface let match mod move mut new nil None nonlocal null package pass private pub public " +
+    "raise range ref return self Self static struct super switch throw trait true True try type " +
+    "use val var void where while with yield"
+  ).split(" "),
+);
+const tokens =
+  /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/.*|#.*|\/\*.*?\*\/|\b(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?)\b|[\p{L}_$][\p{L}\p{N}_$]*)/gu;
+
+function tokenClass(token: string, python: boolean, rest: string) {
+  const first = token[0] ?? "";
+  if ((first === "#" && python) || (first === "/" && !python)) return "comment";
+  if (first === '"' || first === "'" || first === "`") return "string";
+  if (/\d/u.test(first)) return "number";
+  if (keywords.has(token)) return "keyword";
+  if (/^\s*\(/u.test(rest)) return "call";
+  return "";
+}
+
+/** Colour ordinary lexical tokens in the visible lines. All source remains
+ * plain React text, including markup, unfamiliar syntax and binary escapes. */
+export const SyntaxLine = memo(function SyntaxLine({
+  text,
+  language,
+}: {
+  text: string;
+  language: string;
+}) {
+  const line = text.replace(/\r$/u, "") || " ";
+  if (
+    line.length > 8192 ||
+    !["JavaScript", "TypeScript", "Rust", "Go", "Python", "Java"].includes(language)
+  )
+    return line;
+  const python = language === "Python";
+  const spans = [];
+  let end = 0;
+  for (const match of line.matchAll(tokens)) {
+    const word = match[0],
+      at = match.index;
+    const kind = tokenClass(word, python, line.slice(at + word.length, at + word.length + 12));
+    if (!kind) continue;
+    if (end < at) spans.push(line.slice(end, at));
+    spans.push(
+      <span key={at} className={`syntax-${kind}`}>
+        {word}
+      </span>,
+    );
+    end = at + word.length;
+  }
+  spans.push(line.slice(end));
+  return spans;
+});

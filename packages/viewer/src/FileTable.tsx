@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Bundle, Files } from "./bundle/data";
 import { evidencePoints, fileFacts, num, quantity } from "./facts";
 import type { Layer } from "./map/colors";
+import { type Counts, ScopeCounts } from "./ScopeCounts";
 
 const column: Record<Layer, string> = {
   fog: "Evidence score",
@@ -30,6 +31,7 @@ export function FileTable({
   data,
   files,
   scope,
+  counts,
   layer,
   month,
   values,
@@ -42,6 +44,7 @@ export function FileTable({
   data: Bundle;
   files: Files;
   scope: number[];
+  counts: Counts;
   layer: Layer;
   month: string;
   values: (number | null)[];
@@ -83,6 +86,9 @@ export function FileTable({
           }}
         />
         <span>{quantity(order.length, query.trim() ? "matching file" : "included file")}</span>
+      </div>
+      <div className="table-scope">
+        <ScopeCounts counts={counts} />
       </div>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The metrics table scrolls in both directions. */}
       <section className="table-wrap" aria-label="File metrics table" tabIndex={0}>

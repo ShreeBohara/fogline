@@ -120,35 +120,46 @@ async function runCase(c) {
       .first();
     await trigger.waitFor();
     const route = new URL(page.url()).hash;
+    const startedAt = performance.now();
     await trigger.click();
     const sheet = page.locator("dialog.function-drill[open]");
     const choices = sheet.locator(".drill-choices button");
     await choices.first().waitFor({ timeout: 145000 });
+    const prepareMs = Math.round(performance.now() - startedAt);
+    const testBlank = sheet.locator(".drill-excerpt mark");
+    assert.equal(await testBlank.textContent(), "<?>");
     const text = await choices.locator("code").allTextContents();
     const right = text.findIndex((a) => c.expected.includes(a));
     assert.ok(right >= 0, `No independent expected answer for ${c.name}: ${JSON.stringify(text)}`);
     const wrong = text.findIndex((_, i) => i !== right);
     assert.ok(wrong >= 0);
     const grade = sheet.getByRole("button", { name: "Check with project test" });
+    const wrongAt = performance.now();
     await choices.nth(wrong).click();
     await grade.click();
     await sheet.getByText("The project test failed with that answer. Try again.").waitFor();
+    const wrongMs = Math.round(performance.now() - wrongAt);
     const proofs = async () =>
       page.evaluate(
         async (u) => (await (await fetch(u)).json()).proofs,
         new URL("drill/proofs", server.url).href,
       );
     assert.deepEqual(await proofs(), []);
+    const rightAt = performance.now();
     await choices.nth(right).click();
     await grade.click();
-    await sheet.getByRole("heading", { name: "Function verified" }).waitFor();
+    await sheet.getByRole("heading", { name: "Project test passed" }).waitFor();
+    const rightMs = Math.round(performance.now() - rightAt);
     const notice = await sheet.getByRole("status").textContent();
     const nextReview = notice.match(/Review it again on (\d{4}-\d{2}-\d{2}) UTC/);
     assert.ok(nextReview, "The passed exercise must return its next date");
-    await sheet.getByRole("figure", { name: `Verified source for ${c.symbol}` }).waitFor();
+    await sheet.getByRole("figure", { name: `Practiced source for ${c.symbol}` }).waitFor();
     const first = await proofs();
     assert.equal(first.length, 1);
     await sheet.getByRole("button", { name: "Show on map" }).click();
+    const location = page.locator(".proof-location");
+    await location.getByText(new RegExp(c.symbol)).waitFor();
+    assert.match(await location.textContent(), /verified L\d+–\d+.*\/100 file evidence/);
     await page.reload();
     await page.goto(server.url + route);
     await page
@@ -188,6 +199,9 @@ async function runCase(c) {
       correct: "passed",
       restarted: true,
       next_review: nextReview[1],
+      prepare_ms: prepareMs,
+      wrong_grade_ms: wrongMs,
+      correct_grade_ms: rightMs,
       verified_lines: who.verified_lines,
     };
   } finally {
