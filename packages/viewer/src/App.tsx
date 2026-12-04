@@ -13,9 +13,9 @@ import { MapLegend, MapScope } from "./MapLegend";
 import { MapView } from "./MapView";
 import { type Layer, metricSummary } from "./map/colors";
 import { testPath } from "./map/layout";
-import { practiceIndex } from "./map/practice";
+import { practicedFunction, practiceIndex } from "./map/practice";
 import { enteredRanges, rangeKey } from "./map/ranges";
-import { useRoute } from "./map/route";
+import { routeHash, useRoute } from "./map/route";
 import { useAtlasDirectory } from "./map/useAtlasDirectory";
 import { useAtlasLayers } from "./map/useAtlasLayers";
 import { ReadingGuide } from "./ReadingGuide";
@@ -118,6 +118,35 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
     files,
     route,
   );
+  const resolvedStarters = useMemo(
+    () =>
+      starters.flatMap(({ file, symbol }) => {
+        const span = structure?.byFile.get(file)?.symbols.find((s) => s.name === symbol);
+        if (!span || (span.kind !== "function" && span.kind !== "method")) return [];
+        return [
+          {
+            file,
+            symbol,
+            first: span.start,
+            practiced: practicedFunction(proofRanges.get(file), span),
+          },
+        ];
+      }),
+    [starters, structure, proofRanges],
+  );
+  const eligibleStarters = useMemo(() => {
+    const included = resolvedStarters.filter(
+      ({ file, practiced }) =>
+        !practiced &&
+        (scope.generated || !((files.flags[file] ?? 0) & 6)) &&
+        (!scope.hideTests || !testPath(files.path[file] ?? "")),
+    );
+    const inScope = ({ file }: { file: number }) =>
+      scope.members
+        ? scope.members.has(file)
+        : !scope.folder || !!files.path[file]?.startsWith(`${scope.folder}/`);
+    return { local: included.filter(inScope), all: included };
+  }, [resolvedStarters, scope, files]);
   const pathIds = useMemo(() => new Map(data.files.path.map((p, i) => [p, i])), [data.files.path]);
   const id = pathIds.get(route.file) ?? null;
   useLayoutEffect(() => {
@@ -257,7 +286,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         about ||
         e.altKey ||
         e.isComposing ||
-        (e.target instanceof Element && e.target.closest("dialog[open]"))
+        document.querySelector(".fogline dialog[open]")
       )
         return;
       if (
@@ -461,7 +490,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         </section>
         {guide && !connectionsOpen && (
           <ReadingGuide
-            starters={starters}
+            practice={eligibleStarters.local[0]}
             practiced={proofRanges}
             onPractice={(file, line, opener) => {
               practiceRequest.current = { file, line };
@@ -492,6 +521,26 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
             score={model.fog[id] ?? null}
             preferredKind={route.kind || undefined}
             consumePractice={consumePractice}
+            starters={resolvedStarters}
+            alternateFor={(span) => {
+              const other = (s: { file: number; first: number }) =>
+                s.file !== id || s.first !== span.start;
+              const next = eligibleStarters.local.find(other) ?? eligibleStarters.all.find(other);
+              if (!next) return;
+              const path = files.path[next.file] ?? "";
+              return {
+                symbol: next.symbol,
+                path,
+                href: routeHash({
+                  ...route,
+                  file: path,
+                  line: next.first,
+                  kind: "",
+                  panel: "code",
+                  connection: "",
+                }),
+              };
+            }}
             verifiedRanges={proofRanges.get(id)}
             onLocate={(proof) => {
               if (phone) setGuide(false);

@@ -9,7 +9,7 @@ import type { ExerciseKind, OutlineRoute } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
 import { classes, evidenceLabels, originAt, readSource, type Source } from "./source";
 import type { Structure, SymbolSpan } from "./structure";
-import type { PracticeRange } from "./useProofs";
+import type { AlternateSource, PracticeRange, SourceStarter } from "./useProofs";
 
 const ROW = 20;
 const WRAPPED_PAGE = 120;
@@ -45,6 +45,8 @@ export function CodeReader({
   onOutline,
   score,
   verifiedRanges,
+  starters,
+  alternateFor,
   preferredKind,
   consumePractice,
   onLocate,
@@ -74,6 +76,8 @@ export function CodeReader({
   preferredKind?: ExerciseKind;
   consumePractice: (id: number, line: number) => boolean;
   verifiedRanges?: PracticeRange[];
+  starters: SourceStarter[];
+  alternateFor: (span: SymbolSpan) => AlternateSource | undefined;
   onLocate: (proof?: SymbolSpan) => void;
   colour: "origin" | "author";
   wrap: boolean;
@@ -222,6 +226,15 @@ export function CodeReader({
     }
     return body;
   }, [declarations, selected]);
+  function practiceProps(span: SymbolSpan) {
+    return {
+      verified: practicedFunction(verifiedRanges, span),
+      known: starters.some(
+        (s) => s.file === id && s.first === span.start && s.symbol === span.name,
+      ),
+      alternate: () => alternateFor(span),
+    };
+  }
   const retreat = useRef({ amount: 0, last: 0 });
   function wheelBack(event: React.WheelEvent<HTMLElement>) {
     // Source keeps normal document scrolling. The title is a stable place
@@ -451,7 +464,7 @@ export function CodeReader({
                               symbol={declaration}
                               sourceLines={code.lines}
                               language={language}
-                              verified={practicedFunction(verifiedRanges, declaration)}
+                              {...practiceProps(declaration)}
                               onShowMap={() => onLocate(declaration)}
                             />
                           </span>
@@ -492,6 +505,7 @@ export function CodeReader({
               </nav>
             )}
             <FunctionDrill
+              showName
               preferredKind={preferredKind}
               consumePractice={consumePractice}
               bundleUrl={bundleUrl}
@@ -500,7 +514,7 @@ export function CodeReader({
               symbol={symbol}
               sourceLines={code.lines}
               language={language}
-              verified={practicedFunction(verifiedRanges, symbol)}
+              {...(symbol && practiceProps(symbol))}
               onShowMap={() => onLocate(symbol)}
             />
             <footer className="origin-detail">

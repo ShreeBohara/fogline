@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { drawEvidenceSwatch } from "./map/fog";
 import type { ExerciseKind } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
-import { liveDrillUrl, proofChanged } from "./useProofs";
+import { type AlternateSource, liveDrillUrl, proofChanged } from "./useProofs";
 import "./drill.css";
 
 type SymbolRange = { name: string; start: number; end: number };
@@ -113,10 +113,13 @@ function Exercise({
   line,
   symbol,
   verified = false,
+  known = false,
+  alternate,
   sourceLines,
   language,
   onShowMap,
   preferredKind,
+  showName = false,
   consumePractice,
 }: {
   bundleUrl: URL;
@@ -124,14 +127,18 @@ function Exercise({
   line: number;
   symbol?: SymbolRange | null;
   verified?: boolean;
+  known?: boolean;
+  alternate?: () => AlternateSource | undefined;
   sourceLines: string[];
   language: string;
   onShowMap?: () => void;
   preferredKind?: ExerciseKind;
+  showName?: boolean;
   consumePractice?: (id: number, line: number) => boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const [stage, setStage] = useState<
@@ -157,6 +164,17 @@ function Exercise({
     // request. A shared file/line address simply opens its source.
     if (trigger.current && consumePractice?.(id, line)) trigger.current.click();
   }, [consumePractice, id, line]);
+  useEffect(() => {
+    // A stage change can remove the focused answer or retry button. Keep
+    // keyboard focus in the open dialog when its replacement appears.
+    if (
+      stage !== "idle" &&
+      dialog.current?.open &&
+      !dialog.current.contains(document.activeElement)
+    ) {
+      heading.current?.focus();
+    }
+  }, [stage]);
   if (!symbol || !endpoint) return null;
 
   function close() {
@@ -221,6 +239,8 @@ function Exercise({
   }
   const order = exercise?.prompt.kind === "parsons";
   const selectedChoice = answer[0] === undefined ? undefined : exercise?.prompt.choices[answer[0]];
+  const canPractice = verified || known;
+  const fallback = stage === "unavailable" ? alternate?.() : undefined;
   function choose(index: number) {
     if (stage !== "answer") return;
     setMessage("");
@@ -239,9 +259,23 @@ function Exercise({
         ref={trigger}
         className="drill-trigger"
         onClick={() => start(preferredKind)}
-        aria-label={`Practice ${symbol.name}${verified ? " again" : ""} with a project test`}
+        aria-label={
+          canPractice
+            ? `Practice ${symbol.name}${verified ? " again" : ""} with a project test`
+            : `Check for an exercise for ${symbol.name}`
+        }
       >
-        {verified ? "✓ Test passed · Practice again" : "Practice this function"}
+        {verified
+          ? "✓ Test passed · Practice again"
+          : known
+            ? "Practice this function"
+            : "Check for an exercise"}
+        {showName && (
+          <>
+            {" "}
+            <code className="drill-callable">{symbol.name}()</code>
+          </>
+        )}
       </button>
       <dialog ref={dialog} className="function-drill" aria-labelledby={title} onCancel={close}>
         <header>
@@ -249,7 +283,7 @@ function Exercise({
             <small>
               {symbol.name} · lines {symbol.start}–{symbol.end}
             </small>
-            <h2 id={title}>
+            <h2 id={title} ref={heading} tabIndex={-1}>
               {stage === "passed"
                 ? "Project test passed"
                 : stage === "offline"
@@ -288,6 +322,16 @@ function Exercise({
           </>
         )}
         {(stage === "unavailable" || stage === "offline") && <p role="status">{message}</p>}
+        {fallback && (
+          <p>
+            From the reading guide ·{" "}
+            <a href={fallback.href} onClick={close}>
+              Open {fallback.symbol}()
+            </a>
+            <br />
+            <small>{fallback.path}</small>
+          </p>
+        )}
         {stage === "offline" && (
           <button type="button" onClick={() => start(lastKind.current)}>
             Retry project test

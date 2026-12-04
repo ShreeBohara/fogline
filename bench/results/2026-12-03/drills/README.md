@@ -41,6 +41,8 @@ Coverage records live under `$FOGLINE_STATE_DIR/coverage/<checkout-key>/<git-rev
 
 Run `cargo test -p fogline --test coverage` for the revision and receipt-isolation checks. With a local grader installed, `cargo test -p fogline --test coverage quitting_a_real_exercise -- --ignored --nocapture` starts and quits the same real exercise twice, checks that it wrote one coverage edge and verifies that the learner received no credit.
 
+The live quit check passed in 6.51 seconds on the dependency-locked grader. Two successful preflights produced one observed edge. The CLI reported zero verified lines and zero reviews, and the second revision had an empty coverage map.
+
 ## A practice session on Fogline
 
 The learner opens `readSource` in Fogline’s viewer and chooses **Practice this function**. The project’s line-ending test rejects `[]` and passes the corrected prediction. **Show on map** returns to `source.ts`, where the tile marks practiced lines 26–76 and shows the file’s evidence score. The recording cuts idle time while the offline grader runs.

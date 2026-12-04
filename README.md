@@ -4,7 +4,7 @@ Fogline maps which parts of a codebase have evidence that a person understands t
 
 Coding agents now write code faster than people can read it. Fogline is meant to make that gap visible, then help close it with tours and exercises whose answers come from the repository's own tests and history, never from a language model. The reasoning and the research behind it are in the [plan](docs/plan.md).
 
-> **Status: pre-alpha.** The repository atlas shows where there is little recorded evidence of human understanding. Open a folder or a suggested file to read its code and choose **Practice this function** to practice against a project test. [Try an exercise](docs/specs/phase-5.md) · [Map guide](docs/ui.md) · [Evidence model](docs/evidence-model.md) · [How the engine works](docs/engine-guide.md)
+> **Status: pre-alpha.** The repository atlas shows where there is little recorded evidence of human understanding. Open a folder or a suggested file to read its code. Choose **Practice this function** for a known test, or **Check for an exercise** to look for one. [Try an exercise](docs/specs/phase-5.md) · [Map guide](docs/ui.md) · [Evidence model](docs/evidence-model.md) · [How the engine works](docs/engine-guide.md)
 
 For practice in a coding agent, ask it to read the output of `fogline drill-skill` and tutor you on a file and line. This works from another project with the installed Fogline binary. The learner chooses every answer.
 

@@ -4,12 +4,12 @@ import { num, quantity } from "./facts";
 import { testPath } from "./map/layout";
 import { practicedFunction } from "./map/practice";
 import type { Structure, SymbolSpan } from "./structure";
-import type { PracticeRange, Starter } from "./useProofs";
+import type { PracticeRange, SourceStarter } from "./useProofs";
 
 export function ReadingGuide({
   files,
   order,
-  starters,
+  practice,
   practiced,
   onPractice,
   counts,
@@ -26,7 +26,7 @@ export function ReadingGuide({
 }: {
   files: Files;
   order: number[];
-  starters: Starter[];
+  practice?: SourceStarter;
   practiced: ReadonlyMap<number, PracticeRange[]>;
   onPractice: (file: number, line: number, opener: HTMLElement) => void;
   counts: Uint32Array;
@@ -81,21 +81,6 @@ export function ReadingGuide({
     return rows;
   }, [order, files.path, scope.folder, scope.members, scope.hideTests, structure, practiced]);
   const rows = hot;
-  const practice = starters
-    .flatMap(({ file, symbol }) => {
-      if (
-        scope.members
-          ? !scope.members.has(file)
-          : scope.folder && !files.path[file]?.startsWith(`${scope.folder}/`)
-      )
-        return [];
-      if (!scope.generated && (files.flags[file] ?? 0) & 6) return [];
-      if (scope.hideTests && testPath(files.path[file] ?? "")) return [];
-      const item = structure?.byFile.get(file)?.symbols.find((s) => s.name === symbol);
-      if (!item || practicedFunction(practiced.get(file), item)) return [];
-      return [{ file, symbol, first: item.start }];
-    })
-    .at(0);
   return (
     <aside className="guide" inert={covered}>
       <header>

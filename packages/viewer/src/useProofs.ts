@@ -11,6 +11,8 @@ export type PracticeRange = {
   assertion?: string;
 };
 export type Starter = { file: number; symbol: string };
+export type SourceStarter = Starter & { first: number };
+export type AlternateSource = { symbol: string; path: string; href: string };
 type Proof = PracticeRange & { file: number };
 
 // Live URLs are loopback capabilities minted by the local server. Public and

@@ -123,7 +123,62 @@ async function runCase(c) {
     await trigger.waitFor();
     const route = new URL(page.url()).hash;
     if (c.name === "viewer") {
-      // Simulate a stopped Docker daemon once. Retrying must start the same exercise.
+      // A neighboring function has no observed test. Its check can decline;
+      // the suggested source is a normal history entry and never runs a test itself.
+      const unknown = "originAt";
+      await page.keyboard.press("/");
+      await input.fill(unknown);
+      await page
+        .getByRole("option")
+        .filter({ hasText: c.path })
+        .filter({ hasText: unknown })
+        .first()
+        .click();
+      const unchecked = page.getByRole("button", {
+        name: `Check for an exercise for ${unknown}`,
+        exact: true,
+      });
+      await unchecked.waitFor();
+      assert.equal(await unchecked.count(), 1);
+      assert.ok((await unchecked.innerText()).includes("Check for an exercise"));
+      assert.equal(await unchecked.locator("code").innerText(), "originAt()");
+      const original = new URL(page.url()).hash;
+      let checks = 0;
+      const requests = (req) => {
+        if (new URL(req.url()).pathname.endsWith("/drill/start")) checks++;
+      };
+      page.on("request", requests);
+      await page.route(
+        "**/drill/start",
+        (r) =>
+          r.fulfill({
+            status: 422,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "No project test selected for this function." }),
+          }),
+        { times: 1 },
+      );
+      await unchecked.click();
+      const declined = page.getByRole("dialog", { name: "Exercise unavailable" });
+      const alternative = declined.getByRole("link", { name: "Open readSource()" });
+      await alternative.waitFor();
+      assert.equal(new URL(page.url()).hash, original);
+      await alternative.click();
+      await trigger.waitFor();
+      assert.equal(await trigger.count(), 1);
+      assert.equal(await page.locator("dialog.function-drill[open]").count(), 0);
+      await page.goBack();
+      await unchecked.waitFor();
+      assert.equal(new URL(page.url()).hash, original);
+      assert.equal(
+        checks,
+        1,
+        "the fallback opens source and Back restores it without another preflight",
+      );
+      page.off("request", requests);
+      await page.goto(server.url + route);
+      await trigger.waitFor();
+      // A failed retry removes its focused button. Escape should leave the reader at the call.
       await page.route(
         "**/drill/start",
         (route) =>
@@ -132,15 +187,21 @@ async function runCase(c) {
             contentType: "application/json",
             body: JSON.stringify({ error: "Start local Docker." }),
           }),
-        { times: 1 },
+        { times: 2 },
       );
       await trigger.click();
       await page.getByRole("heading", { name: "Local grader unavailable" }).waitFor();
       assert.equal(await page.getByText("Choose an exercise type").count(), 0);
+      assert.equal(await page.locator("dialog.function-drill[open] a").count(), 0);
+      await page.getByRole("button", { name: "Retry project test" }).click();
+      await page.getByRole("heading", { name: "Local grader unavailable" }).waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("dialog.function-drill[open]").count(), 0);
+      assert.equal(new URL(page.url()).hash, route, "Escape closes only the practice dialog");
+      await trigger.waitFor();
     }
     const startedAt = performance.now();
-    if (c.name === "viewer") await page.getByRole("button", { name: "Retry project test" }).click();
-    else await trigger.click();
+    await trigger.click();
     const sheet = page.locator("dialog.function-drill[open]");
     const choices = sheet.locator(".drill-choices button");
     await choices.first().waitFor({ timeout: 145000 });

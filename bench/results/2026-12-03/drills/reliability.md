@@ -60,3 +60,5 @@ The replay finished in 377.08 seconds. All 100 declaration identities matched th
 | Original rounds 1–9 plus replay of 10–11 | **550** | **510** | **327** | **238** | **162** | **79** | **60** | **60** | **60** |
 
 Combining the first 450 unaffected declarations with the 100 replayed declarations gives **60 issued functions out of 550** (10.9%). All 60 distinguished the specified pair of answers. They used 53 distinct project tests for 34 statement-ordering and 26 prediction exercises. CodebaseQA contributed zero, codegraph seven, Graphify 23, Django 15 and the viewer 15. The other 490 functions received no exercise. This sample gives equal weight to the five frozen repositories and covers default selection. [Original rows](reliability-extended.jsonl) · [Replay rows](reliability-recovery.jsonl)
+
+The Phase 5 plan also sets a target for candidates before they are offered to a learner. Of 238 declarations that produced a candidate, 60 (25.2%) had one pass live validation after recovery. This is a per-declaration measure of candidate validation. The learner-facing correct/wrong check succeeded for all 60 issued exercises.

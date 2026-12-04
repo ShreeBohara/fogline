@@ -3,6 +3,11 @@
   border: 1px solid currentColor;
   white-space: normal;
 }
+.fogline .drill-callable {
+  display: inline;
+  margin-inline-start: 0.5em;
+  overflow-wrap: anywhere;
+}
 .fogline .function-drill {
   box-sizing: border-box;
   width: min(38rem, 94vw);

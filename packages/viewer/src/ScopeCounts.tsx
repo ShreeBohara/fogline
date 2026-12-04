@@ -21,8 +21,9 @@ export function ScopeCounts({
           <section>
             <strong>How to add evidence</strong>
             <p>
-              Open a function in a local map and choose <b>Practice this function</b>. A passing
-              project test credits its practiced source range.
+              In a local map, choose <b>Practice this function</b> when a test is known, or{" "}
+              <b>Check for an exercise</b> to look for one. A passing project test credits the
+              practiced source range.
             </p>
             <p>
               Explicit human authorship and an independent review trailer also contribute to a

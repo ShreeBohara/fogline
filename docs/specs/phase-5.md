@@ -1,6 +1,6 @@
 # Exercises graded by project tests
 
-Open a repository with Fogline. Select a function in the code reader and choose **Practice this function**. Fogline finds a candidate test at the same Git revision and checks that the test passes on the original code, reaches the function, and fails on a control answer. The exercise opens after those checks pass. The guide’s **Practice with a project test** section links to example functions in the five benchmark repositories.
+Open a repository with Fogline. A function with a curated or locally observed test offers **Practice this function** in the code reader. Other functions offer **Check for an exercise**. When a check finds no exercise, the reader links to another unpracticed guide function if one is available. Following the link opens its source. Starting its test takes a separate click. For each exercise Fogline selects a candidate test at the same Git revision and checks that the test passes on the original code, reaches the function, and fails on a control answer. The exercise opens after those checks pass. The guide’s **Practice with a project test** section links to example functions in the five benchmark repositories.
 
 ## Try it locally
 
