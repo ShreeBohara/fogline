@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 struct Row {
     repo: String,
     head: String,
+    rank: usize,
     path: String,
     symbol: String,
     start: usize,
@@ -19,6 +20,8 @@ struct Row {
     baseline: bool,
     reached: bool,
     issued: bool,
+    issued_kind: Option<String>,
+    issued_case: Option<String>,
     wrong_rejected: bool,
     correct_passed: bool,
     candidate_count: u32,
@@ -87,7 +90,11 @@ fn sample(project: &str, repo: &Repository, files: &Files, skip: usize) -> Vec<(
     pool.into_iter()
         .skip(skip)
         .take(10)
-        .map(|(_, id, r)| (id, r))
+        .enumerate()
+        .map(|(i, (_, id, mut row))| {
+            row.rank = skip + i + 1;
+            (id, row)
+        })
         .collect()
 }
 
@@ -97,6 +104,7 @@ fn distinguish(
     m: &Mission,
     row: &mut Row,
     deadline: Instant,
+    run_deadline: Instant,
 ) -> Result<(), String> {
     let baseline = sandbox.run_before(snapshot, &m.test, None, deadline)?;
     if baseline.passed != 1 || baseline.case.is_none() || baseline.outcome != "passed" {
@@ -114,14 +122,23 @@ fn distinguish(
         return Err(format!("wrong-control {:?}", check));
     }
     row.issued = true;
-    let wrong_answer = sandbox.run(snapshot, &m.test, Some(&wrong))?;
-    row.wrong_rejected = wrong_answer.outcome == "failed"
-        && wrong_answer.failed == 1
-        && wrong_answer.case == baseline.case;
+    row.issued_kind = Some(m.prompt.kind.clone());
+    row.issued_case = baseline.case.clone();
+    match sandbox.run_before(snapshot, &m.test, Some(&wrong), run_deadline) {
+        Ok(v) if v.outcome == "failed" && v.failed == 1 && v.case == baseline.case => {
+            row.wrong_rejected = true;
+        }
+        Ok(v) => row.notes.push(format!("fresh wrong answer {v:?}")),
+        Err(e) => row.notes.push(format!("fresh wrong answer: {e}")),
+    }
     let correct = m.attempt(m.solution())?;
-    let answer = sandbox.run(snapshot, &m.test, Some(&correct))?;
-    row.correct_passed =
-        answer.outcome == "passed" && answer.passed == 1 && answer.case == baseline.case;
+    match sandbox.run_before(snapshot, &m.test, Some(&correct), run_deadline) {
+        Ok(v) if v.outcome == "passed" && v.passed == 1 && v.case == baseline.case => {
+            row.correct_passed = true;
+        }
+        Ok(v) => row.notes.push(format!("fresh correct answer {v:?}")),
+        Err(e) => row.notes.push(format!("fresh correct answer: {e}")),
+    }
     Ok(())
 }
 
@@ -144,21 +161,84 @@ fn inspect_sample_tests() {
 }
 
 fn run_sample(skip: usize, execute: bool) {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let corpus = std::env::var_os("FOGLINE_DRILL_CORPUS")
-        .map_or_else(|| workspace.join("bench/repos"), PathBuf::from);
     let sandbox = execute.then(|| Sandbox::connect().expect("local grader"));
-    let mut results = vec![];
     if let Some(sandbox) = &sandbox {
         eprintln!("grader {}", sandbox.image_id());
     }
-    for &(project, pin, _) in REPOS {
+    let deadline = Instant::now() + Duration::from_secs(7200);
+    let results = sample_round(skip, sandbox.as_ref(), deadline);
+    assert_eq!(results.len(), 50);
+    if execute {
+        report(&results);
+    }
+}
+
+#[test]
+#[ignore = "preregistered sequential 60-issue audit, at most 550 sampled and two hours"]
+fn extended_reliability() {
+    let seconds = std::env::var("FOGLINE_DRILL_RELIABILITY_SECONDS").map_or(7200, |s| {
+        s.parse().expect("positive whole number of seconds")
+    });
+    assert!((1..=7200).contains(&seconds));
+    let deadline = Instant::now() + Duration::from_secs(seconds);
+    let sandbox = Sandbox::connect().expect("local grader");
+    eprintln!("grader {}; wall cap {seconds}s", sandbox.image_id());
+    let mut results = Vec::new();
+    for round in 0..11 {
+        let skip = 20 + 10 * round;
+        eprintln!(
+            "starting round {}: ranks {} through {} per repository",
+            round + 1,
+            skip + 1,
+            skip + 10
+        );
+        let batch = sample_round(skip, Some(&sandbox), deadline);
+        let partial = batch.len() != 50;
+        results.extend(batch);
+        eprintln!(
+            "round {} complete={} sampled_so_far={} issued_so_far={}",
+            round + 1,
+            !partial,
+            results.len(),
+            results.iter().filter(|r| r.issued).count()
+        );
+        if partial
+            || Instant::now() >= deadline
+            || results.iter().filter(|r| r.issued).count() >= 60
+        {
+            break;
+        }
+    }
+    let distinct: std::collections::HashSet<_> = results
+        .iter()
+        .map(|r| (&r.repo, &r.head, &r.path, &r.symbol, r.start, r.end))
+        .collect();
+    assert_eq!(
+        distinct.len(),
+        results.len(),
+        "every sampled declaration is distinct"
+    );
+    report(&results);
+}
+
+fn sample_round(skip: usize, sandbox: Option<&Sandbox>, run_deadline: Instant) -> Vec<Row> {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let corpus = std::env::var_os("FOGLINE_DRILL_CORPUS")
+        .map_or_else(|| workspace.join("bench/repos"), PathBuf::from);
+    let mut results = vec![];
+    'projects: for &(project, pin, _) in REPOS {
+        if Instant::now() >= run_deadline {
+            break;
+        }
         let repo = pinned_repo(&workspace, &corpus, project, pin);
         let files = fogline_core::files::list(&repo).expect("files");
         let mut snapshot = None;
         for (id, mut row) in sample(project, &repo, &files, skip) {
+            if Instant::now() >= run_deadline {
+                break 'projects;
+            }
             if row.supported {
-                let deadline = Instant::now() + Duration::from_secs(90);
+                let deadline = run_deadline.min(Instant::now() + Duration::from_secs(90));
                 match candidates(&repo, &files, id, row.start, None) {
                     Err(e) => row.notes.push(e),
                     Ok(candidates) => {
@@ -185,11 +265,25 @@ fn run_sample(skip: usize, execute: bool) {
                             }
                             row.generated = true;
                             row.tests.push(m.test.clone());
-                            let Some(sandbox) = &sandbox else { continue };
-                            let snapshot = snapshot.get_or_insert_with(|| {
-                                Snapshot::new(&repo, &files).expect("pinned snapshot")
-                            });
-                            match distinguish(sandbox, snapshot, &m, &mut row, deadline) {
+                            let Some(sandbox) = sandbox else { continue };
+                            if snapshot.is_none() {
+                                match Snapshot::new(&repo, &files) {
+                                    Ok(new) => snapshot = Some(new),
+                                    Err(e) => {
+                                        row.notes.push(e);
+                                        break;
+                                    }
+                                }
+                            }
+                            let snapshot = snapshot.as_ref().expect("initialized snapshot");
+                            match distinguish(
+                                sandbox,
+                                snapshot,
+                                &m,
+                                &mut row,
+                                deadline,
+                                run_deadline,
+                            ) {
                                 Ok(()) => break,
                                 Err(e) => {
                                     row.notes.push(e);
@@ -202,7 +296,11 @@ fn run_sample(skip: usize, execute: bool) {
                     }
                 }
             }
-            let stage = if execute { "SAMPLE" } else { "PROFILE" };
+            let stage = if sandbox.is_some() {
+                "SAMPLE"
+            } else {
+                "PROFILE"
+            };
             eprintln!(
                 "{stage} {}",
                 serde_json::to_string(&row).expect("serialize sample row")
@@ -210,10 +308,10 @@ fn run_sample(skip: usize, execute: bool) {
             results.push(row);
         }
     }
-    assert_eq!(results.len(), 50);
-    if !execute {
-        return;
-    }
+    results
+}
+
+fn report(results: &[Row]) {
     for &(project, _, _) in REPOS {
         let count = |stage: fn(&Row) -> bool| {
             results
@@ -237,7 +335,12 @@ fn run_sample(skip: usize, execute: bool) {
     let issued = results.iter().filter(|r| r.issued).count();
     let correct = results.iter().filter(|r| r.correct_passed).count();
     let wrong = results.iter().filter(|r| r.wrong_rejected).count();
+    let both = results
+        .iter()
+        .filter(|r| r.wrong_rejected && r.correct_passed)
+        .count();
     eprintln!(
-        "issued {issued}/50, correct passed {correct}/{issued}, wrong rejected {wrong}/{issued}"
+        "issued {issued}/{}, correct passed {correct}/{issued}, wrong rejected {wrong}/{issued}, both {both}/{issued}",
+        results.len()
     );
 }
