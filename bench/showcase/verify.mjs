@@ -67,6 +67,15 @@ await withServer(directory, async (base) => {
         await route.continue();
       });
       await page.goto(base);
+      await page.getByText("Practice with a project test", { exact: true }).click();
+      for (const repo of repos.filter((r) => r.practice)) {
+        await page.getByRole("heading", { name: repo.practice.title }).waitFor();
+        await page
+          .getByText(`node bench/showcase/practice.mjs ${repo.slug}`, { exact: true })
+          .waitFor();
+      }
+      await page.getByText("Practice with a project test", { exact: true }).click();
+      await page.reload();
       // With macOS keyboard navigation disabled, WebKit uses Option+Tab for links.
       const forward = engine === webkit && process.platform === "darwin" ? "Alt+Tab" : "Tab";
       assert.equal(await page.locator("article").count(), repos.length);
@@ -106,7 +115,9 @@ await withServer(directory, async (base) => {
         const first = page.locator("article").first();
         await first.locator("summary").click();
         await first.getByRole("link", { name: "README badge SVG" }).waitFor();
+        await page.getByText("Practice with a project test", { exact: true }).click();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.getByText("Practice with a project test", { exact: true }).click();
         if (values.screenshots && engine === chromium && width === 390)
           await page.screenshot({ path: join(values.screenshots, "gallery-phone-dark.png") });
         await first.locator("summary").click();
