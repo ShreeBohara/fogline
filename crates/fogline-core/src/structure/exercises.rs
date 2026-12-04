@@ -20,6 +20,7 @@ pub struct TestCase {
     pub jest_name: String,
     pub extent: Range<usize>,
     pub expectations: Vec<Expectation>,
+    pub calls_local_caller: bool,
 }
 
 pub struct Expectation {
@@ -44,9 +45,18 @@ fn visit(file: &FileEntry, source: &str, mut use_node: impl FnMut(Node<'_>)) {
     let Some(tree) = parser.parse(source, None) else {
         return;
     };
-    let mut cursor = tree.walk();
+    walk(tree.root_node(), |node| {
+        use_node(node);
+        false
+    });
+}
+
+fn walk(root: Node<'_>, mut matches: impl FnMut(Node<'_>) -> bool) -> bool {
+    let mut cursor = root.walk();
     loop {
-        use_node(cursor.node());
+        if matches(cursor.node()) {
+            return true;
+        }
         if cursor.goto_first_child() {
             continue;
         }
@@ -55,10 +65,55 @@ fn visit(file: &FileEntry, source: &str, mut use_node: impl FnMut(Node<'_>)) {
                 break;
             }
             if !cursor.goto_parent() {
-                return;
+                return false;
             }
         }
     }
+}
+
+fn callee_name<'a>(call: Node<'_>, source: &'a str) -> Option<&'a str> {
+    if !matches!(call.kind(), "call" | "call_expression") {
+        return None;
+    }
+    let callee = call.child_by_field_name("function")?;
+    match callee.kind() {
+        "identifier" => Some(text(callee, source)),
+        "attribute" => field(callee, "attribute", source),
+        "member_expression" => field(callee, "property", source),
+        _ => None,
+    }
+}
+
+/// A local wrapper is a search hint. Only a later instrumented test run can
+/// prove that a specific receiver and branch actually reach the chosen body.
+pub fn local_callers(file: &FileEntry, source: &str, target: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    visit(file, source, |node| {
+        if names.len() >= 4 || callee_name(node, source) != Some(target) {
+            return;
+        }
+        let callee = node
+            .child_by_field_name("function")
+            .expect("call with callee");
+        if let Some(receiver) = callee.child_by_field_name("object")
+            && !matches!(text(receiver, source), "self" | "this" | "cls")
+        {
+            return;
+        }
+        let mut owner = node.parent();
+        while let Some(parent) = owner {
+            if let Some(s) = symbol(parent, source)
+                && matches!(s.kind, "function" | "method")
+            {
+                if s.name != target && !names.contains(&s.name) {
+                    names.push(s.name);
+                }
+                break;
+            }
+            owner = parent.parent();
+        }
+    });
+    names
 }
 
 pub fn callables(file: &FileEntry, source: &str) -> Vec<Callable> {
@@ -100,6 +155,7 @@ pub fn test_cases(
     source: &str,
     target: &str,
     writes_first_path: bool,
+    local_callers: &[String],
 ) -> Vec<TestCase> {
     let mut cases = Vec::new();
     visit(file, source, |n| {
@@ -118,6 +174,11 @@ pub fn test_cases(
                 jest_name,
                 extent: n.byte_range(),
                 expectations: observations::in_test(n, source, target, writes_first_path),
+                calls_local_caller: !local_callers.is_empty()
+                    && walk(n, |call| {
+                        callee_name(call, source)
+                            .is_some_and(|name| local_callers.iter().any(|c| c == name))
+                    }),
             });
         }
     });
@@ -204,6 +265,7 @@ mod tests {
             text,
             "selected",
             false,
+            &[],
         );
         assert_eq!(cases.len(), 1);
         let values: Vec<_> = cases[0]
@@ -222,6 +284,7 @@ mod tests {
             text,
             "selected",
             true,
+            &[],
         );
         assert_eq!(cases[0].expectations.len(), 1);
         assert_eq!(&text[cases[0].expectations[0].expected.clone()], "'hello'");
@@ -235,6 +298,7 @@ mod tests {
             text,
             "selected",
             false,
+            &[],
         );
         assert_eq!(cases.len(), 2);
         assert_eq!(cases[0].qualified_name, "a > b > reading");

@@ -1036,8 +1036,16 @@ mod tests {
                 "human_lines": 0, "top_commits": 0, "edit_at": null, "review_at": null, "months": []
             })
         );
+        let mut region = timeline["regions"][1].clone();
+        let score = region
+            .as_object_mut()
+            .expect("region")
+            .remove("score")
+            .and_then(|s| s.as_f64())
+            .expect("numeric score");
+        assert!((score - 0.3729914446795592).abs() < 1e-12);
         assert_eq!(
-            timeline["regions"][1],
+            region,
             serde_json::json!({
                 "human_lines": 4, "agent_lines": 3, "top_commits": 4, "edit_at": edit, "review_at": reviewed,
                 "months": [0,3,0, 1,5,5, 3,1,0]

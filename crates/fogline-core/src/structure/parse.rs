@@ -44,6 +44,7 @@ impl Grammar {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Request {
     pub line: usize,
     pub module: String,
@@ -51,6 +52,7 @@ pub(super) struct Request {
     pub members: Vec<String>,
 }
 
+#[derive(Clone)]
 pub(super) struct Parsed {
     pub symbols: Vec<Symbol>,
     pub imports: Vec<Request>,

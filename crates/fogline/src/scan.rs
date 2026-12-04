@@ -2,6 +2,8 @@
 //! sizes and line counts, reads its history, says how many commits are
 //! agent-attributed, and with `--out` writes all of it as a bundle.
 
+mod line_cache;
+
 use std::env;
 use std::io::{self, Write};
 use std::num::NonZero;
@@ -217,6 +219,7 @@ pub fn run(
                     .as_ref()
                     .map(|h| Arc::new(surviving::commit_index(h)));
                 drop(history);
+                let drill = crate::drill::Service::new(Arc::clone(&found), Arc::clone(&files));
                 let source = crate::source::SourceReader::new(
                     Arc::clone(&found),
                     Arc::clone(&files),
@@ -230,13 +233,11 @@ pub fn run(
                     Box::new(move || structure_json(&found, &files))
                 };
                 let trace: Option<crate::viewer::Trace> = classes.filter(|_| live).map(|classes| {
-                    Box::new(move || {
-                        surviving::count_classes(&found, &files, &classes)
-                            .map(|counts| serde_json::to_vec(&counts).expect("two integer columns"))
-                            .map_err(|err| err.to_string())
-                    }) as crate::viewer::Trace
+                    Box::new(move || line_cache::read(&found, &files, &classes))
+                        as crate::viewer::Trace
                 });
                 let data = crate::viewer::Data {
+                    drill,
                     trace,
                     structure,
                     source,

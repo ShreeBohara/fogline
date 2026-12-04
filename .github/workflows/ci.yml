@@ -159,6 +159,12 @@ jobs:
         run: |
           pnpm --filter @fogline/viewer exec playwright install --with-deps chromium
           cargo run --locked --quiet --package xtask -- bench e2e --runs 2
+      - name: Exercise the offline grader through the live viewer
+        run: |
+          target/release/fogline drill-setup
+          cargo test --locked -p fogline --bin fogline container_reports_its_isolation -- --ignored
+          cargo test --locked -p fogline --bin fogline real_jest_grading -- --ignored
+          node packages/viewer/test/drill-live.mjs target/release/fogline . target/drill-viewer.json viewer
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

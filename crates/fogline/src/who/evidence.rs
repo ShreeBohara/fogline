@@ -19,8 +19,8 @@ pub(crate) struct Attribution<'a> {
 }
 
 pub(super) struct Evidence<'t> {
-    notes: Records,
-    trace: Option<&'t Records>,
+    pub(super) notes: Records,
+    pub(super) trace: Option<&'t Records>,
 }
 
 impl<'t> Evidence<'t> {
