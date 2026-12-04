@@ -20,6 +20,17 @@ use snapshot::Snapshot;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+pub enum StartError {
+    Selection(String),
+    Local(String),
+}
+
+impl From<String> for StartError {
+    fn from(message: String) -> Self {
+        Self::Local(message)
+    }
+}
+
 pub struct Service {
     repo: Arc<Repository>,
     files: Arc<Files>,
@@ -92,12 +103,15 @@ impl Service {
         file: usize,
         line: usize,
         kind: Option<&str>,
-    ) -> Result<Started, String> {
+    ) -> Result<Started, StartError> {
         if line == 0 {
-            return Err("Choose a source line inside a function.".into());
+            return Err(StartError::Selection(
+                "Choose a source line inside a function.".into(),
+            ));
         }
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-        let candidates = mission::candidates(&self.repo, &self.files, file, line, kind)?;
+        let candidates = mission::candidates(&self.repo, &self.files, file, line, kind)
+            .map_err(StartError::Selection)?;
         let mut reason =
             "No named project test was found for this function at the scanned revision.".to_owned();
         let mut selected = None;
@@ -128,7 +142,7 @@ impl Service {
                 Err(unavailable) => reason = unavailable,
             }
         }
-        let (m, case) = selected.ok_or(reason)?;
+        let (m, case) = selected.ok_or(StartError::Selection(reason))?;
         coverage::observe(
             &self.repo,
             &self.files,

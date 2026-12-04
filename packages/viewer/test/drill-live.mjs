@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import { chromium, firefox, webkit } from "playwright";
+import { recordPaintedLabels } from "./dense.mjs";
 
 const exec = promisify(execFile);
 const [binArg, corpusArg, report, only] = process.argv.slice(2);
@@ -101,6 +102,7 @@ async function runCase(c) {
     const page = await browser.newPage({
       viewport: c.name === "graphify" ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     });
+    await page.addInitScript(recordPaintedLabels);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(60000);
@@ -116,12 +118,29 @@ async function runCase(c) {
       .first()
       .click();
     const trigger = page
-      .getByRole("button", { name: `Verify ${c.symbol} with a project test`, exact: true })
+      .getByRole("button", { name: `Practice ${c.symbol} with a project test`, exact: true })
       .first();
     await trigger.waitFor();
     const route = new URL(page.url()).hash;
+    if (c.name === "viewer") {
+      // Simulate a stopped Docker daemon once. Retrying must start the same exercise.
+      await page.route(
+        "**/drill/start",
+        (route) =>
+          route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "Start local Docker." }),
+          }),
+        { times: 1 },
+      );
+      await trigger.click();
+      await page.getByRole("heading", { name: "Local grader unavailable" }).waitFor();
+      assert.equal(await page.getByText("Choose an exercise type").count(), 0);
+    }
     const startedAt = performance.now();
-    await trigger.click();
+    if (c.name === "viewer") await page.getByRole("button", { name: "Retry project test" }).click();
+    else await trigger.click();
     const sheet = page.locator("dialog.function-drill[open]");
     const choices = sheet.locator(".drill-choices button");
     await choices.first().waitFor({ timeout: 145000 });
@@ -156,14 +175,40 @@ async function runCase(c) {
     await sheet.getByRole("figure", { name: `Practiced source for ${c.symbol}` }).waitFor();
     const first = await proofs();
     assert.equal(first.length, 1);
-    await sheet.getByRole("button", { name: "Show on map" }).click();
+    const showMap = sheet.getByRole("button", { name: "Show on map" });
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await showMap.hover();
+      const contrast = await showMap.evaluate((button) => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        function luminance(color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (n) => {
+            const v = n / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+        const style = getComputedStyle(button);
+        const values = [luminance(style.color), luminance(style.backgroundColor)].sort(
+          (a, b) => a - b,
+        );
+        return (values[1] + 0.05) / (values[0] + 0.05);
+      });
+      assert(contrast >= 4.5, `Show on map hover contrast is ${contrast} in ${colorScheme}`);
+    }
+    await showMap.click();
     const location = page.locator(".proof-location");
     await location.getByText(new RegExp(c.symbol)).waitFor();
-    assert.match(await location.textContent(), /verified L\d+–\d+.*\/100 file evidence/);
+    assert.match(
+      await location.textContent(),
+      /Project test passed.*practiced L\d+–\d+.*\/100 file evidence/,
+    );
     await page.reload();
     await page.goto(server.url + route);
     await page
-      .getByRole("button", { name: `Practice ${c.symbol} with a project test`, exact: true })
+      .getByRole("button", { name: `Practice ${c.symbol} again with a project test`, exact: true })
       .first()
       .waitFor();
     // Reopen on another random port, proving the proof came from the local
@@ -172,10 +217,78 @@ async function runCase(c) {
     server = await localMap(repo, env);
     await page.goto(server.url + route);
     await page
-      .getByRole("button", { name: `Practice ${c.symbol} with a project test`, exact: true })
+      .getByRole("button", { name: `Practice ${c.symbol} again with a project test`, exact: true })
       .first()
       .waitFor();
     assert.deepEqual(await proofs(), first);
+    await page.getByRole("button", { name: "Evidence", exact: true }).click();
+    const receipt = page.getByRole("region", { name: "Local practice history" });
+    const proof = first[0];
+    assert((await receipt.innerText()).includes(`Practiced L${proof.first}–${proof.last}`));
+    assert.ok(proof.test && proof.selector && proof.assertion && proof.testLine > 0);
+    assert((await receipt.innerText()).includes(`${proof.test}:${proof.testLine}`));
+    assert((await receipt.innerText()).includes(proof.selector));
+    assert.equal(await receipt.locator("pre").textContent(), proof.assertion);
+    if (c.name === "codegraph") {
+      // Follow only the durable painted checkmarks, with no use of search or
+      // knowledge of the file's path to decide where to click.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(server.url + "?dense");
+      await page.locator(".practice-key").waitFor();
+      await page.locator(".guide ol").waitFor();
+      assert(
+        !(await page.locator(".guide-practice button").allTextContents()).some((text) =>
+          text.includes(c.symbol),
+        ),
+        "the guide retires a passed starter after a fresh server load",
+      );
+      let reached = "";
+      for (let step = 0; step < 16 && !reached; step++) {
+        await page.waitForFunction(() => window.atlasLabels.some((label) => label.text === "✓"));
+        const point = await page.evaluate(() => {
+          const { x, y } = window.atlasLabels.find((label) => label.text === "✓");
+          const box = document.querySelector(".map-interaction").getBoundingClientRect();
+          return { x: box.x + x + 3, y: box.y + y - 3 };
+        });
+        const before = page.url();
+        await page.mouse.click(point.x, point.y);
+        await page.waitForURL((url) => url.href !== before);
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        const location = new URLSearchParams(new URL(page.url()).hash.slice(1));
+        if (location.has("folder")) assert(c.path.startsWith(location.get("folder") + "/"));
+        reached = location.get("file") || "";
+      }
+      assert.equal(reached, c.path, "the restarted map leads back to the practiced file");
+      assert.equal(
+        new URLSearchParams(new URL(page.url()).hash.slice(1)).get("line"),
+        String(proof.first),
+        "the file marker opens the practiced source line",
+      );
+    }
+    if (c.name === "codegraph") {
+      const call = new URLSearchParams(route.slice(1));
+      call.set("line", "147");
+      call.set("panel", "code");
+      await page.goto(server.url + "#" + call);
+      const token = page.locator("#source-line-147").getByRole("button", {
+        name: "Preview local declaration of splitIdentifierSegments",
+      });
+      await token.click();
+      const preview = page.getByRole("dialog", {
+        name: "Local declaration of splitIdentifierSegments",
+      });
+      assert.match(await preview.locator("pre").innerText(), /function splitIdentifierSegments/);
+      await page.keyboard.press("Escape");
+      await token.click();
+      await preview.getByRole("button", { name: "Open declaration at line 30" }).click();
+      await page.waitForURL((url) => new URLSearchParams(url.hash.slice(1)).get("line") === "30");
+      await page.goBack();
+      await token.waitFor();
+      assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("line"), "147");
+    }
     const { stdout } = await exec(bin, ["who", "--repo", repo, "--", c.path], {
       env,
       maxBuffer: 8 * 1024 * 1024,

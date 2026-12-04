@@ -61,13 +61,12 @@ pub(super) async fn handle(
             );
         };
         let proofs = site.proofs.clone();
-        return result(
-            tokio::task::spawn_blocking(move || {
-                let _permit = permit;
-                proofs.read()
-            })
-            .await,
-        );
+        return tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            result(proofs.read())
+        })
+        .await
+        .unwrap_or_else(stopped);
     }
     let host = req
         .headers()
@@ -131,25 +130,33 @@ pub(super) async fn handle(
             Op::Grade(answer)
         }
     };
-    result(
-        tokio::task::spawn_blocking(move || match op {
-            Op::Start(s) => service
-                .start(s.file, s.line, s.kind.as_deref())
-                .map(|v| json!(v)),
-            Op::Grade(a) => service.grade(&a.id, &a.answer).map(|v| json!(v)),
-        })
-        .await,
+    tokio::task::spawn_blocking(move || match op {
+        Op::Start(s) => match service.start(s.file, s.line, s.kind.as_deref()) {
+            Ok(value) => response(StatusCode::OK, json!(value)),
+            Err(crate::drill::StartError::Selection(message)) => {
+                error(StatusCode::UNPROCESSABLE_ENTITY, &message)
+            }
+            Err(crate::drill::StartError::Local(message)) => {
+                error(StatusCode::SERVICE_UNAVAILABLE, &message)
+            }
+        },
+        Op::Grade(a) => result(service.grade(&a.id, &a.answer).map(|v| json!(v))),
+    })
+    .await
+    .unwrap_or_else(stopped)
+}
+
+fn stopped(_: tokio::task::JoinError) -> (StatusCode, Body) {
+    error(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "The local grader stopped unexpectedly.",
     )
 }
 
-fn result(job: Result<Result<Value, String>, tokio::task::JoinError>) -> (StatusCode, Body) {
-    match job {
-        Ok(Ok(v)) => response(StatusCode::OK, v),
-        Ok(Err(message)) => error(StatusCode::UNPROCESSABLE_ENTITY, &message),
-        Err(_) => error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "The local grader stopped unexpectedly.",
-        ),
+fn result(value: Result<Value, String>) -> (StatusCode, Body) {
+    match value {
+        Ok(v) => response(StatusCode::OK, v),
+        Err(message) => error(StatusCode::UNPROCESSABLE_ENTITY, &message),
     }
 }
 

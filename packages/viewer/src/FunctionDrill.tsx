@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { drawEvidenceSwatch } from "./map/fog";
+import type { ExerciseKind } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
 import { liveDrillUrl, proofChanged } from "./useProofs";
 import "./drill.css";
@@ -18,6 +19,14 @@ type Started = {
   };
   test: { path: string; selector: string | null };
 };
+class LocalRequestError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function post<T>(url: URL, body: unknown, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
@@ -30,7 +39,11 @@ async function post<T>(url: URL, body: unknown, signal: AbortSignal): Promise<T>
     body: JSON.stringify(body),
   });
   const value = await response.json();
-  if (!response.ok) throw new Error(value?.error || "The local grader could not finish.");
+  if (!response.ok)
+    throw new LocalRequestError(
+      value?.error || "The local grader could not finish.",
+      response.status,
+    );
   return value as T;
 }
 
@@ -103,6 +116,7 @@ function Exercise({
   sourceLines,
   language,
   onShowMap,
+  preferredKind,
   consumePractice,
 }: {
   bundleUrl: URL;
@@ -113,6 +127,7 @@ function Exercise({
   sourceLines: string[];
   language: string;
   onShowMap?: () => void;
+  preferredKind?: ExerciseKind;
   consumePractice?: (id: number, line: number) => boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -120,12 +135,13 @@ function Exercise({
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const [stage, setStage] = useState<
-    "idle" | "preparing" | "answer" | "grading" | "passed" | "unavailable"
+    "idle" | "preparing" | "answer" | "grading" | "passed" | "unavailable" | "offline"
   >("idle");
   const [exercise, setExercise] = useState<Started | null>(null);
   const [answer, setAnswer] = useState<number[]>([]);
   const [message, setMessage] = useState("");
   const [hint, setHint] = useState(false);
+  const lastKind = useRef<string | undefined>(undefined);
   const title = useId();
   const endpoint = liveDrillUrl(bundleUrl, "start");
   useEffect(() => {
@@ -158,6 +174,7 @@ function Exercise({
   async function start(kind?: string) {
     if (!endpoint) return;
     const { signal, version } = beginRequest();
+    lastKind.current = kind;
     setStage("preparing");
     setExercise(null);
     setAnswer([]);
@@ -166,13 +183,14 @@ function Exercise({
     if (!dialog.current?.open) dialog.current?.showModal();
     try {
       const value = await post<Started>(endpoint, { file: id, line, kind }, signal);
+      window.dispatchEvent(new Event(proofChanged));
       if (generation.current !== version) return;
       setExercise(value);
       setStage("answer");
     } catch (e) {
       if (generation.current !== version) return;
       setMessage(e instanceof Error ? e.message : "The local grader is unavailable.");
-      setStage("unavailable");
+      setStage(e instanceof LocalRequestError && e.status === 422 ? "unavailable" : "offline");
     }
   }
   async function grade() {
@@ -202,6 +220,7 @@ function Exercise({
     }
   }
   const order = exercise?.prompt.kind === "parsons";
+  const selectedChoice = answer[0] === undefined ? undefined : exercise?.prompt.choices[answer[0]];
   function choose(index: number) {
     if (stage !== "answer") return;
     setMessage("");
@@ -219,10 +238,10 @@ function Exercise({
         type="button"
         ref={trigger}
         className="drill-trigger"
-        onClick={() => start()}
-        aria-label={`${verified ? "Practice" : "Verify"} ${symbol.name} with a project test`}
+        onClick={() => start(preferredKind)}
+        aria-label={`Practice ${symbol.name}${verified ? " again" : ""} with a project test`}
       >
-        {verified ? "✓ Test passed · Practice again" : "Verify this function"}
+        {verified ? "✓ Test passed · Practice again" : "Practice this function"}
       </button>
       <dialog ref={dialog} className="function-drill" aria-labelledby={title} onCancel={close}>
         <header>
@@ -233,15 +252,17 @@ function Exercise({
             <h2 id={title}>
               {stage === "passed"
                 ? "Project test passed"
-                : stage === "unavailable"
-                  ? "Exercise unavailable"
-                  : stage === "preparing"
-                    ? "Checking the project test"
-                    : order
-                      ? "Put the statements in order"
-                      : exercise?.prompt.kind === "refix"
-                        ? "Repair the historical bug"
-                        : "Predict the test result"}
+                : stage === "offline"
+                  ? "Local grader unavailable"
+                  : stage === "unavailable"
+                    ? "Exercise unavailable"
+                    : stage === "preparing"
+                      ? "Checking the project test"
+                      : order
+                        ? "Put the statements in order"
+                        : exercise?.prompt.kind === "refix"
+                          ? "Repair the historical bug"
+                          : "Predict the test result"}
             </h2>
           </div>
           <button type="button" onClick={close} aria-label="Close exercise">
@@ -266,17 +287,19 @@ function Exercise({
             </details>
           </>
         )}
-        {stage === "unavailable" && <p role="status">{message}</p>}
+        {(stage === "unavailable" || stage === "offline") && <p role="status">{message}</p>}
+        {stage === "offline" && (
+          <button type="button" onClick={() => start(lastKind.current)}>
+            Retry project test
+          </button>
+        )}
         {stage === "passed" && (
           <div className="drill-cleared">
             <ClearedSource symbol={symbol} lines={sourceLines} language={language} />
             <p role="status">{message}</p>
-            {exercise?.prompt.kind === "predict" && answer[0] !== undefined && (
+            {exercise?.prompt.kind === "predict" && selectedChoice !== undefined && (
               <ExerciseExcerpt
-                text={exercise.prompt.snippet.replace(
-                  "<?>",
-                  () => exercise.prompt.choices[answer[0]!] ?? "<?>",
-                )}
+                text={exercise.prompt.snippet.replace("<?>", () => selectedChoice)}
                 label="Passing assertion"
               />
             )}

@@ -88,7 +88,11 @@ pub fn run(
         .position(|f| f.git_path() == file.as_bytes())
         .ok_or("Choose an exact tracked path.")?;
     let mut service = Service::new(repo, files);
-    let started = service.start(id, line, kind)?;
+    let started = service
+        .start(id, line, kind)
+        .map_err(|failure| match failure {
+            super::StartError::Selection(message) | super::StartError::Local(message) => message,
+        })?;
     let prompt = &started.prompt;
     if json {
         println!(

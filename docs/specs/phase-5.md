@@ -1,6 +1,6 @@
 # Exercises graded by project tests
 
-Open a repository with Fogline. Select a function in the code reader and choose **Verify this function**. Fogline finds a candidate test at the same Git revision and checks that the test passes on the original code, reaches the function, and fails on a control answer. The exercise opens after those checks pass. The guide’s **Practice with a project test** section links to example functions in the five benchmark repositories.
+Open a repository with Fogline. Select a function in the code reader and choose **Practice this function**. Fogline finds a candidate test at the same Git revision and checks that the test passes on the original code, reaches the function, and fails on a control answer. The exercise opens after those checks pass. The guide’s **Practice with a project test** section links to example functions in the five benchmark repositories.
 
 ## Try it locally
 
@@ -12,7 +12,9 @@ The viewer and CLI share a grader. Install a local Docker Engine and run `foglin
 | Order statements | Graphify, `graphify/paths.py`, `write_json_atomic` | Reassemble the operations in an atomic write. The existing round-trip test grades the order. |
 | Repair a past bug | codegraph, `src/search/identifier-segments.ts`, `segmentLookupVariants` | Choose the code that repairs a historical plural-handling regression. Fogline runs the earlier implementation first to establish that this test catches it. |
 
-Use the file or symbol search to reach any of these. The dialog's exercise-type control lets you request a particular kind. From the terminal, use a line inside the selected function, for example:
+The ten-map gallery includes these three examples under **Practice with a project test**. From the Fogline checkout, `node bench/showcase/practice.mjs django` opens the pinned Django function with prediction selected. Use `graphify` or `codegraph` for statement ordering or historical repair. The source link waits for an explicit click on **Practice this function**. The public page displays local commands and makes no requests to the learner’s machine. [Gallery setup](../../bench/showcase/README.md#practice-in-your-browser)
+
+You can also use file or symbol search. The dialog's exercise-type control lets you request a particular kind. From the terminal, use a line inside the selected function, for example:
 
 ```sh
 fogline drill --repo /path/to/checkout --line LINE --kind predict -- relative/file.py
@@ -29,7 +31,7 @@ A statement-ordering exercise uses complete syntax-tree statements from a functi
 
 A coverage check changes the target body inside the grader. The selected test has to fail with that marker. Fogline also requires a failing control answer independently of this check. Every run must identify exactly one executed test. A collection error, missing dependency, skip, timeout, change of test identity or ambiguous selector cannot produce a receipt. The grade describes a particular behavior exercised at this revision. Other branches and other people’s knowledge remain open questions.
 
-The bundled adapters handle pytest, Vitest and Jest. The workspace can contain other languages, untested code, external services or dependencies beyond the local image. A request can therefore end with a specific reason no exercise was available. The [random-function sample](../../bench/results/2026-12-03/drills/availability.md) measures how often that happens. The [fixed exercise benchmark](../../bench/results/2026-12-03/drills/README.md) measures grading on selected cases.
+The bundled adapters handle pytest, Vitest and Jest. The JavaScript adapters use the grader's pinned framework configuration. Python discovery normally loads the project's conftest files. Two curated self-contained suites, CodebaseQA’s repository-manager unit tests and Graphify’s atomic-write tests, run without their wider service fixtures. Django tests can use the project's own SQLite setup. Each result identifies the selected test; the rest of the project suite has separate requirements. The workspace can contain other languages, untested code, external services or dependencies beyond the local image. A request can therefore end with a specific reason no exercise was available. If local Docker or storage fails during preparation, the viewer describes the local problem and offers a retry of the same exercise. The [random-function sample](../../bench/results/2026-12-03/drills/availability.md) measures how often that happens. The [fixed exercise benchmark](../../bench/results/2026-12-03/drills/README.md) measures grading on selected cases.
 
 ## What stays on this machine
 
