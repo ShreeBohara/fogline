@@ -294,13 +294,6 @@ pub fn serve(
     })
 }
 
-/// Opens the map in the default browser without putting its private address
-/// in any process's arguments, which other users of this computer can list
-/// (`ps`). On macOS a one-line AppleScript arrives on standard input. Elsewhere
-/// the browser opens a page that only this user can read and that forwards to
-/// the map; Jupyter opens its notebooks the same way. A browser that cannot
-/// read the page (some sandboxed Linux packages cannot read the temporary
-/// folder) shows an error, and the address printed in the terminal still works.
 /// What to tell the person after trying to open their browser. Only on macOS
 /// does the opener's success mean the map is on screen: `xdg-open` reports
 /// success even when a Snap or Flatpak browser cannot read the private page
@@ -315,6 +308,13 @@ fn browser_hint(opened: bool) -> Option<&'static str> {
     }
 }
 
+/// Opens the map in the default browser without putting its private address
+/// in any process's arguments, which other users of this computer can list
+/// (`ps`). On macOS a one-line AppleScript arrives on standard input. Elsewhere
+/// the browser opens a page that only this user can read and that forwards to
+/// the map; Jupyter opens its notebooks the same way. A browser that cannot
+/// read the page (some sandboxed Linux packages cannot read the temporary
+/// folder) shows an error, and the address printed in the terminal still works.
 fn open_in_browser(url: &str, scratch: Option<&Path>) -> io::Result<bool> {
     #[cfg(target_os = "macos")]
     {
@@ -344,7 +344,7 @@ fn is_plain_address(url: &str) -> bool {
         .all(|b| b.is_ascii_alphanumeric() || b":/._-".contains(&b))
 }
 
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn by_script(mut osascript: Command, url: &str) -> io::Result<bool> {
     if !is_plain_address(url) {
         return Err(io::Error::other("unexpected map address"));

@@ -174,10 +174,13 @@ mod tests {
             .unwrap();
         let fixture = builder.finish().unwrap();
         // A backslash is an ordinary byte in a Git path, and Windows cannot
-        // write it, so the name goes straight into Git's index.
+        // write it, so the name goes straight into Git's index. There, Git
+        // for Windows accepts it only with this protection off.
         let blob = fixture.git(["hash-object", "-w", "total.py"]).unwrap();
         fixture
             .git([
+                "-c",
+                "core.protectNTFS=false",
                 "update-index",
                 "--add",
                 "--cacheinfo",
