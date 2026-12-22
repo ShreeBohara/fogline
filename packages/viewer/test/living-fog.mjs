@@ -204,6 +204,9 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
   }
   await page.setViewportSize(desktop);
   await open("fog-journey", "?dense");
+  // Ask the page itself, because page.url() can be a moment behind it.
+  const inHash = (param) =>
+    page.evaluate((key) => new URLSearchParams(location.hash.slice(1)).get(key), param);
   async function wheelInto(label, param, path) {
     await page.waitForFunction(
       (name) =>
@@ -220,21 +223,56 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
       return { x: b.x + item.x + 2, y: b.y + item.y - 3 };
     }, label);
     await page.mouse.move(point.x, point.y);
-    for (
-      let i = 0;
-      i < 60 && new URLSearchParams(new URL(page.url()).hash.slice(1)).get(param) !== path;
-      i++
-    ) {
+    await page.evaluate(() => {
+      window.wheelTicks = 0;
+      window.onwheel = () => window.wheelTicks++;
+    });
+    for (let i = 0; i < 60 && (await inHash(param)) !== path; i++) {
       await page.mouse.wheel(0, -120);
-      await page.waitForTimeout(30);
+      // Let the page handle this tick before the next one. On a busy machine a
+      // late tick would zoom the folder that has only just opened.
+      await page.waitForFunction((n) => window.wheelTicks > n, i);
     }
+    assert.equal(await inHash(param), path, `wheel enters ${path}`);
+  }
+  // Follow the stored pixels onto the page, where a stretched name would be.
+  const painted = (name) =>
+    page.evaluate((text) => {
+      const canvas = document.querySelector(".map-interaction"),
+        b = canvas.getBoundingClientRect(),
+        drawn = canvas.getContext("2d").getTransform(),
+        label = window.atlasLabels.find((entry) => entry.text === text);
+      return {
+        x: b.x + (b.width * drawn.a * (label.x + 2)) / canvas.width,
+        y: b.y + (b.height * drawn.d * (label.y - 3)) / canvas.height,
+      };
+    }, name);
+  await wheelInto("src/", "folder", "src");
+  // The wheel animates the folder into place. Once it has landed, the map has
+  // its layout size and every name is painted on the file it opens.
+  await page.waitForFunction(
+    () => document.querySelector(".map-interaction").getAnimations().length === 0,
+  );
+  await frame(page);
+  const landed = await page.evaluate(() => {
+    const canvas = document.querySelector(".map-interaction"),
+      b = canvas.getBoundingClientRect();
+    return {
+      stored: [canvas.width, canvas.height],
+      layout: [b.width, b.height].map((n) => Math.round(n * devicePixelRatio)),
+    };
+  });
+  assert.deepEqual(landed.stored, landed.layout, "the opened folder has its layout size");
+  for (const name of ["label.ts", "units.ts"]) {
+    const { x, y } = await painted(name);
+    await page.mouse.move(x, y);
+    await frame(page);
     assert.equal(
-      new URLSearchParams(new URL(page.url()).hash.slice(1)).get(param),
-      path,
-      `wheel enters ${path}`,
+      await page.getByRole("tooltip").locator("strong").textContent(),
+      `src/${name}`,
+      `the map reports the file whose name is painted under the pointer: ${name}`,
     );
   }
-  await wheelInto("src/", "folder", "src");
   await wheelInto("label.ts", "file", "src/label.ts");
   await page.locator(".code-row code").filter({ hasText: "formatSize" }).waitFor();
   const title = page.locator(".reader-title");
@@ -257,6 +295,54 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
     new URLSearchParams(new URL(page.url()).hash.slice(1)).get("folder"),
     null,
     "wheel returns to the root",
+  );
+  // Hold a crowded folder part of the way open. The pointer has to agree with
+  // what is drawn there, at the size the animation gives it.
+  await open("dense", "?dense");
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    window.releaseMotion = () => {
+      Element.prototype.animate = animate;
+    };
+    Element.prototype.animate = function (...args) {
+      const move = animate.apply(this, args);
+      move.pause();
+      move.currentTime = 40;
+      return move;
+    };
+  });
+  await wheelInto("framework/", "folder", "framework");
+  await page.waitForFunction(() => window.atlasLabels.every((l) => l.text !== "framework/"));
+  const { x, y } = await painted("routing/");
+  await page.mouse.move(x, y);
+  await frame(page);
+  assert.equal(
+    await page.getByRole("tooltip").count(),
+    0,
+    "a folder that is still opening names no tile",
+  );
+  if (page.context().browser().browserType().name() === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints) =>
+      session.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", [{ x, y }]);
+    assert.equal(
+      await page.getByRole("tooltip").locator("strong").textContent(),
+      "framework/routing/",
+      "a finger held on a folder that is still opening previews the tile drawn there",
+    );
+    await touch("touchEnd", []);
+    await session.detach();
+  }
+  await page.evaluate(() => window.releaseMotion());
+  await page.mouse.click(x, y);
+  await page.waitForFunction(
+    () => new URLSearchParams(location.hash.slice(1)).get("folder") !== "framework",
+  );
+  assert.equal(
+    await inHash("folder"),
+    "framework/routing",
+    "a click on a folder that is still opening reaches the tile drawn there",
   );
   await page.setViewportSize(phone);
   await open("fog-journey", "?dense");

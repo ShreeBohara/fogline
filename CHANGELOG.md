@@ -17,6 +17,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - One tracked file that cannot be written into the grader, such as `docs/a\b.txt`, a name longer than 255 bytes or a symbolic link, no longer turns off every exercise. That file is left out.
 - Closing an exercise in the map stops its test, so the next exercise can start at once. Stopping the terminal exercise with Ctrl-C before its verdict no longer uses up the day's answer.
 - On Linux the map always says to open its address by hand if no browser window appears: a Snap or Flatpak browser may not be able to read the page the opener hands it.
+- Scrolling into a folder no longer leaves the map stretched, with the pointer naming and opening a different file from the one drawn under it.
 
 - Unsigned edits no longer count as evidence that a person understands a file. The Rust file report and the viewer use the same model and report recorded evidence at the pinned revision.
 

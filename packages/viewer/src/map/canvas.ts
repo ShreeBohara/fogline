@@ -227,8 +227,12 @@ export class CanvasMap {
     return metricSummary(this.layer, s.weight ? s.sum / s.weight : null, n.index === null);
   }
   private resize() {
-    const r = this.canvas.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return;
+    // Without a box the computed size is not in pixels.
+    if (!this.canvas.clientWidth || !this.canvas.clientHeight) return;
+    // Measure the layout, which is often fractional. A bounding box would also
+    // count the scale of the animation that is opening a folder.
+    const style = getComputedStyle(this.canvas);
+    const r = { width: Number.parseFloat(style.width), height: Number.parseFloat(style.height) };
     const dpr = window.devicePixelRatio || 1;
     if (
       r.width === this.w &&
