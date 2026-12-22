@@ -201,6 +201,8 @@ fn ci(args: &[String]) -> Result<(), String> {
             ("--bin", "fogline", "container_reports_its_isolation"),
             ("--bin", "fogline", "real_jest_grading"),
             ("--bin", "fogline", "real_repair_grading"),
+            ("--bin", "fogline", "real_wrapper_grading"),
+            ("--bin", "fogline", "real_constructor_prediction"),
             ("--test", "coverage", "quitting_a_real_exercise"),
         ] {
             step(
