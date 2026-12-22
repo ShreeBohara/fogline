@@ -197,10 +197,11 @@ fn ci(args: &[String]) -> Result<(), String> {
         let mut setup = Command::new(binary);
         setup.arg("drill-setup").current_dir(&root);
         step("exercises: build the local grader", setup)?;
-        for name in [
-            "container_reports_its_isolation",
-            "real_jest_grading",
-            "real_repair_grading",
+        for (kind, target, name) in [
+            ("--bin", "fogline", "container_reports_its_isolation"),
+            ("--bin", "fogline", "real_jest_grading"),
+            ("--bin", "fogline", "real_repair_grading"),
+            ("--test", "coverage", "quitting_a_real_exercise"),
         ] {
             step(
                 name,
@@ -209,8 +210,8 @@ fn ci(args: &[String]) -> Result<(), String> {
                     "--locked",
                     "-p",
                     "fogline",
-                    "--bin",
-                    "fogline",
+                    kind,
+                    target,
                     name,
                     "--",
                     "--ignored",
