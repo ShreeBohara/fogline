@@ -40,7 +40,6 @@ impl Snapshot {
         }
         let mut child = git::command()
             .current_dir(&repo.root)
-            .env("GIT_ALLOW_PROTOCOL", "")
             .args(["cat-file", "--batch"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

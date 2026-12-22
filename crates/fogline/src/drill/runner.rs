@@ -113,6 +113,8 @@ impl Verdict {
     }
 }
 
+/// Waits for `child` to end. Returns `None`, and leaves it running, once the
+/// deadline passes or `stop` is raised.
 fn wait_until(child: &mut Child, deadline: Instant, stop: &Stop) -> Option<ExitStatus> {
     loop {
         match child.try_wait() {
@@ -120,13 +122,14 @@ fn wait_until(child: &mut Child, deadline: Instant, stop: &Stop) -> Option<ExitS
             Ok(None) if Instant::now() < deadline && !stop.raised() => {
                 std::thread::sleep(Duration::from_millis(40))
             }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
+            _ => return None,
         }
     }
+}
+
+fn kill(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 // These Docker commands produce only a socket address, an image ID or a
@@ -138,9 +141,11 @@ fn docker_line(cmd: &mut Command, timeout: Duration) -> Result<String, String> {
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    if !wait_until(&mut child, Instant::now() + timeout, &Stop::default())
-        .is_some_and(|s| s.success())
-    {
+    let status = wait_until(&mut child, Instant::now() + timeout, &Stop::default());
+    if status.is_none() {
+        kill(&mut child);
+    }
+    if !status.is_some_and(|s| s.success()) {
         return Err("Local Docker did not complete the request.".into());
     }
     let mut text = String::new();
@@ -244,9 +249,49 @@ impl Sandbox {
         self.run_until(snapshot, test, edit, deadline, &Stop::default())
     }
 
-    /// Runs the test once. Raising `stop` ends the run early: the Docker
-    /// client is killed and its container removed, so a closed exercise
-    /// frees the grader within moments instead of running to its deadline.
+    /// Ends a run early, because its exercise closed or its time is up, and
+    /// removes its container. Returns how the Docker client ended: with
+    /// success if the test had already ended by itself, `None` if Docker hung.
+    ///
+    /// The client is not killed first. Docker creates a container it was asked
+    /// for even if the client that asked is gone, so killing the client at that
+    /// moment would leave a container that nobody removes.
+    fn end_early(&self, client: &mut Child, name: &str) -> Option<ExitStatus> {
+        let remove = || {
+            let _ = docker_line(
+                self.docker().args(["rm", "-f", name]),
+                Duration::from_secs(3),
+            );
+        };
+        // Docker can be slow to create a container, but a Docker that hangs
+        // must still release the single exercise slot.
+        let give_up = Instant::now() + Duration::from_secs(30);
+        let mut status = None;
+        while status.is_none() && Instant::now() < give_up {
+            // Does nothing while the container does not exist yet, so repeat it
+            // until the client ends: it does when its container is removed.
+            remove();
+            status = wait_until(
+                client,
+                Instant::now() + Duration::from_millis(200),
+                &Stop::default(),
+            );
+        }
+        if status.is_none() {
+            kill(client);
+        }
+        // A client that failed between creating its container and starting it
+        // leaves that container behind.
+        if !status.is_some_and(|s| s.success()) {
+            remove();
+        }
+        status
+    }
+
+    /// Runs the test once. Raising `stop` ends the run early and removes its
+    /// container, so a closed exercise frees the grader within moments
+    /// instead of running to its deadline. A test that has already ended by
+    /// then still gives its verdict.
     pub fn run_until(
         &self,
         snapshot: &Snapshot,
@@ -352,22 +397,18 @@ impl Sandbox {
                 &mut child,
                 deadline.min(Instant::now() + Duration::from_secs(75)),
                 stop,
-            );
-            if status.is_none() {
-                let _ = docker_line(
-                    self.docker().args(["rm", "-f", &name]),
-                    Duration::from_secs(3),
-                );
-            }
+            )
+            .or_else(|| self.end_early(&mut child, &name));
+            let completed = status.is_some_and(|s| s.success());
             let sent = send.join().expect("Docker input writer");
             let output = receive
                 .join()
                 .expect("Docker result reader")
                 .map_err(|e| e.to_string())?;
-            if status.is_none() && stop.raised() {
+            if !completed && stop.raised() {
                 return Err(CLOSED.into());
             }
-            if !status.is_some_and(|s| s.success()) || output.len() > 4096 || sent.is_err() {
+            if !completed || output.len() > 4096 || sent.is_err() {
                 return Err("The local grader did not complete. Check that Docker is running and has enough memory.".into());
             }
             Ok(output)

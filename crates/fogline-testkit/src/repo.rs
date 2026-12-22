@@ -396,7 +396,14 @@ impl Fixture {
     /// ones at HEAD. Their earlier versions stay behind. Without it, none
     /// of them is in the clone.
     pub fn partial_clone(&self, checkout: bool) -> io::Result<Fixture> {
-        self.filtered_clone("blob:none", checkout)
+        let options: &[&str] = if checkout { &[] } else { &["--no-checkout"] };
+        self.filtered_clone("blob:none", options)
+    }
+
+    /// Makes a bare partial clone of this fixture. It has no work tree, so
+    /// every file's content stays on the remote.
+    pub fn bare_partial_clone(&self) -> io::Result<Fixture> {
+        self.filtered_clone("blob:none", &["--bare"])
     }
 
     /// Makes a partial clone that lacks nothing. It leaves behind only
@@ -404,11 +411,11 @@ impl Fixture {
     /// are still those of a partial clone, so it shows what a tool does
     /// with one that happens to be complete.
     pub fn complete_partial_clone(&self) -> io::Result<Fixture> {
-        self.filtered_clone("blob:limit=1m", true)
+        self.filtered_clone("blob:limit=1m", &[])
     }
 
-    /// Clones this fixture with `git clone --filter=<filter>`.
-    fn filtered_clone(&self, filter: &str, checkout: bool) -> io::Result<Fixture> {
+    /// Clones this fixture with `git clone --filter=<filter>` and `options`.
+    fn filtered_clone(&self, filter: &str, options: &[&str]) -> io::Result<Fixture> {
         // A repository serves partial clones only when it is told to.
         self.git(["config", "uploadpack.allowFilter", "true"])?;
         // A partial clone asks its remote for each file it left behind, by
@@ -421,11 +428,7 @@ impl Fixture {
         // was downloaded" proves something.
         self.git(["config", "uploadpack.allowAnySHA1InWant", "true"])?;
         let filter = format!("--filter={filter}");
-        let mut options = vec![filter.as_str(), "--no-local"];
-        if !checkout {
-            options.push("--no-checkout");
-        }
-        self.git_clone(&options)
+        self.git_clone(&[&[filter.as_str(), "--no-local"], options].concat())
     }
 
     /// Records everything under the fixture's folder, its `.git` folder

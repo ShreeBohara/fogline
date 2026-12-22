@@ -202,7 +202,8 @@ pub fn discover(path: &Path) -> Result<Repository, Error> {
         "config",
         "-z",
         "--get-regexp",
-        r"^(extensions\.partialclone|remote\..*\.promisor)$",
+        // `remote.promisor`, without a remote's name, counts for git too.
+        r"^(extensions\.partialclone|remote\.(.*\.)?(promisor|partialclonefilter))$",
     ];
     let output = git::output_in(&root, &PROMISORS)?;
     // `config --get-regexp` exits with 1 when no setting matches.
@@ -264,8 +265,11 @@ pub fn discover(path: &Path) -> Result<Repository, Error> {
 /// Each record is `<key>` NEWLINE `<value>` NUL, or `<key>` NUL alone for a
 /// setting written without a value, which git reads as true.
 /// `extensions.partialclone` names the remote that holds the missing
-/// objects. `remote.<name>.promisor` is a yes-or-no setting. When in doubt
-/// the answer is yes: the price of a wrong yes is one extra check.
+/// objects. `remote.<name>.promisor` is a yes-or-no setting.
+/// `remote.<name>.partialclonefilter` says which objects to leave out, and
+/// git takes the remote for a source of missing objects whenever it is
+/// there, whatever its value. When in doubt the answer is yes: the price of
+/// a wrong yes is one extra check.
 fn promises_objects(output: &[u8]) -> bool {
     output
         .split(|&byte| byte == 0)
@@ -278,6 +282,9 @@ fn promises_objects(output: &[u8]) -> bool {
             };
             if key.eq_ignore_ascii_case(b"extensions.partialclone") {
                 return !value.is_empty();
+            }
+            if key.ends_with(b".partialclonefilter") {
+                return true;
             }
             let off: [&[u8]; 5] = [b"false", b"no", b"off", b"0", b""];
             !off.iter().any(|word| value.eq_ignore_ascii_case(word))
@@ -431,13 +438,16 @@ mod tests {
 
     #[test]
     fn recognises_the_settings_of_a_partial_clone() {
-        let on: [&[u8]; 6] = [
+        let on: [&[u8]; 9] = [
             b"remote.origin.promisor\ntrue\0",
             b"remote.origin.promisor\nYes\0",
             b"remote.origin.promisor\0",
             b"remote.origin.promisor\n1\0",
             b"extensions.partialclone\norigin\0",
             b"remote.a.promisor\nfalse\0remote.b.promisor\ntrue\0",
+            b"remote.origin.partialclonefilter\nblob:none\0",
+            b"remote.origin.partialclonefilter\n\0",
+            b"remote.a.promisor\nfalse\0remote.a.partialclonefilter\nfalse\0",
         ];
         for output in on {
             assert!(

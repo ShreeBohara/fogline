@@ -29,10 +29,11 @@ fn fixture() -> (Fixture, String, String) {
             "def balance(stock):\n    remaining = stock - 1\n    return max(0, remaining)\n",
         )
         .expect("write inventory implementation");
+    // A prediction never hides a whole number from -9 to 9, so expect a larger one.
     builder
         .write(
             "test_stock.py",
-            "from inventory import balance\ndef test_balance():\n    assert balance(4) == 3\n",
+            "from inventory import balance\ndef test_balance():\n    assert balance(40) == 39\n",
         )
         .expect("write stock test");
     let first = builder
