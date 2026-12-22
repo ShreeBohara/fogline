@@ -152,19 +152,20 @@ fn full_paths_only(path: &OsStr) -> Option<OsString> {
 ///   from 2.39.4 to 2.44.1. The next two settings stop the others, and the
 ///   engine also looks before it reads (`Repository::missing_objects`).
 /// - `GIT_ALLOW_PROTOCOL=/`: the only protocol git may use is one named `/`.
-///   There is none, so git refuses to connect to anything, a folder on this
+///   Git has none, so it refuses to connect to anything, a folder on this
 ///   machine included. The `protocol.*` settings of the repository cannot
 ///   change that, because git ignores them when the variable is set. This is
 ///   what stops git 2.25 to 2.28, which connect by themselves. An empty
-///   value is weaker: it allows a protocol with an empty name. Git then
-///   looks in the PATH for a program named `git-remote-`, and a PATH with
-///   `.` in it finds one in the scanned folder. No file can be named
-///   `git-remote-/`.
+///   value is weaker: it allows a protocol with an empty name, and git then
+///   looks in the `PATH` for a program named `git-remote-`. No file can be
+///   named `git-remote-/`. An alias can, from 2.54 on, and then a repository
+///   does define this protocol. The settings before and after this one keep
+///   such a git from using it.
 /// - `fetch.parallel=-1`: from 2.29 on, git starts `git fetch` for a missing
 ///   object, and a fetch has ways to start a program that the list of
-///   protocols does not cover. A negative number is an error, so `git fetch`
-///   stops while it reads its settings, before it does anything else. No
-///   other command reads this setting.
+///   protocols does not cover, or that such an alias opens. A negative number
+///   is an error, so `git fetch` stops while it reads its settings, before it
+///   does anything else. No other command reads this setting.
 /// - `log.mailmap=false`: do not read `.mailmap`, which `git log` does by
 ///   default, also when it prints no names. In a bare repository it reads the
 ///   one at HEAD, and a partial clone can lack that. An old git then tries to
@@ -478,26 +479,28 @@ mod tests {
         // them a comment. Forward slashes keep a Windows path intact.
         let program = format!("touch '{}' #", marker.display()).replace('\\', "/");
         let alias = format!("!{program}");
-        for (url, setting, value, commands) in [
+        let both = &["ls-remote", "fetch"][..];
+        for (address, value, setting, program, commands) in [
             (
+                "url",
                 "ssh://example.invalid/away",
                 "core.sshCommand",
                 &program,
-                &["ls-remote", "fetch"],
+                both,
             ),
-            (
-                ".",
-                "remote.away.uploadpack",
-                &program,
-                &["ls-remote", "fetch"],
-            ),
+            ("url", ".", "remote.away.uploadpack", &program, both),
             // A protocol with an empty name, which an empty list allows.
-            ("::", "alias.remote-", &alias, &["ls-remote", "fetch"]),
+            ("url", "::", "alias.remote-", &alias, both),
+            // The protocol `/`, which the list allows. An alias can define it
+            // from git 2.54 on. `ls-remote` would use it, but the engine never
+            // runs that, and git itself runs only `fetch`.
+            ("vcs", "/", "alias.remote-/.command", &alias, &["fetch"]),
         ] {
             let fixture = fogline_testkit::f1::build().unwrap();
-            fixture.git(["config", "remote.away.url", url]).unwrap();
+            let address = format!("remote.away.{address}");
+            fixture.git(["config", &address, value]).unwrap();
             fixture.git(["config", "protocol.allow", "always"]).unwrap();
-            fixture.git(["config", setting, value]).unwrap();
+            fixture.git(["config", setting, program]).unwrap();
             for command in commands {
                 // The second time, the caller brings the weaker empty value.
                 for env in [&[][..], &[("GIT_ALLOW_PROTOCOL", "")]] {
