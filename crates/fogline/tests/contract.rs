@@ -556,6 +556,37 @@ fn scan_of_a_partial_clone_that_lacks_nothing_works_and_downloads_nothing() {
     );
 }
 
+/// In a bare repository `git log` reads HEAD's `.mailmap`, whatever it is asked
+/// to print, and a partial clone can lack that file. The scan asks for HEAD's
+/// date before it looks for missing objects, so with a git older than 2.45 it
+/// used to end there, with git's own words. CI runs this with git 2.25.
+#[test]
+fn scan_of_a_bare_partial_clone_with_a_mailmap_exits_with_3_and_downloads_nothing() {
+    let source = f1::build().unwrap();
+    fs::write(source.path().join(".mailmap"), "Ada <ada@example.com>\n").unwrap();
+    source.git(["add", ".mailmap"]).unwrap();
+    let ada = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
+    source
+        .git(
+            ada.into_iter()
+                .chain(["commit", "--quiet", "-m", "mailmap"]),
+        )
+        .unwrap();
+    let clone = source.bare_partial_clone().unwrap();
+    let before = clone.snapshot().unwrap();
+
+    let run = scan(&clone.path());
+    assert_fails(
+        &run,
+        3,
+        "is a partial clone, and 7 objects that this commit needs are not in it",
+    );
+    assert!(
+        clone.snapshot().unwrap() == before,
+        "the scan changed the clone"
+    );
+}
+
 /// A repository that names a program for git to start whenever it downloads
 /// an object that is missing, and that lacks `object`. The program does
 /// nothing but create `marker`. Nothing in such a configuration survives

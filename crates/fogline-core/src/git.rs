@@ -139,6 +139,12 @@ const NO_PROTOCOL: &str = "/";
 ///   protocols does not cover. A negative number is an error, so `git fetch`
 ///   stops while it reads its settings, before it does anything else. No
 ///   other command reads this setting.
+/// - `log.mailmap=false`: do not read `.mailmap`, which `git log` does by
+///   default, also when it prints no names. In a bare repository it reads the
+///   one at HEAD, and a partial clone can lack that. An old git then tries to
+///   download it before the engine has looked for missing objects, and the
+///   person gets git's error instead of an explanation. The engine takes names
+///   as the commits record them, so it never needs the file.
 /// - `GIT_ATTR_NOSYSTEM=1`, `core.attributesFile=/dev/null`: ignore the
 ///   attributes files of the machine and of the user. An attributes file
 ///   can declare a file binary, which removes its line counts, so a line
@@ -168,6 +174,7 @@ pub fn command() -> Command {
         .env("LC_ALL", "C")
         .args(["-c", "core.fsmonitor="])
         .args(["-c", "fetch.parallel=-1"])
+        .args(["-c", "log.mailmap=false"])
         .args(["-c", "core.quotepath=false"])
         .args(["-c", "i18n.logOutputEncoding=UTF-8"])
         .args(["-c", "core.attributesFile=/dev/null"])
@@ -374,6 +381,8 @@ mod tests {
                 "core.fsmonitor=",
                 "-c",
                 "fetch.parallel=-1",
+                "-c",
+                "log.mailmap=false",
                 "-c",
                 "core.quotepath=false",
                 "-c",
