@@ -325,38 +325,3 @@ fn a_snapshot_names_what_was_added_changed_and_removed() {
     );
     fixture.assert_unchanged(&before);
 }
-
-/// For one run on GitHub's computers, whose git is newer than the one here:
-/// what does a commit in a clone leave behind for a moment? The next commit
-/// fixes the cause and replaces this test.
-#[test]
-fn a_clone_is_at_rest_once_a_commit_has_returned() {
-    let clone = f1::build().unwrap().git_clone(&["--no-local"]).unwrap();
-    let mut seen = std::collections::BTreeMap::new();
-    for _ in 0..50 {
-        clone
-            .git([
-                "-c",
-                "user.name=Fixture",
-                "-c",
-                "user.email=fixture@example.invalid",
-                "commit",
-                "--quiet",
-                "--allow-empty",
-                "--message=More",
-            ])
-            .unwrap();
-        let changes = match clone.snapshot() {
-            Ok(before) => {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-                clone.changes_since(&before).unwrap()
-            }
-            Err(err) => vec![format!("gone while it was read: {err}")],
-        };
-        for change in changes {
-            *seen.entry(change).or_insert(0) += 1;
-        }
-    }
-    let git = clone.git(["--version"]).unwrap();
-    assert!(seen.is_empty(), "{git}, 50 commits: {seen:#?}");
-}

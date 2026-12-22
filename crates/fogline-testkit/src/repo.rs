@@ -31,14 +31,18 @@ const INHERITED_GIT_VARIABLES: [&str; 9] = [
 ];
 
 /// Repository settings that would otherwise differ between machines.
-const PINNED_CONFIG: [(&str, &str); 4] = [
+const PINNED_CONFIG: [(&str, &str); 5] = [
     // Store bytes exactly as written, on every platform.
     ("core.autocrlf", "false"),
     // Record every file as a plain 100644 file, whatever the file system says.
     ("core.filemode", "false"),
     ("commit.gpgsign", "false"),
-    // No background maintenance while a test is reading the repository.
+    // No background maintenance while a test is reading the repository. Since
+    // git 2.55 its lock file, `.git/objects/maintenance.lock`, can outlive the
+    // command that started it, so it can go while a test compares snapshots.
+    // Git before 2.30 knows only the first of these two.
     ("gc.auto", "0"),
+    ("maintenance.auto", "false"),
 ];
 
 /// A temporary directory holding `repo/`, the repository, and `home/`, an
@@ -371,7 +375,11 @@ impl Fixture {
     pub fn git_clone(&self, options: &[&str]) -> io::Result<Fixture> {
         let sandbox = Sandbox::new()?;
         let source = self.path();
+        // Given to `git clone` itself, the settings also hold while it runs: a
+        // partial clone downloads files, which can start maintenance too.
+        let settings = PINNED_CONFIG.map(|(key, value)| format!("--config={key}={value}"));
         let mut args: Vec<&OsStr> = vec![OsStr::new("clone"), OsStr::new("--quiet")];
+        args.extend(settings.iter().map(OsStr::new));
         args.extend(options.iter().map(OsStr::new));
         // Clone into `repo/` itself, which is empty, so `path()` finds it.
         args.extend([source.as_os_str(), OsStr::new(".")]);
@@ -492,5 +500,35 @@ impl Fixture {
         S: AsRef<OsStr>,
     {
         run_bytes(self.sandbox.git(args), None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The trace names every process git starts. With `git maintenance` among
+    /// them, a repository can still change after git has returned.
+    #[test]
+    fn a_commit_starts_no_maintenance_in_a_fixture_or_its_clones() {
+        let who = Identity {
+            name: "Fixture",
+            email: "fixture@example.invalid",
+        };
+        let built = crate::f1::build().unwrap();
+        let clone = built.git_clone(&["--no-local"]).unwrap();
+        let partial = built.partial_clone(true).unwrap();
+        for fixture in [&built, &clone, &partial] {
+            let mut commit =
+                fixture
+                    .sandbox
+                    .git(["commit", "--quiet", "--allow-empty", "--message=More"]);
+            sign(&mut commit, who, 1_700_000_000);
+            let output = commit.env("GIT_TRACE", "1").output().unwrap();
+            let trace = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{trace}");
+            assert!(trace.contains("trace: "), "{trace}");
+            assert!(!trace.contains("git maintenance"), "{trace}");
+        }
     }
 }

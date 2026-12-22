@@ -45,6 +45,9 @@ class Comparison(unittest.TestCase):
         self.git("config", "user.email", IDENTITY)
         self.git("config", "commit.gpgsign", "false")
         self.git("config", "core.autocrlf", "false")
+        # No background maintenance: since git 2.55 its lock file can outlive the
+        # commit that started it, and go while two inventories are compared.
+        self.git("config", "maintenance.auto", "false")
         self.git("config", "core.hooksPath", str(self.root / "no-hooks"))
         self.old = "original\tname.txt"
         self.new = "new\nname.txt"
