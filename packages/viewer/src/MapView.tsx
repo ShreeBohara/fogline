@@ -362,9 +362,7 @@ export function MapView({
             moved.current = false;
             down.current = { x: e.clientX, y: e.clientY };
             if (e.pointerType === "touch") {
-              const b = e.currentTarget.getBoundingClientRect();
-              const x = e.clientX - b.left,
-                y = e.clientY - b.top;
+              const { x, y } = mapPoint(e);
               hold.current = setTimeout(() => {
                 const cell = map.current?.pick(x, y);
                 if (cell) {

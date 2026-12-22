@@ -321,6 +321,19 @@ export async function checkLivingFog({ page, open, frame, desktop, phone }) {
     0,
     "a folder that is still opening names no tile",
   );
+  if (page.context().browser().browserType().name() === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints) =>
+      session.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", [{ x, y }]);
+    assert.equal(
+      await page.getByRole("tooltip").locator("strong").textContent(),
+      "framework/routing/",
+      "a finger held on a folder that is still opening previews the tile drawn there",
+    );
+    await touch("touchEnd", []);
+    await session.detach();
+  }
   await page.evaluate(() => window.releaseMotion());
   await page.mouse.click(x, y);
   await page.waitForFunction(
