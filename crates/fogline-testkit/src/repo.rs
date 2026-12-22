@@ -1,10 +1,10 @@
 //! Building git repositories with every source of variation pinned.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use tempfile::TempDir;
@@ -31,14 +31,18 @@ const INHERITED_GIT_VARIABLES: [&str; 9] = [
 ];
 
 /// Repository settings that would otherwise differ between machines.
-const PINNED_CONFIG: [(&str, &str); 4] = [
+const PINNED_CONFIG: [(&str, &str); 5] = [
     // Store bytes exactly as written, on every platform.
     ("core.autocrlf", "false"),
     // Record every file as a plain 100644 file, whatever the file system says.
     ("core.filemode", "false"),
     ("commit.gpgsign", "false"),
-    // No background maintenance while a test is reading the repository.
+    // No background maintenance while a test is reading the repository. Since
+    // git 2.55 its lock file, `.git/objects/maintenance.lock`, can outlive the
+    // command that started it, so it can go while a test compares snapshots.
+    // Git before 2.30 knows only the first of these two.
     ("gc.auto", "0"),
+    ("maintenance.auto", "false"),
 ];
 
 /// A temporary directory holding `repo/`, the repository, and `home/`, an
@@ -141,6 +145,11 @@ fn sign(command: &mut Command, who: Identity, unix_time: i64) {
         .env("GIT_COMMITTER_NAME", who.name)
         .env("GIT_COMMITTER_EMAIL", who.email)
         .env("GIT_COMMITTER_DATE", &date);
+}
+
+/// Puts the path into an error from the file system, which leaves it out.
+fn naming(path: &Path) -> impl FnOnce(io::Error) -> io::Error {
+    move |err| io::Error::new(err.kind(), format!("{}: {err}", path.display()))
 }
 
 /// The commit HEAD points to, or `None` in a repository with no commits.
@@ -366,7 +375,11 @@ impl Fixture {
     pub fn git_clone(&self, options: &[&str]) -> io::Result<Fixture> {
         let sandbox = Sandbox::new()?;
         let source = self.path();
+        // Given to `git clone` itself, the settings also hold while it runs: a
+        // partial clone downloads files, which can start maintenance too.
+        let settings = PINNED_CONFIG.map(|(key, value)| format!("--config={key}={value}"));
         let mut args: Vec<&OsStr> = vec![OsStr::new("clone"), OsStr::new("--quiet")];
+        args.extend(settings.iter().map(OsStr::new));
         args.extend(options.iter().map(OsStr::new));
         // Clone into `repo/` itself, which is empty, so `path()` finds it.
         args.extend([source.as_os_str(), OsStr::new(".")]);
@@ -383,7 +396,14 @@ impl Fixture {
     /// ones at HEAD. Their earlier versions stay behind. Without it, none
     /// of them is in the clone.
     pub fn partial_clone(&self, checkout: bool) -> io::Result<Fixture> {
-        self.filtered_clone("blob:none", checkout)
+        let options: &[&str] = if checkout { &[] } else { &["--no-checkout"] };
+        self.filtered_clone("blob:none", options)
+    }
+
+    /// Makes a bare partial clone of this fixture. It has no work tree, so
+    /// every file's content stays on the remote.
+    pub fn bare_partial_clone(&self) -> io::Result<Fixture> {
+        self.filtered_clone("blob:none", &["--bare"])
     }
 
     /// Makes a partial clone that lacks nothing. It leaves behind only
@@ -391,11 +411,11 @@ impl Fixture {
     /// are still those of a partial clone, so it shows what a tool does
     /// with one that happens to be complete.
     pub fn complete_partial_clone(&self) -> io::Result<Fixture> {
-        self.filtered_clone("blob:limit=1m", true)
+        self.filtered_clone("blob:limit=1m", &[])
     }
 
-    /// Clones this fixture with `git clone --filter=<filter>`.
-    fn filtered_clone(&self, filter: &str, checkout: bool) -> io::Result<Fixture> {
+    /// Clones this fixture with `git clone --filter=<filter>` and `options`.
+    fn filtered_clone(&self, filter: &str, options: &[&str]) -> io::Result<Fixture> {
         // A repository serves partial clones only when it is told to.
         self.git(["config", "uploadpack.allowFilter", "true"])?;
         // A partial clone asks its remote for each file it left behind, by
@@ -408,11 +428,7 @@ impl Fixture {
         // was downloaded" proves something.
         self.git(["config", "uploadpack.allowAnySHA1InWant", "true"])?;
         let filter = format!("--filter={filter}");
-        let mut options = vec![filter.as_str(), "--no-local"];
-        if !checkout {
-            options.push("--no-checkout");
-        }
-        self.git_clone(&options)
+        self.git_clone(&[&[filter.as_str(), "--no-local"], options].concat())
     }
 
     /// Records everything under the fixture's folder, its `.git` folder
@@ -423,7 +439,7 @@ impl Fixture {
         let mut found = Snapshot::new();
         let mut folders = vec![root.clone()];
         while let Some(folder) = folders.pop() {
-            for entry in fs::read_dir(&folder)? {
+            for entry in fs::read_dir(&folder).map_err(naming(&folder))? {
                 let entry = entry?;
                 let path = entry.path();
                 let relative = path
@@ -434,11 +450,39 @@ impl Fixture {
                     found.insert(relative, None);
                     folders.push(path);
                 } else {
-                    found.insert(relative, Some(fs::read(&path)?));
+                    let content = fs::read(&path).map_err(naming(&path))?;
+                    found.insert(relative, Some(content));
                 }
             }
         }
         Ok(found)
+    }
+
+    /// What is different under the fixture's folder since `before`: one line
+    /// for each path, in order, and none if everything is as it was. It
+    /// leaves contents out, which are mostly git objects.
+    pub fn changes_since(&self, before: &Snapshot) -> io::Result<Vec<String>> {
+        let now = self.snapshot()?;
+        let paths: BTreeSet<&PathBuf> = before.keys().chain(now.keys()).collect();
+        let mut changes = Vec::new();
+        for path in paths {
+            let what = match (before.get(path), now.get(path)) {
+                (None, _) => "added",
+                (_, None) => "removed",
+                (then, now) if then != now => "changed",
+                _ => continue,
+            };
+            changes.push(format!("{what} {}", path.display()));
+        }
+        Ok(changes)
+    }
+
+    /// Fails the test if anything under the fixture's folder is different
+    /// since `before`, and names each path that is.
+    #[track_caller]
+    pub fn assert_unchanged(&self, before: &Snapshot) {
+        let changes = self.changes_since(before).expect("read the fixture");
+        assert!(changes.is_empty(), "the fixture changed: {changes:#?}");
     }
 
     /// Runs git inside the fixture and returns its trimmed standard output.
@@ -459,5 +503,35 @@ impl Fixture {
         S: AsRef<OsStr>,
     {
         run_bytes(self.sandbox.git(args), None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The trace names every process git starts. With `git maintenance` among
+    /// them, a repository can still change after git has returned.
+    #[test]
+    fn a_commit_starts_no_maintenance_in_a_fixture_or_its_clones() {
+        let who = Identity {
+            name: "Fixture",
+            email: "fixture@example.invalid",
+        };
+        let built = crate::f1::build().unwrap();
+        let clone = built.git_clone(&["--no-local"]).unwrap();
+        let partial = built.partial_clone(true).unwrap();
+        for fixture in [&built, &clone, &partial] {
+            let mut commit =
+                fixture
+                    .sandbox
+                    .git(["commit", "--quiet", "--allow-empty", "--message=More"]);
+            sign(&mut commit, who, 1_700_000_000);
+            let output = commit.env("GIT_TRACE", "1").output().unwrap();
+            let trace = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{trace}");
+            assert!(trace.contains("trace: "), "{trace}");
+            assert!(!trace.contains("git maintenance"), "{trace}");
+        }
     }
 }

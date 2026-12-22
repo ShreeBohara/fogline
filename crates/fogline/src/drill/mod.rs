@@ -20,13 +20,15 @@ pub(crate) use receipts::verified_lines;
 use runner::Sandbox;
 use serde::Serialize;
 use snapshot::Snapshot;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 /// Raised when nobody waits for the work any more: the browser closed the
 /// request because the person closed the exercise. Grading stops at the next
-/// check, within 40 ms, and removes its container.
+/// check, within 40 ms, and removes its container. The test decides, not the
+/// page: if it has already ended, its verdict is recorded as usual.
 #[derive(Clone, Default)]
 pub struct Stop(Arc<AtomicBool>);
 
@@ -138,58 +140,43 @@ impl Service {
                 "Choose a source line inside a function.".into(),
             ));
         }
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-        let candidates = mission::candidates(&self.repo, &self.files, file, line, kind)
+        let deadline = Instant::now() + PREPARATION;
+        let mut candidates = mission::candidates(&self.repo, &self.files, file, line, kind)
             .map_err(StartError::Selection)?;
         let mut reason =
             "No named project test was found for this function at the scanned revision.".to_owned();
-        let mut selected = None;
-        let mut checked = false;
-        for candidate in candidates.take(3) {
+        let first = loop {
             if stop.raised() {
                 return Err(StartError::Local(runner::CLOSED.into()));
             }
-            if std::time::Instant::now() >= deadline {
-                break;
+            match candidates.next() {
+                Some(Ok(m)) => break m,
+                Some(Err(e)) => reason = e,
+                None => return Err(StartError::Selection(reason)),
             }
-            let candidate = match candidate {
-                Ok(m) => m,
-                Err(e) => {
-                    reason = e;
-                    continue;
-                }
-            };
-            // Every candidate is the same function. Refuse before any
-            // container runs if today's answer for it is already used.
-            if !checked {
-                attempts::check(&self.repo, &candidate.function, schedule::now()?)
-                    .map_err(StartError::Selection)?;
-                checked = true;
-            }
-            if self.sandbox.is_none() {
-                self.sandbox = Some(Sandbox::connect()?);
-            }
-            if self.snapshot.is_none() {
-                self.snapshot = Some(Snapshot::new(&self.repo, &self.files)?);
-            }
-            let sandbox = self.sandbox.as_ref().expect("initialized sandbox");
-            let snapshot = self.snapshot.as_ref().expect("initialized snapshot");
-            match validate(sandbox, snapshot, &candidate, deadline, stop)? {
-                Ok(case) => {
-                    selected = Some((candidate, case));
-                    break;
-                }
-                Err(unavailable) => reason = unavailable,
-            }
+        };
+        // Every candidate is the same function. Refuse before any container
+        // runs if today's answer for it is already used.
+        attempts::check(&self.repo, &first.function, schedule::now()?)
+            .map_err(StartError::Selection)?;
+        if self.sandbox.is_none() {
+            self.sandbox = Some(Sandbox::connect()?);
         }
-        let (m, case) = selected.ok_or(StartError::Selection(reason))?;
-        let others = other_tests(
-            self.sandbox.as_ref().expect("validated mission"),
-            self.snapshot.as_ref().expect("validated mission"),
-            &m,
+        if self.snapshot.is_none() {
+            self.snapshot = Some(Snapshot::new(&self.repo, &self.files)?);
+        }
+        let Prepared {
+            mission: m,
+            case,
+            others,
+        } = Preflight::new(
+            self.sandbox.as_ref().expect("initialized sandbox"),
+            self.snapshot.as_ref().expect("initialized snapshot"),
             deadline,
             stop,
-        )?;
+        )
+        .prepare(std::iter::once(Ok(first)).chain(candidates))?
+        .map_err(StartError::Selection)?;
         coverage::observe(
             &self.repo,
             &self.files,
@@ -351,78 +338,178 @@ fn judge(
     Ok(Judged::Passed(tests))
 }
 
-/// The other tests of the function in the selected test's file that pass as
-/// the code stands, so they can judge an answer that edits the function. One
-/// that fails or does not run now could not tell a right answer from a wrong
-/// one, so it is left out.
-fn other_tests(
-    sandbox: &Sandbox,
-    snapshot: &Snapshot,
-    m: &Mission,
-    deadline: std::time::Instant,
-    stop: &Stop,
-) -> Result<Vec<(mission::TestRun, String)>, String> {
-    let mut passing = vec![];
-    for selector in &m.others {
-        let run = mission::TestRun {
-            selector: Some(selector.clone()),
-            ..m.test.clone()
-        };
-        let baseline = sandbox.run_until(snapshot, &run, None, deadline, stop)?;
-        if baseline.outcome == "passed"
-            && let Some(case) = baseline.case
-        {
-            passing.push((run, case));
-        }
-    }
-    Ok(passing)
+/// How long preparing an exercise may take, from the click to the question.
+const PREPARATION: Duration = Duration::from_secs(90);
+const OUT_OF_TIME: &str =
+    "Time ran out before an exercise was ready. Try again when this computer is less busy.";
+
+/// An exercise that is ready to show.
+struct Prepared {
+    mission: Mission,
+    case: String,
+    others: Vec<(mission::TestRun, String)>,
 }
 
-// Infrastructure errors stop the request. A candidate rejected by a real test
-// may have a better matching test, so the caller can try the next candidate.
-fn validate(
-    sandbox: &Sandbox,
-    snapshot: &Snapshot,
-    mission: &Mission,
-    deadline: std::time::Instant,
-    stop: &Stop,
-) -> Result<Result<String, String>, String> {
-    let run = |edit: Option<&mission::Edit>| {
-        sandbox.run_until(snapshot, &mission.test, edit, deadline, stop)
-    };
-    let baseline = run(None)?;
-    if baseline.outcome != "passed" {
-        return Ok(Err(baseline
-            .reason
-            .unwrap_or(
-                "The selected project test does not pass at this revision in the offline grader.",
-            )
-            .into()));
-    }
-    let Some(case) = baseline
-        .case
-        .clone()
-        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-    else {
-        return Ok(Err(
-            "The grader did not identify a single executed project test.".into(),
-        ));
-    };
-    // The baseline is the answer in place: an exercise only hides or
-    // reorders code that is already there.
-    let check = run(Some(mission.coverage_control()))?;
-    if !check.confirms_target(&baseline) {
-        return Ok(Err(
-            "This test did not demonstrate that it exercises the selected function.".into(),
-        ));
-    }
-    for control in mission.controls() {
-        let wrong = run(Some(&control))?;
-        if wrong.outcome != "failed" || wrong.case.as_ref() != Some(&case) {
-            return Ok(Err(
-                "The test could not distinguish a wrong answer for this function.".into(),
-            ));
+/// The checks before an exercise is offered, and what the grader has already
+/// said during them. All orderings with one test share its baseline and its
+/// coverage probe, and runs of statements that overlap share swaps. None of
+/// these runs again once it gave a verdict.
+struct Preflight<'a> {
+    sandbox: &'a Sandbox,
+    snapshot: &'a Snapshot,
+    deadline: Instant,
+    stop: &'a Stop,
+    /// The verdict of each run so far: a test, and the changed file if any.
+    seen: HashMap<(mission::TestRun, Option<mission::Edit>), runner::Verdict>,
+}
+
+impl<'a> Preflight<'a> {
+    fn new(
+        sandbox: &'a Sandbox,
+        snapshot: &'a Snapshot,
+        deadline: Instant,
+        stop: &'a Stop,
+    ) -> Self {
+        Self {
+            sandbox,
+            snapshot,
+            deadline,
+            stop,
+            seen: HashMap::new(),
         }
     }
-    Ok(Ok(case))
+
+    /// The first candidate whose test passes, reaches the function and fails
+    /// every wrong answer the exercise can name. If there is none, why the
+    /// last one tried was no use, or that the time ran out on it. An error
+    /// means the grader failed, or had no time for even the first one or for
+    /// the other tests. The person can then try the same exercise again.
+    fn prepare(
+        &mut self,
+        candidates: impl Iterator<Item = Result<Mission, String>>,
+    ) -> Result<Result<Prepared, String>, String> {
+        let mut reason = None;
+        for candidate in candidates {
+            if self.stop.raised() {
+                return Err(runner::CLOSED.into());
+            }
+            let mission = match candidate {
+                Ok(mission) => mission,
+                Err(unavailable) => {
+                    reason = Some(unavailable);
+                    continue;
+                }
+            };
+            match self.validate(&mission) {
+                Ok(Ok(case)) => {
+                    let others = self.other_tests(&mission)?;
+                    return Ok(Ok(Prepared {
+                        mission,
+                        case,
+                        others,
+                    }));
+                }
+                Ok(Err(unavailable)) => reason = Some(unavailable),
+                // The grader did its work on the candidates before this one,
+                // so the message should not send anyone to check Docker.
+                Err(_) if reason.is_some() && Instant::now() >= self.deadline => {
+                    return Ok(Err(OUT_OF_TIME.into()));
+                }
+                Err(failure) => return Err(failure),
+            }
+        }
+        Ok(Err(reason.unwrap_or_default()))
+    }
+
+    fn run(
+        &mut self,
+        test: &mission::TestRun,
+        edit: Option<&mission::Edit>,
+    ) -> Result<runner::Verdict, String> {
+        let key = (test.clone(), edit.cloned());
+        if let Some(known) = self.seen.get(&key) {
+            return Ok(known.clone());
+        }
+        let verdict =
+            self.sandbox
+                .run_until(self.snapshot, test, edit, self.deadline, self.stop)?;
+        self.seen.insert(key, verdict.clone());
+        Ok(verdict)
+    }
+
+    /// The other tests of the function in the selected test's file that pass
+    /// as the code stands, so they can judge an answer that edits the
+    /// function. One that fails or does not run now could not tell a right
+    /// answer from a wrong one, so it is left out.
+    fn other_tests(&mut self, m: &Mission) -> Result<Vec<(mission::TestRun, String)>, String> {
+        // One may have been tried as the selected test. If it gave no verdict
+        // then, perhaps on a busy computer, it is asked again.
+        self.seen
+            .retain(|_, verdict| verdict.outcome != "unavailable");
+        let mut passing = vec![];
+        for selector in &m.others {
+            let run = mission::TestRun {
+                selector: Some(selector.clone()),
+                ..m.test.clone()
+            };
+            let baseline = self.run(&run, None)?;
+            if baseline.outcome == "passed"
+                && let Some(case) = baseline.case
+            {
+                passing.push((run, case));
+            }
+        }
+        Ok(passing)
+    }
+
+    // Infrastructure errors stop the request. A candidate rejected by a real test
+    // may have a better matching test, so the caller can try the next candidate.
+    fn validate(&mut self, mission: &Mission) -> Result<Result<String, String>, String> {
+        let baseline = self.run(&mission.test, None)?;
+        if baseline.outcome != "passed" {
+            return Ok(Err(baseline
+                .reason
+                .unwrap_or(
+                    "The selected project test does not pass at this revision in the offline grader.",
+                )
+                .into()));
+        }
+        let Some(case) = baseline
+            .case
+            .clone()
+            .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        else {
+            return Ok(Err(
+                "The grader did not identify a single executed project test.".into(),
+            ));
+        };
+        // The baseline is the answer in place: an exercise only hides or
+        // reorders code that is already there.
+        let check = self.run(&mission.test, Some(mission.coverage_control()))?;
+        if !check.confirms_target(&baseline) {
+            return Ok(Err(
+                "This test did not demonstrate that it exercises the selected function.".into(),
+            ));
+        }
+        // Swaps already tried in an overlapping run of statements come first,
+        // since they cost nothing. Then the last ones: those statements are
+        // the least likely to run in this test, and a swap that never runs
+        // is not rejected.
+        let tried = |swap: &mission::Edit| {
+            self.seen
+                .contains_key(&(mission.test.clone(), Some(swap.clone())))
+        };
+        let mut controls = mission.controls();
+        controls.reverse();
+        controls.sort_by_key(|swap| !tried(swap));
+        for control in &controls {
+            let wrong = self.run(&mission.test, Some(control))?;
+            if wrong.outcome != "failed" || wrong.case.as_ref() != Some(&case) {
+                return Ok(Err(
+                    "The test could not distinguish a wrong answer for this function.".into(),
+                ));
+            }
+        }
+        Ok(Ok(case))
+    }
 }

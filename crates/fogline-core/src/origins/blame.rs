@@ -28,7 +28,6 @@ pub fn blame_file(repo: &Repository, file: &FileEntry) -> Result<FileOrigins, Er
     let path = path_argument(file.git_path()).ok_or(Error::Invalid("unrepresentable path"))?;
     let mut child = git::command()
         .current_dir(&repo.root)
-        .env("GIT_ALLOW_PROTOCOL", "")
         .env("GIT_ATTR_SOURCE", &repo.head)
         .env_remove("GIT_DIFF_OPTS")
         .args([

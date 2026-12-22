@@ -1556,10 +1556,8 @@ fn a_partial_clone_without_its_history_is_refused_and_left_alone() {
         matches!(result, Err(history::Error::MissingObjects { missing: 3 })),
         "{result:?}"
     );
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "reading changed the clone: something was downloaded"
-    );
+    // A download would show up as a new pack.
+    clone.assert_unchanged(&before);
 }
 
 /// With every version in the clone there is nothing to download, and its
@@ -1575,10 +1573,7 @@ fn a_partial_clone_that_lacks_nothing_is_read_and_left_alone() {
     let history = history::read(&found, 4).unwrap();
 
     assert_eq!(history, read(&source));
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "reading changed the clone"
-    );
+    clone.assert_unchanged(&before);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Exact-revision test reachability. These records contain no learner outcome.
 use super::{
     mission::{self, Mission, Runner, Starter},
-    state,
+    state::{self, Folder},
 };
 use fogline_core::{
     files::{self, Files},
@@ -139,11 +139,11 @@ pub(super) fn observe(
 }
 
 fn read(repo: &Repository) -> Result<Vec<Edge>, String> {
+    // The same commit is the same repository, so an observation at this
+    // revision holds whichever checkout wrote it.
     let mut edges = Vec::new();
-    // Observations are written under the repository's key. Those written
-    // before it existed, under the folder's key, are still read.
-    for family in state::families(repo, "coverage")? {
-        read_into(&family.join(&repo.head), repo, &mut edges)?;
+    for folder in state::folders(repo, "coverage")? {
+        edges.append(&mut folder.or_skip(read_folder(&folder, repo))?);
     }
     edges.sort_by(|a, b| {
         (
@@ -169,14 +169,12 @@ fn read(repo: &Repository) -> Result<Vec<Edge>, String> {
     Ok(edges)
 }
 
-fn read_into(
-    dir: &std::path::Path,
-    repo: &Repository,
-    edges: &mut Vec<Edge>,
-) -> Result<(), String> {
-    let entries = match fs::read_dir(dir) {
+/// The observations of this revision in one folder.
+fn read_folder(folder: &Folder, repo: &Repository) -> Result<Vec<Edge>, String> {
+    let mut edges = Vec::new();
+    let entries = match fs::read_dir(folder.path.join(&repo.head)) {
         Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(edges),
         Err(e) => return Err(e.to_string()),
     };
     for entry in entries {
@@ -187,10 +185,7 @@ fn read_into(
         {
             continue;
         }
-        let mut bytes = Vec::new();
-        fs::File::open(&path)
-            .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
-            .map_err(|e| e.to_string())?;
+        let bytes = folder.or_skip(contents(&path))?;
         if bytes.len() as u64 > LIMIT
             || path.file_stem().and_then(|s| s.to_str()) != Some(state::digest(&bytes).as_str())
         {
@@ -202,7 +197,16 @@ fn read_into(
             edges.push(edge);
         }
     }
-    Ok(())
+    Ok(edges)
+}
+
+/// The start of a file, one byte past the limit so that a longer one shows.
+fn contents(path: &Path) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    Ok(bytes)
 }
 
 pub(super) fn starters(repo: &Repository, files: &Files) -> Result<Vec<Starter>, String> {

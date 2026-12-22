@@ -6,9 +6,11 @@
 //! the engine reads, and so that git never takes a lock or stops to ask a
 //! question.
 
+use std::env;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 /// A git release number, such as 2.52.0.
@@ -102,8 +104,35 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
     "GIT_ATTR_SOURCE",
 ];
 
+/// The value of `GIT_ALLOW_PROTOCOL` for every call. [`command`] says why.
+const NO_PROTOCOL: &str = "/";
+
+/// The entries of a `PATH` that are full paths, or `None` when all of them
+/// are, so that nothing has to change.
+///
+/// Git runs in the scanned folder, and on Unix every other entry leads into
+/// that folder: `.`, an empty one, or the `./node_modules/.bin` that `pnpm
+/// exec` puts in front. On Windows it leads into the folder Fogline was
+/// started in, often the same one. The folder could then bring a `git` of its
+/// own, and a scan would start it.
+fn full_paths_only(path: &OsStr) -> Option<OsString> {
+    let entries: Vec<PathBuf> = env::split_paths(path).collect();
+    let mut full: Vec<&Path> = entries.iter().map(PathBuf::as_path).collect();
+    full.retain(|entry| entry.is_absolute());
+    if full.len() == entries.len() {
+        return None;
+    }
+    if full.is_empty() {
+        // An empty `PATH` would mean the folder git runs in once more.
+        full.push(Path::new("/"));
+    }
+    Some(env::join_paths(full).expect("entries of a PATH can form a PATH"))
+}
+
 /// Starts a git invocation with the pinned environment and configuration.
 ///
+/// - `PATH`: git gets it as it is, or without the entries that are not full
+///   paths if there are any. [`full_paths_only`] says why.
 /// - `GIT_OPTIONAL_LOCKS=0`: never write to the repository just to read it.
 /// - An empty `core.fsmonitor` disables the built-in monitor. Git 2.25
 ///   interprets even "false" as a hook name, so give it no program name.
@@ -115,11 +144,34 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
 ///   different contents under the commit ID recorded in the bundle or notes.
 /// - `GIT_NO_LAZY_FETCH=1`: in a partial clone, fail instead of downloading
 ///   an object that is missing. A download is a network request and a write
-///   into the repository, and the engine may do neither. Not every git the
-///   engine supports knows the variable: 2.45.0 and newer do (its
-///   `environment.h` names it at the v2.45.0 tag and not at v2.44.0), and so
-///   do six maintenance releases of older lines, from 2.39.4 to 2.44.1. So
-///   the engine also looks before it reads (`Repository::missing_objects`).
+///   into the repository, and the engine may do neither. It also starts
+///   whatever program the repository's own configuration names for the
+///   connection. Not every git the engine supports knows the variable:
+///   2.45.0 and newer do (its `environment.h` names it at the v2.45.0 tag
+///   and not at v2.44.0), and so do six maintenance releases of older lines,
+///   from 2.39.4 to 2.44.1. The next two settings stop the others, and the
+///   engine also looks before it reads (`Repository::missing_objects`).
+/// - `GIT_ALLOW_PROTOCOL=/`: the only protocol git may use is one named `/`.
+///   Git has none, so it refuses to connect to anything, a folder on this
+///   machine included. The `protocol.*` settings of the repository cannot
+///   change that, because git ignores them when the variable is set. This is
+///   what stops git 2.25 to 2.28, which connect by themselves. An empty
+///   value is weaker: it allows a protocol with an empty name, and git then
+///   looks in the `PATH` for a program named `git-remote-`. No file can be
+///   named `git-remote-/`. An alias can, from 2.54 on, and then a repository
+///   does define this protocol. The settings before and after this one keep
+///   such a git from using it.
+/// - `fetch.parallel=-1`: from 2.29 on, git starts `git fetch` for a missing
+///   object, and a fetch has ways to start a program that the list of
+///   protocols does not cover, or that such an alias opens. A negative number
+///   is an error, so `git fetch` stops while it reads its settings, before it
+///   does anything else. No other command reads this setting.
+/// - `log.mailmap=false`: do not read `.mailmap`, which `git log` does by
+///   default, also when it prints no names. In a bare repository it reads the
+///   one at HEAD, and a partial clone can lack that. An old git then tries to
+///   download it before the engine has looked for missing objects, and the
+///   person gets git's error instead of an explanation. The engine takes names
+///   as the commits record them, so it never needs the file.
 /// - `GIT_ATTR_NOSYSTEM=1`, `core.attributesFile=/dev/null`: ignore the
 ///   attributes files of the machine and of the user. An attributes file
 ///   can declare a file binary, which removes its line counts, so a line
@@ -136,6 +188,9 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
 /// Standard input is closed; callers that feed git on stdin replace it.
 pub fn command() -> Command {
     let mut command = Command::new("git");
+    if let Some(path) = env::var_os("PATH").and_then(|path| full_paths_only(&path)) {
+        command.env("PATH", path);
+    }
     for variable in REDIRECTING_VARIABLES {
         command.env_remove(variable);
     }
@@ -143,10 +198,13 @@ pub fn command() -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_ALLOW_PROTOCOL", NO_PROTOCOL)
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_ATTR_NOSYSTEM", "1")
         .env("LC_ALL", "C")
         .args(["-c", "core.fsmonitor="])
+        .args(["-c", "fetch.parallel=-1"])
+        .args(["-c", "log.mailmap=false"])
         .args(["-c", "core.quotepath=false"])
         .args(["-c", "i18n.logOutputEncoding=UTF-8"])
         .args(["-c", "core.attributesFile=/dev/null"])
@@ -164,10 +222,13 @@ pub fn output_in(dir: &Path, args: &[&str]) -> Result<Output, Error> {
 }
 
 /// Like [`output_in`], with extra environment variables for this one call.
+/// They cannot change which protocols git may use.
 pub fn output_in_with(dir: &Path, env: &[(&str, &str)], args: &[&str]) -> Result<Output, Error> {
     command()
         .current_dir(dir)
         .envs(env.iter().copied())
+        // Again, because a caller's own value would replace the first one.
+        .env("GIT_ALLOW_PROTOCOL", NO_PROTOCOL)
         .args(args)
         .output()
         .map_err(|err| could_not_start(err, dir))
@@ -330,6 +391,7 @@ mod tests {
             ("GIT_OPTIONAL_LOCKS", "0"),
             ("GIT_TERMINAL_PROMPT", "0"),
             ("GIT_NO_LAZY_FETCH", "1"),
+            ("GIT_ALLOW_PROTOCOL", "/"),
             ("GIT_ATTR_NOSYSTEM", "1"),
             ("LC_ALL", "C"),
         ] {
@@ -347,6 +409,10 @@ mod tests {
             [
                 "-c",
                 "core.fsmonitor=",
+                "-c",
+                "fetch.parallel=-1",
+                "-c",
+                "log.mailmap=false",
                 "-c",
                 "core.quotepath=false",
                 "-c",
@@ -395,7 +461,75 @@ mod tests {
             let args = ["config", "--get", "core.fsmonitor"];
             let effective = succeeded(&args, output_in(&repo.root, &args).unwrap()).unwrap();
             assert_eq!(effective.stdout, b"\n");
-            assert_eq!(fixture.snapshot().unwrap(), before);
+            fixture.assert_unchanged(&before);
+        }
+    }
+
+    /// A repository's own configuration can name the program git connects
+    /// with. Git 2.25 to 2.28 connect inside the command that misses an
+    /// object, as `ls-remote` does here, and newer ones start `git fetch`.
+    /// Neither may get as far as starting anything. This asks for the
+    /// connection directly, so it proves the same on every git, also on one
+    /// that would not have tried because of `GIT_NO_LAZY_FETCH`.
+    #[test]
+    fn no_connection_starts_a_program_that_the_repository_names() {
+        let outside = tempfile::tempdir().unwrap();
+        let marker = outside.path().join("started");
+        // A shell runs this. Git adds arguments of its own, and `#` makes
+        // them a comment. Forward slashes keep a Windows path intact.
+        let program = format!("touch '{}' #", marker.display()).replace('\\', "/");
+        let alias = format!("!{program}");
+        let both = &["ls-remote", "fetch"][..];
+        for (address, value, setting, program, commands) in [
+            (
+                "url",
+                "ssh://example.invalid/away",
+                "core.sshCommand",
+                &program,
+                both,
+            ),
+            ("url", ".", "remote.away.uploadpack", &program, both),
+            // A protocol with an empty name, which an empty list allows.
+            ("url", "::", "alias.remote-", &alias, both),
+            // The protocol `/`, which the list allows. An alias can define it
+            // from git 2.54 on. `ls-remote` would use it, but the engine never
+            // runs that, and git itself runs only `fetch`.
+            ("vcs", "/", "alias.remote-/.command", &alias, &["fetch"]),
+        ] {
+            let fixture = fogline_testkit::f1::build().unwrap();
+            let address = format!("remote.away.{address}");
+            fixture.git(["config", &address, value]).unwrap();
+            fixture.git(["config", "protocol.allow", "always"]).unwrap();
+            fixture.git(["config", setting, program]).unwrap();
+            for command in commands {
+                // The second time, the caller brings the weaker empty value.
+                for env in [&[][..], &[("GIT_ALLOW_PROTOCOL", "")]] {
+                    let run = output_in_with(&fixture.path(), env, &[command, "away"]).unwrap();
+                    assert!(!marker.exists(), "{command} with {setting}: {run:?}");
+                    assert!(!run.status.success(), "{command} with {setting}: {run:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn git_gets_only_the_full_paths_of_a_path() {
+        let join = |entries: &[&Path]| env::join_paths(entries).unwrap();
+        // Two folders whose full paths have the form this platform uses.
+        let one = env::current_dir().unwrap();
+        let two = one.join("two");
+
+        assert_eq!(full_paths_only(&join(&[&one, &two])), None);
+        for other in ["", ".", "two", "./node_modules/.bin"] {
+            let other = Path::new(other);
+            assert_eq!(
+                full_paths_only(&join(&[other, &one, other, &two, other])),
+                Some(join(&[&one, &two])),
+                "{other:?}"
+            );
+            // With no full path at all, an empty result would be no better.
+            let rest = full_paths_only(&join(&[other])).unwrap();
+            assert_eq!(rest, "/", "{other:?}");
         }
     }
 

@@ -1,7 +1,8 @@
 //! Each passed session publishes one immutable receipt. Legacy region-keyed
 //! receipts remain valid observations at their last recorded timestamp.
 use super::mission::{Edit, MAX_ASSERTION_BYTES, Mission};
-use super::{schedule, state};
+use super::schedule;
+use super::state::{self, Folder};
 use fogline_core::{
     files::{FileEntry, Files},
     repo::Repository,
@@ -9,7 +10,8 @@ use fogline_core::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::io::{self, Read};
+use std::io::Read;
+use std::path::Path;
 
 const MAX_RECEIPT_BYTES: u64 = 65_536;
 
@@ -17,6 +19,10 @@ const MAX_RECEIPT_BYTES: u64 = 65_536;
 pub(super) struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
+    /// Which repository this is. Absent when that was not known: in a shallow
+    /// clone, and in receipts written before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_commit: Option<String>,
     pub head: String,
     pub path: String,
     pub blob: String,
@@ -67,6 +73,7 @@ pub(super) fn save(
     let test = mission.test.pinned_test(files)?;
     let receipt = Receipt {
         session_id: Some(session_id.to_owned()),
+        first_commit: state::first_commit(repo)?,
         head: repo.head.clone(),
         path: entry.path.clone(),
         blob: entry.blob_id.clone(),
@@ -140,40 +147,28 @@ fn read_record(path: &std::path::Path) -> Result<Option<Receipt>, String> {
     }))
 }
 
-/// Every receipt that can count at this revision. Receipts are found by the
-/// repository's key, not by its folder, and a receipt from another revision
-/// counts wherever its test is still byte-identical: after a squash merge, an
-/// amended commit or a rebase as much as on a descendant. `proofs` and
-/// `verified_lines` then also require the same source blob, so credit only
-/// ever lands on code identical to what was practised.
+/// Every receipt that can count at this revision, whichever checkout wrote
+/// it. A receipt from another revision counts wherever its test is still
+/// byte-identical: after a squash merge, an amended commit or a rebase as much
+/// as on a descendant. `proofs` and `verified_lines` then also require the
+/// same source blob, so credit only ever lands on code identical to what was
+/// practised.
+///
+/// A receipt that names another repository never counts. When the receipt or
+/// this checkout cannot name its repository, the identical files decide alone.
 pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
-    let mut events = Vec::new();
-    let mut other = Vec::new();
-    for family in state::families(repo, "proofs")? {
-        let revisions = match fs::read_dir(&family) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e.to_string()),
-        };
-        for item in revisions {
-            let item = item.map_err(|e| e.to_string())?;
-            let name = item.file_name();
-            let Some(head) = name.to_str() else { continue };
-            if head.len() != repo.head.len()
-                || !head.bytes().all(|b| b.is_ascii_hexdigit())
-                || !item.file_type().map_err(|e| e.to_string())?.is_dir()
-            {
-                continue;
-            }
-            let mut records = read_dir(&item.path(), head)?;
-            if head == repo.head {
-                events.append(&mut records);
-            } else {
-                records.retain(|r| r.test_blob.is_some() && super::snapshot::safe_path(&r.test));
-                other.append(&mut records);
-            }
-        }
+    let here = state::first_commit(repo)?;
+    let mut all = Vec::new();
+    for folder in state::folders(repo, "proofs")? {
+        all.append(&mut folder.or_skip(read_folder(&folder, repo))?);
     }
+    // The same commit is the same repository.
+    let (mut events, mut other): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|r| r.head == repo.head);
+    other.retain(|r| {
+        r.test_blob.is_some()
+            && (r.first_commit.is_none() || here.is_none() || r.first_commit == here)
+    });
     if !other.is_empty() {
         let paths: BTreeSet<_> = other.iter().map(|r| r.test.as_bytes()).collect();
         let files = fogline_core::files::list_paths(repo, &paths).map_err(|e| e.to_string())?;
@@ -200,25 +195,42 @@ pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
     Ok(events)
 }
 
-fn read_dir(dir: &std::path::Path, head: &str) -> Result<Vec<Receipt>, String> {
-    let entries = match fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e.to_string()),
-    };
+/// The receipts in one folder, from every revision it holds.
+fn read_folder(folder: &Folder, repo: &Repository) -> Result<Vec<Receipt>, String> {
+    let mut found = Vec::new();
+    for item in fs::read_dir(&folder.path).map_err(|e| e.to_string())? {
+        let item = item.map_err(|e| e.to_string())?;
+        let name = item.file_name();
+        let Some(head) = name.to_str() else { continue };
+        if head.len() == repo.head.len()
+            && head.bytes().all(|b| b.is_ascii_hexdigit())
+            && item.file_type().map_err(|e| e.to_string())?.is_dir()
+        {
+            found.append(&mut folder.or_skip(read_revision(folder, &item.path(), head))?);
+        }
+    }
+    Ok(found)
+}
+
+/// The receipts of one revision, in its subfolder `dir`.
+fn read_revision(folder: &Folder, dir: &Path, head: &str) -> Result<Vec<Receipt>, String> {
     let mut result = Vec::new();
-    for item in entries {
+    for item in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let item = item.map_err(|e| e.to_string())?;
         if item.path().extension().is_none_or(|ext| ext != "json")
             || !item.file_type().map_err(|e| e.to_string())?.is_file()
         {
             continue;
         }
-        if let Some(receipt) = read_record(&item.path())?
+        if let Some(receipt) = folder.or_skip(read_record(&item.path()))?
             && receipt.head == head
             && receipt.passed_tests > 0
             && receipt.first > 0
             && receipt.last >= receipt.first
+            // Git stops with an error on a path that leads out of the
+            // repository, and one odd receipt would hide all the others.
+            && super::snapshot::safe_path(&receipt.path)
+            && super::snapshot::safe_path(&receipt.test)
         {
             result.push(receipt);
         }
@@ -291,6 +303,7 @@ mod tests {
     fn example(session: &str, day: u64) -> Receipt {
         Receipt {
             session_id: Some(session.to_owned()),
+            first_commit: None,
             head: "a".repeat(40),
             path: "src/parser.rs".into(),
             blob: "b".repeat(40),
@@ -309,6 +322,15 @@ mod tests {
         }
     }
 
+    /// The receipts in `dir`, read as this checkout's own folder.
+    fn stored(dir: &Path, head: &str) -> Vec<Receipt> {
+        let own = Folder {
+            path: dir.to_owned(),
+            own: true,
+        };
+        read_revision(&own, dir, head).unwrap()
+    }
+
     #[test]
     fn receipt_size_and_assertion_limits_apply_when_reading_and_retrying() {
         let dir = tempfile::tempdir().unwrap();
@@ -321,16 +343,16 @@ mod tests {
         let mut bytes = fs::read(&file).unwrap();
         bytes.resize(MAX_RECEIPT_BYTES as usize, b' ');
         fs::write(&file, &bytes).unwrap();
-        assert_eq!(read_dir(dir.path(), &receipt.head).unwrap().len(), 1);
+        assert_eq!(stored(dir.path(), &receipt.head).len(), 1);
         append(dir.path(), &receipt).unwrap();
         bytes.push(b' ');
         fs::write(&file, bytes).unwrap();
-        assert!(read_dir(dir.path(), &receipt.head).unwrap().is_empty());
+        assert!(stored(dir.path(), &receipt.head).is_empty());
         assert!(append(dir.path(), &receipt).is_err());
 
         receipt.assertion.as_mut().unwrap().push('x');
         fs::write(&file, serde_json::to_vec(&receipt).unwrap()).unwrap();
-        assert!(read_dir(dir.path(), &receipt.head).unwrap().is_empty());
+        assert!(stored(dir.path(), &receipt.head).is_empty());
         assert!(append(dir.path(), &receipt).is_err());
     }
 
@@ -353,11 +375,11 @@ mod tests {
             }
         });
         let target = example(&format!("{:032x}", 0), day);
-        let stored = read_dir(dir.path(), &target.head).unwrap();
-        assert_eq!(stored.len(), 4);
-        let expected_due = schedule::next_date(&stored[..1], &target, day * 86_400).unwrap();
+        let receipts = stored(dir.path(), &target.head);
+        assert_eq!(receipts.len(), 4);
+        let expected_due = schedule::next_date(&receipts[..1], &target, day * 86_400).unwrap();
         assert_eq!(
-            schedule::next_date(&stored, &target, day * 86_400).unwrap(),
+            schedule::next_date(&receipts, &target, day * 86_400).unwrap(),
             expected_due
         );
         let mut conflicting = target;
@@ -368,11 +390,11 @@ mod tests {
         assert!(append(dir.path(), &retried).is_err());
         retried.assertion = None;
         append(dir.path(), &retried).unwrap();
-        let prior = read_dir(dir.path(), &retried.head).unwrap();
+        let prior = stored(dir.path(), &retried.head);
         assert!(prior.iter().all(|r| r.recorded_at == day * 86_400));
         retried.session_id = Some("e".repeat(32));
         append(dir.path(), &retried).unwrap();
-        let continued = read_dir(dir.path(), &retried.head).unwrap();
+        let continued = stored(dir.path(), &retried.head);
         assert_eq!(continued.len(), 5);
         assert_ne!(
             schedule::next_date(&continued, &retried, retried.recorded_at).unwrap(),

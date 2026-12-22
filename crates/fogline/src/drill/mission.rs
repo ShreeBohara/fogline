@@ -1,18 +1,19 @@
 //! Exercises derived from an immutable source file, its real tests and Git history.
 //! Only the prompt is public over the wire. Test commands never come from a client.
 //!
-//! Guessing must not pass. A prediction is typed, not chosen, so there is no
+//! Guessing must rarely pass. A prediction is typed, not chosen, so there is no
 //! pair of choices to pick between. A past bug is repaired by editing its
 //! code. Statements to order are shown in a fresh uniformly random order, so
 //! their positions say nothing about the answer. The daily limit in
 //! `attempts` then stops a wrong answer from being followed by another guess.
+use std::collections::VecDeque;
 use std::ops::Range;
 
 use fogline_core::files::{FileEntry, Files};
 use fogline_core::repo::Repository;
 use fogline_core::{
     git,
-    structure::{self, Callable, Expectation, TestCase},
+    structure::{self, Callable, Expectation, Link, TestCase},
 };
 use serde::Serialize;
 
@@ -25,7 +26,7 @@ mod discovery;
 mod historical;
 use super::literal::{self, Syntax};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Runner {
     Pytest,
@@ -33,7 +34,7 @@ pub enum Runner {
     Jest,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 pub struct TestRun {
     pub runner: Runner,
     pub cwd: String,
@@ -100,7 +101,7 @@ const MAX_CODE_BYTES: usize = 8192;
 
 const ONE_ANSWER: &str = "You have one graded answer for this function today.";
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Edit {
     pub path: String,
     pub contents: Vec<u8>,
@@ -275,16 +276,14 @@ impl Mission {
 
     /// Show the statements in a new uniformly random order. Every order is
     /// equally likely, the original one included, so a script that picks by
-    /// position passes one time in n! (6 for three statements, 24 for four).
+    /// position finds the original one time in n!, which is 24 for four.
     pub(super) fn reshuffle(&mut self) -> Result<(), String> {
         if let Form::Order { statements, shown } = &mut self.form {
             for i in (1..shown.len()).rev() {
                 shown.swap(i, below(i + 1)?);
             }
-            self.prompt.choices = shown
-                .iter()
-                .map(|&s| statements[s].trim_end().to_owned())
-                .collect();
+            let texts = outdented(statements);
+            self.prompt.choices = shown.iter().map(|&s| texts[s].clone()).collect();
         }
         Ok(())
     }
@@ -311,7 +310,6 @@ fn git_bytes(repo: &Repository, args: &[&str]) -> Result<Vec<u8>, String> {
     use std::process::Stdio;
     let mut child = git::command()
         .current_dir(&repo.root)
-        .env("GIT_ALLOW_PROTOCOL", "")
         .args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -359,8 +357,10 @@ pub fn generate(
         .ok_or_else(|| "No matching named project test was found.".to_string())?
 }
 
-/// Searches at most 48 test files and yields at most three complete candidates.
-/// The next test blob is read only after the caller requests another candidate.
+/// Searches at most 48 test files for at most three tests of the function.
+/// Each test has a turn before any has a second one, and is read only when its
+/// first turn comes. For an ordering it has up to `MAX_ORDERS` turns: the
+/// statements most likely to have only one right order come first.
 pub fn candidates<'a>(
     repo: &'a Repository,
     files: &'a Files,
@@ -387,20 +387,44 @@ pub fn candidates<'a>(
         .min_by_key(|f| f.declaration.len())
         .ok_or("Choose a line inside a function with a body.")?;
     let wrappers = structure::local_callers(entry, &text, &func.symbol.name);
-    let search = discovery::search(repo, files, entry, &func, runner, wrappers);
+    let mut tests = discovery::search(repo, files, entry, &func, runner, wrappers).fuse();
     let probe = coverage_probe(entry, &text, &func, runner)?;
-    let kind = kind.map(str::to_owned);
-    Ok(search.map(move |located| {
-        build(
-            repo,
-            entry,
-            &text,
-            &func,
-            located,
-            kind.as_deref(),
-            probe.clone(),
-        )
+    let orders = runs(entry, &text, &func).into_iter().map(Ask::Order);
+    let asks: Vec<Ask> = match kind {
+        Some("predict") => vec![Ask::Value],
+        Some("refix") => vec![Ask::Repair],
+        Some(_) => orders.collect(),
+        // With each test, the map's own button prefers a value to predict.
+        None => std::iter::once(Ask::Value).chain(orders).collect(),
+    };
+    let any_kind = kind.is_none();
+    let mut waiting = VecDeque::new();
+    Ok(std::iter::from_fn(move || {
+        let (test, mut turn) =
+            (tests.next().map(|test| (test, 0))).or_else(|| waiting.pop_front())?;
+        let build = |turn: usize| {
+            let ask = asks.get(turn).ok_or(NO_ORDER)?;
+            build(repo, entry, &text, &func, &test, ask, probe.clone())
+        };
+        let mut candidate = build(turn);
+        turn += 1;
+        if any_kind && turn == 1 && candidate.is_err() {
+            // No value to predict: use this turn for its statements.
+            candidate = build(turn);
+            turn += 1;
+        }
+        if turn < asks.len() {
+            waiting.push_back((test, turn));
+        }
+        Some(candidate)
     }))
+}
+
+/// What an exercise asks for.
+enum Ask {
+    Order(Run),
+    Value,
+    Repair,
 }
 
 fn build(
@@ -408,8 +432,8 @@ fn build(
     entry: &FileEntry,
     text: &str,
     func: &Callable,
-    located: Located,
-    kind: Option<&str>,
+    located: &Located,
+    ask: &Ask,
     probe: Edit,
 ) -> Result<Mission, String> {
     let mut prompt = Prompt {
@@ -432,13 +456,10 @@ fn build(
         Runner::Vitest | Runner::Jest => Syntax::JavaScript,
     };
     let function = &text[func.declaration.clone()];
-    let recipe = match kind {
-        Some("parsons") => parsons(text, func, &mut prompt)?,
-        Some("predict") => prediction(&located, syntax, function, &mut prompt)?,
-        Some("refix") => historical::recipe(repo, entry, text, func, &mut prompt)?,
-        None => prediction(&located, syntax, function, &mut prompt)
-            .or_else(|_| parsons(text, func, &mut prompt))?,
-        Some(_) => return Err("Unknown exercise kind.".into()),
+    let recipe = match ask {
+        Ask::Order(run) => ordering(text, func, run, &mut prompt),
+        Ask::Value => prediction(located, syntax, function, &mut prompt)?,
+        Ask::Repair => historical::recipe(repo, entry, text, func, &mut prompt)?,
     };
     if let Form::Value { hidden, decoy, .. } = &recipe.form {
         let focus = recipe.focus.iter().find(|name| {
@@ -532,14 +553,14 @@ fn build(
     let others = if prompt.kind == "predict" {
         vec![]
     } else {
-        located.others
+        located.others.clone()
     };
     let mut mission = Mission {
         test_line,
         assertion,
         others,
         prompt,
-        test: located.run,
+        test: located.run.clone(),
         function,
         base: Edit {
             path: edit_path.clone(),
@@ -596,120 +617,152 @@ struct Recipe {
     focus: Vec<String>,
 }
 
-/// Statements in an ordering exercise: 24 orders, so a guess passes at most
-/// one time in 24.
+/// Statements in an ordering exercise. They have 24 orders, so a guess finds
+/// the original one time in 24. Three statements have six orders, too few.
 const ORDERED: usize = 4;
 
-fn parsons(text: &str, func: &Callable, prompt: &mut Prompt) -> Result<Recipe, String> {
-    let mut best = None;
-    for (i, pair) in func.statements.windows(2).enumerate() {
-        let (a, b) = (&pair[0], &pair[1]);
-        let Some(span_a) = whole_lines(text, a) else {
-            continue;
-        };
-        let Some(span_b) = whole_lines(text, b) else {
-            continue;
-        };
-        if span_a.end > span_b.start
-            || span_b.end - span_a.start > 1300
-            || !text[span_a.end..span_b.start].trim().is_empty()
-        {
-            continue;
+/// How much code an ordering may show for rearranging.
+const MAX_ORDER_BYTES: usize = 1400;
+
+/// How many runs of statements to try with one test. Each takes up to three
+/// more container runs, and a person waits for the answer.
+const MAX_ORDERS: usize = 3;
+
+const NO_ORDER: &str = "No run of four distinct statements can be reordered here.";
+
+/// Four neighbouring statements of one block, each on lines of its own.
+struct Run {
+    /// Where each statement starts, with its indentation, and where the last
+    /// one ends.
+    bounds: [usize; ORDERED + 1],
+    /// How many of the statements lead to the next one, and how many of those
+    /// do so by setting a name it uses. With all three, no two neighbours can
+    /// be expected to trade places.
+    links: (usize, usize),
+}
+
+/// The runs of statements an ordering exercise tries, those with the most
+/// links first. Of those with as many, the one that sets the most names comes
+/// first, and then the last in the function: a test checks what a function
+/// ends with more often than what it starts with. The last of `MAX_ORDERS`
+/// runs has no statement in common with the first, if there is such a run.
+fn runs(entry: &FileEntry, text: &str, func: &Callable) -> Vec<Run> {
+    let mut runs = Vec::new();
+    for block in structure::blocks(entry, text, &func.declaration, MAX_ORDER_BYTES) {
+        let mut lines: Vec<_> = block
+            .iter()
+            .map(|step| whole_lines(text, &step.range))
+            .collect();
+        // Blank lines stay with the statement above them.
+        for i in 1..lines.len() {
+            if let [Some(above), Some(below)] = &mut lines[i - 1..=i]
+                && above.end < below.start
+                && text[above.end..below.start].trim().is_empty()
+            {
+                above.end = below.start;
+            }
         }
-        let first = &text[a.clone()];
-        if first.starts_with(['\'', '"']) || first.starts_with("return ") {
-            continue;
-        }
-        let second = &text[b.clone()];
-        let declaration = first
-            .trim_start_matches("const ")
-            .trim_start_matches("let ");
-        let lhs = declaration.split([' ', ':', '=']).next().unwrap_or("");
-        let uses_previous = !lhs.is_empty()
-            && second
-                .split(|c: char| !c.is_alphanumeric() && c != '_')
-                .any(|token| token == lhs);
-        let rank = if uses_previous {
-            3
-        } else if second.starts_with("return ") {
-            2
-        } else {
-            1
-        };
-        if best.as_ref().is_none_or(|(_, _, _, score)| rank > *score) {
-            best = Some((i, span_a, span_b, rank));
+        for (steps, lines) in block.windows(ORDERED).zip(lines.windows(ORDERED)) {
+            let [Some(a), Some(b), Some(c), Some(d)] = lines else {
+                continue;
+            };
+            // Anything else between two of them, such as a comment, could end
+            // up beside the wrong statement.
+            let touching = a.end == b.start && b.end == c.start && c.end == d.start;
+            // Identical statements could trade places without changing the
+            // code, so they would have more than one right order.
+            let mut distinct: Vec<&str> = steps.iter().map(|s| &text[s.range.clone()]).collect();
+            distinct.sort_unstable();
+            distinct.dedup();
+            if !touching
+                || d.end - a.start > MAX_ORDER_BYTES
+                || distinct.len() < ORDERED
+                || text[steps[0].range.clone()].starts_with(['\'', '"'])
+            {
+                continue;
+            }
+            let with = |weakest: Link| {
+                let links = steps[..ORDERED - 1].iter().map(|step| step.link);
+                links.filter(|&link| link >= weakest).count()
+            };
+            runs.push(Run {
+                bounds: [a.start, b.start, c.start, d.start, d.end],
+                links: (with(Link::Changes), with(Link::Sets)),
+            });
         }
     }
-    let (i, first, second, _) =
-        best.ok_or("No short sequence of complete statements can be reordered here.")?;
-    let mut bounds = vec![first.start, second.start];
-    let mut begin = first.start;
-    let mut end = second.end;
-    // Widen the pair to the statements around it while they are contiguous
-    // and short enough to rearrange: forward first, then back, up to four.
-    for next in func.statements.iter().skip(i + 2).take(2) {
-        let Some(span) = whole_lines(text, next) else {
-            break;
-        };
-        if end > span.start || !text[end..span.start].trim().is_empty() || span.end - begin > 1400 {
-            break;
-        }
-        bounds.push(span.start);
-        end = span.end;
+    runs.sort_by_key(|run| std::cmp::Reverse((run.links, run.bounds[0])));
+    // The best runs often overlap. If the test never gets to that part of the
+    // function, it accepts every swap there, and only a run from another part
+    // can help.
+    let last = MAX_ORDERS - 1;
+    let apart = (last..runs.len()).find(|&i| {
+        runs[i].bounds[ORDERED] <= runs[0].bounds[0] || runs[0].bounds[ORDERED] <= runs[i].bounds[0]
+    });
+    if let Some(apart) = apart {
+        runs.swap(last, apart);
     }
-    for earlier in func.statements[..i].iter().rev() {
-        if bounds.len() >= ORDERED {
-            break;
-        }
-        let Some(span) = whole_lines(text, earlier) else {
-            break;
-        };
-        if span.end > begin
-            || !text[span.end..begin].trim().is_empty()
-            || end - span.start > 1400
-            || text[earlier.clone()].starts_with(['\'', '"'])
-        {
-            break;
-        }
-        bounds.insert(0, span.start);
-        begin = span.start;
-    }
-    bounds.push(end);
-    let chunks: Vec<String> = bounds
+    runs.truncate(MAX_ORDERS);
+    runs
+}
+
+fn ordering(text: &str, func: &Callable, run: &Run, prompt: &mut Prompt) -> Recipe {
+    let statements: Vec<String> = run
+        .bounds
         .windows(2)
         .map(|ends| text[ends[0]..ends[1]].to_string())
         .collect();
-    // Fewer statements have too few orders: three have six, so a guess would
-    // pass one time in six. Identical statements could trade places without
-    // changing the code, so they would have more than one right order.
-    let mut distinct: Vec<&str> = chunks.iter().map(|c| c.trim()).collect();
-    distinct.sort_unstable();
-    distinct.dedup();
-    if chunks.len() < ORDERED || distinct.len() != chunks.len() {
-        return Err("No run of four distinct statements can be reordered here.".into());
-    }
-    let range = begin..end;
+    let region = run.bounds[0]..run.bounds[ORDERED];
     prompt.kind = "parsons".into();
     prompt.instruction =
         format!("Put these statements in the order that makes the project test pass. {ONE_ANSWER}");
-    let prefix = &text[func.declaration.start..begin];
-    let suffix = &text[end.min(func.declaration.end)..func.declaration.end];
+    let prefix = &text[func.declaration.start..region.start];
+    let suffix = &text[region.end.min(func.declaration.end)..func.declaration.end];
     let mut start = prefix.lines().rev().take(12).collect::<Vec<_>>();
     start.reverse();
+    let indent = indentation(&statements[0]);
     prompt.snippet = format!(
-        "{}\n    […]\n{}",
+        "{}\n{indent}[…]\n{}",
         start.join("\n"),
         suffix.lines().take(12).collect::<Vec<_>>().join("\n")
     );
     prompt.hint = "Follow the values each statement reads and produces.".into();
-    Ok(Recipe {
-        region: range,
+    Recipe {
+        region,
         form: Form::Order {
-            shown: (0..chunks.len()).collect(),
-            statements: chunks,
+            shown: (0..statements.len()).collect(),
+            statements,
         },
         focus: vec![],
-    })
+    }
+}
+
+/// The spaces and tabs a line starts with.
+fn indentation(line: &str) -> &str {
+    &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
+}
+
+/// The statements as an exercise shows them: without the indentation that all
+/// their lines share. Statements from deep inside a function would otherwise
+/// start halfway across a phone's screen.
+fn outdented(statements: &[String]) -> Vec<String> {
+    let lines = || {
+        let all = statements.iter().flat_map(|s| s.lines());
+        all.filter(|line| !line.trim().is_empty())
+    };
+    let least = lines().map(indentation).min_by_key(|i| i.len());
+    // With tabs in one line and spaces in another, they share nothing.
+    let shared = least
+        .filter(|&i| lines().all(|line| line.starts_with(i)))
+        .unwrap_or_default();
+    statements
+        .iter()
+        .map(|s| {
+            let lines = s.trim_end().lines();
+            let lines = lines.map(|line| line.strip_prefix(shared).unwrap_or(line));
+            lines.collect::<Vec<_>>().join("\n")
+        })
+        .collect()
 }
 
 /// Include the original indentation, line ending and any trailing comment.

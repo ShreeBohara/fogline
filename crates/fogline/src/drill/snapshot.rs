@@ -1,6 +1,7 @@
 //! A private, length-framed stream of pinned regular Git blobs. The container
 //! reconstructs it on tmpfs. The scanned worktree is never mounted or copied.
 use std::io::{self, BufRead, BufReader, Read, Seek, Write};
+use std::path::{Component, Path};
 use std::process::Stdio;
 use std::thread;
 
@@ -39,7 +40,6 @@ impl Snapshot {
         }
         let mut child = git::command()
             .current_dir(&repo.root)
-            .env("GIT_ALLOW_PROTOCOL", "")
             .args(["cat-file", "--batch"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -120,6 +120,11 @@ pub(super) fn safe_path(path: &str) -> bool {
         && path.split('/').all(|p| {
             !matches!(p, "" | "." | "..") && p.len() <= 255 && !p.eq_ignore_ascii_case(".git")
         })
+        // On Windows, `C:/x.py` is not relative: Git takes it for a file
+        // outside the repository and stops.
+        && Path::new(path)
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
 }
 
 #[cfg(test)]

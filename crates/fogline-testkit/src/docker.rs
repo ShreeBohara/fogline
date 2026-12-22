@@ -21,7 +21,7 @@ pub struct FakeDocker {
 
 impl FakeDocker {
     /// Installs the stand-in. An answer passes when the edited file contains
-    /// `pass`.
+    /// `pass`, which may span lines.
     pub fn new(pass: &str) -> io::Result<Self> {
         let dir = tempfile::tempdir()?;
         let program = dir.path().join("docker");
@@ -76,7 +76,8 @@ impl FakeDocker {
         }
     }
 
-    /// Each container run (`run NAME`) and removal (`rm NAME`) so far.
+    /// The stand-in's log so far, such as a test run (`run NAME`) or a
+    /// removal (`rm NAME`). The script lists every kind of line.
     pub fn calls(&self) -> Vec<String> {
         fs::read_to_string(self.dir.path().join("calls"))
             .unwrap_or_default()

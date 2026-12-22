@@ -95,7 +95,8 @@ pub(super) async fn handle(
     }
     // When the person closes the exercise, the browser abandons this request
     // and hyper drops this future. The guard then stops the grader, which
-    // removes its container and frees the one exercise slot.
+    // removes its container and frees the one exercise slot. The blocking task
+    // below outlives this future, so a verdict already given is still recorded.
     let stop = crate::drill::Stop::default();
     let _closed = RaiseOnDrop(stop.clone());
     // A closed exercise needs a moment to remove its container: wait for the
@@ -103,11 +104,19 @@ pub(super) async fn handle(
     let Ok(mut service) =
         tokio::time::timeout(SLOT_WAIT, Arc::clone(&site.drill).lock_owned()).await
     else {
+        // A closed exercise that still holds the slot waits for Docker, which
+        // is slow or hangs. The learner has nothing to finish, so say that.
+        let closed = site.drill_stop.lock().expect("stop signal").raised();
         return error(
             StatusCode::CONFLICT,
-            "A local exercise is running. Try again when it finishes.",
+            if closed {
+                "The exercise you closed has not stopped yet. Check that Docker is running, then try again."
+            } else {
+                "A local exercise is running. Try again when it finishes."
+            },
         );
     };
+    *site.drill_stop.lock().expect("stop signal") = stop.clone();
     enum Op {
         Start(Start),
         Grade(Answer),

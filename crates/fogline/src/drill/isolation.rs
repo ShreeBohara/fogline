@@ -62,5 +62,5 @@ def test_local_runtime():
         .run(&input, &run, None)
         .expect("run");
     assert_eq!(verdict.passed, 1, "{verdict:?}");
-    assert_eq!(before, f.snapshot().expect("after"));
+    f.assert_unchanged(&before);
 }
