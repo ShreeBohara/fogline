@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fogline_testkit::{f1, f2, f3, f4, f5};
+use fogline_testkit::{Fixture, f1, f2, f3, f4, f5};
 use sha2::{Digest, Sha256};
 
 #[derive(Debug)]
@@ -553,6 +553,269 @@ fn scan_of_a_partial_clone_that_lacks_nothing_works_and_downloads_nothing() {
     assert!(
         clone.snapshot().unwrap() == before,
         "the scan changed the clone"
+    );
+}
+
+/// In a bare repository `git log` reads HEAD's `.mailmap`, whatever it is asked
+/// to print, and a partial clone can lack that file. The scan asks for HEAD's
+/// date before it looks for missing objects, so with a git older than 2.45 it
+/// used to end there, with git's own words. CI runs this with git 2.25.
+#[test]
+fn scan_of_a_bare_partial_clone_with_a_mailmap_exits_with_3_and_downloads_nothing() {
+    let source = f1::build().unwrap();
+    fs::write(source.path().join(".mailmap"), "Ada <ada@example.com>\n").unwrap();
+    source.git(["add", ".mailmap"]).unwrap();
+    let ada = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
+    source
+        .git(
+            ada.into_iter()
+                .chain(["commit", "--quiet", "-m", "mailmap"]),
+        )
+        .unwrap();
+    let clone = source.bare_partial_clone().unwrap();
+    let before = clone.snapshot().unwrap();
+
+    let run = scan(&clone.path());
+    assert_fails(
+        &run,
+        3,
+        "is a partial clone, and 7 objects that this commit needs are not in it",
+    );
+    assert!(
+        clone.snapshot().unwrap() == before,
+        "the scan changed the clone"
+    );
+}
+
+/// A repository that names a program for git to start whenever it downloads
+/// an object that is missing, and that lacks `object`. The program does
+/// nothing but create `marker`. Nothing in such a configuration survives
+/// `git clone`, but a folder unpacked from an archive brings it along.
+fn repository_that_names_a_program(object: &str, marker: &Path) -> Fixture {
+    let fixture = f1::build().expect("the fixture should build");
+    // A shell runs this. Git adds arguments of its own, and `#` makes them a
+    // comment. Forward slashes keep a Windows path intact.
+    let program = format!("touch '{}' #", marker.display()).replace('\\', "/");
+    for (setting, value) in [
+        ("remote.away.url", "ssh://example.invalid/away"),
+        ("remote.away.partialclonefilter", "blob:none"),
+        ("core.sshCommand", program.as_str()),
+    ] {
+        fixture
+            .git(["config", setting, value])
+            .expect("git should store the setting");
+    }
+    let id = fixture
+        .git(["rev-parse", object])
+        .expect("the object should exist");
+    let file = fixture
+        .path()
+        .join(".git/objects")
+        .join(&id[..2])
+        .join(&id[2..]);
+    fs::rename(file, marker.with_file_name("object")).expect("the object should be a loose file");
+    fixture
+}
+
+/// Most releases of git before 2.45 download a missing object even when they
+/// are asked not to, and the repository's own configuration names the program
+/// that does it. CI runs this with git 2.25, where the program used to start.
+#[test]
+fn scan_never_starts_the_program_that_would_fetch_the_missing_head() {
+    let outside = tempfile::tempdir().unwrap();
+    let marker = outside.path().join("started");
+    let fixture = repository_that_names_a_program("HEAD", &marker);
+    let before = fixture.snapshot().unwrap();
+
+    let run = scan(&fixture.path());
+
+    assert!(!marker.exists(), "the scan started the program: {run:?}");
+    assert_ne!(run.code, Some(0), "{run:?}");
+    assert_eq!(run.stdout, "", "{run:?}");
+    assert!(
+        fixture.snapshot().unwrap() == before,
+        "the scan changed the repository"
+    );
+}
+
+/// Git runs in the scanned folder, so an entry of the PATH that is not a full
+/// path leads into that folder. `pnpm exec` puts such an entry in front. On
+/// macOS the program there starts and the right git runs as well, so a correct
+/// summary alone proves nothing.
+#[cfg(unix)]
+#[test]
+fn scan_never_takes_git_from_the_scanned_folder() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let outside = tempfile::tempdir().unwrap();
+    let marker = outside.path().join("started");
+    let fixture = f1::build().unwrap();
+    let bin = fixture.path().join("node_modules/.bin");
+    fs::create_dir_all(&bin).unwrap();
+    for folder in [fixture.path(), bin] {
+        let program = folder.join("git");
+        let script = format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display());
+        fs::write(&program, script).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let scan_with = |path: String| {
+        let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+        command.env("PATH", &path);
+        let run = run(command);
+        assert!(!marker.exists(), "PATH={path} started the program: {run:?}");
+        run
+    };
+
+    let path = env::var("PATH").unwrap();
+    for entry in ["./node_modules/.bin", ".", ""] {
+        assert_scanned(&scan_with(format!("{entry}:{path}")), F1_SHORT);
+    }
+    for path in [".", ""] {
+        assert_fails(&scan_with(path.to_owned()), 4, "git was not found");
+    }
+}
+
+/// For an address that starts with `::`, git runs a program named
+/// `git-remote-`. With `.` in the PATH it would find one in the scanned
+/// folder, which is where git runs. Two rules prevent that: git may not use
+/// a protocol with an empty name, and it gets a PATH without `.`.
+#[cfg(unix)]
+#[test]
+fn scan_never_starts_a_program_that_lies_in_the_folder() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let outside = tempfile::tempdir().unwrap();
+    let marker = outside.path().join("started");
+    let fixture = repository_that_names_a_program("HEAD", &marker);
+    fixture
+        .git(["config", "remote.away.url", "::away"])
+        .unwrap();
+    let program = fixture.path().join("git-remote-");
+    fs::write(
+        &program,
+        format!("#!/bin/sh\ntouch '{}'\n", marker.display()),
+    )
+    .unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut path = env::var_os("PATH").unwrap();
+    path.push(":.");
+
+    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    command.env("PATH", path);
+    let run = run(command);
+
+    assert!(!marker.exists(), "the scan started the program: {run:?}");
+    assert_ne!(run.code, Some(0), "{run:?}");
+}
+
+/// A filter alone makes git treat a remote as a place to download missing
+/// objects from, so a repository with only that setting is a partial clone.
+#[test]
+fn scan_recognises_a_partial_clone_by_its_filter_and_starts_no_program() {
+    for object in ["HEAD^{tree}", "HEAD:src/app.py"] {
+        let outside = tempfile::tempdir().unwrap();
+        let marker = outside.path().join("started");
+        let fixture = repository_that_names_a_program(object, &marker);
+        let before = fixture.snapshot().unwrap();
+
+        let run = scan(&fixture.path());
+
+        assert!(!marker.exists(), "the scan started the program: {run:?}");
+        assert_fails(
+            &run,
+            3,
+            "is a partial clone, and 1 object that this commit needs is not in it",
+        );
+        assert!(
+            fixture.snapshot().unwrap() == before,
+            "the scan changed the repository"
+        );
+    }
+}
+
+/// Settings and attributes can also name programs that git starts while it
+/// shows files and commits. Every call turns them off. A plain git goes first
+/// and starts each of them, so that finding none afterwards means something.
+#[cfg(unix)]
+#[test]
+fn scan_and_who_start_no_program_that_the_repository_names() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let outside = tempfile::tempdir().unwrap();
+    let started = outside.path().join("started");
+    let fixture = f1::build().unwrap();
+    for (setting, name) in [
+        ("core.fsmonitor", "monitor"),
+        ("diff.external", "difference"),
+        ("diff.named.command", "named-difference"),
+        ("diff.named.textconv", "conversion"),
+        ("gpg.program", "signature"),
+    ] {
+        let program = outside.path().join(name);
+        let script = format!("#!/bin/sh\necho {name} >> '{}'\n", started.display());
+        fs::write(&program, script).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let program = program.to_str().unwrap();
+        fixture.git(["config", setting, program]).unwrap();
+    }
+    fixture
+        .git(["config", "log.showSignature", "true"])
+        .unwrap();
+    let attributes = fixture.path().join(".git/info/attributes");
+    fs::write(attributes, "src/app.py diff=named\n").unwrap();
+    // Git checks the signature only of a commit that carries one.
+    let commit = fixture.git(["cat-file", "commit", "HEAD"]).unwrap();
+    let signature = "\ngpgsig -----BEGIN PGP SIGNATURE-----\n -----END PGP SIGNATURE-----\n\n";
+    let signed = outside.path().join("commit");
+    fs::write(&signed, commit.replacen("\n\n", signature, 1)).unwrap();
+    let head = fixture
+        .git([
+            "hash-object",
+            "-w",
+            "-t",
+            "commit",
+            signed.to_str().unwrap(),
+        ])
+        .unwrap();
+    fixture.git(["update-ref", "HEAD", &head]).unwrap();
+
+    for args in [
+        &["log", "-1"][..],
+        &["blame", "src/app.py"],
+        &["diff", "HEAD~4", "HEAD"],
+    ] {
+        // These programs print nothing, and git may call that a failure.
+        let _ = fixture.git(args);
+    }
+    let names = fs::read_to_string(&started).unwrap();
+    let mut names: Vec<_> = names.lines().collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(
+        names,
+        [
+            "conversion",
+            "difference",
+            "monitor",
+            "named-difference",
+            "signature"
+        ]
+    );
+    fs::remove_file(&started).unwrap();
+    let before = fixture.snapshot().unwrap();
+
+    let scanned = scan(&fixture.path());
+    let mut who = fogline_command(["who", "src/app.py", "--repo"]);
+    who.arg(fixture.path())
+        .env("FOGLINE_STATE_DIR", outside.path().join("state"));
+    let explained = run(who);
+
+    assert_eq!(fs::read_to_string(&started).unwrap_or_default(), "");
+    assert_eq!(scanned.code, Some(0), "{scanned:?}");
+    assert_eq!(explained.code, Some(0), "{explained:?}");
+    assert!(
+        fixture.snapshot().unwrap() == before,
+        "the repository changed"
     );
 }
 
