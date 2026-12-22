@@ -11,6 +11,13 @@ declare global {
     __fogline?: { ready: boolean; cells: number; origins?: boolean };
   }
 }
+/** Where the pointer is on the map. While a folder opens, an animation scales
+ * the canvas, so take that scale out again. */
+function mapPoint(e: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }) {
+  const b = e.currentTarget.getBoundingClientRect();
+  const { a, d } = new DOMMatrix(getComputedStyle(e.currentTarget).transform);
+  return { x: (e.clientX - b.left) / a, y: (e.clientY - b.top) / d };
+}
 export function MapView({
   root,
   files,
@@ -403,7 +410,8 @@ export function MapView({
             }
             return;
           }
-          if (e.pointerType === "touch") return;
+          // A folder that is still opening slides under the pointer. Name no tile yet.
+          if (e.pointerType === "touch" || e.currentTarget.getAnimations().length) return;
           const node = map.current?.pick(x, y)?.node;
           setHover(
             node
@@ -437,9 +445,7 @@ export function MapView({
           }
           // Pointer events retain subpixel coordinates. A native click may
           // round across a one-pixel gutter onto a different file or folder.
-          const b = e.currentTarget.getBoundingClientRect();
-          const x = e.clientX - b.left,
-            y = e.clientY - b.top;
+          const { x, y } = mapPoint(e);
           const cell = map.current?.pick(x, y) ?? null;
           if (
             e.pointerType === "touch" &&
@@ -465,11 +471,8 @@ export function MapView({
           if (e.detail <= 1) activatedSequence.current = false;
           if (!cell || moved.current || activatedSequence.current) return;
           activatedSequence.current = true;
-          const bounds = e.currentTarget.getBoundingClientRect();
-          activate(
-            cell,
-            map.current?.practiceAt(cell, e.clientX - bounds.left, e.clientY - bounds.top),
-          );
+          const { x, y } = mapPoint(e);
+          activate(cell, map.current?.practiceAt(cell, x, y));
         }}
       />
       {touchBounds && (
