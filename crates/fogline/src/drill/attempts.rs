@@ -11,9 +11,12 @@
 //! say with Ctrl-C) the file holds no mark, and the system releases the lock
 //! when the process ends. Nothing was graded, so the person may try again.
 //!
-//! Claims are keyed by repository and by the function's path, name and code,
-//! not by the exercise kind or test. A failed prediction therefore also
-//! closes the statement-order exercise for that function until tomorrow.
+//! Claims are keyed by the function's path, name and code, not by the exercise
+//! kind or test. A failed prediction therefore also closes the statement-order
+//! exercise for that function until tomorrow. They are not keyed by repository
+//! either: a shallow clone cannot tell which one it is, and the day's answer
+//! has to be used there too. So a separate repository with the same function at
+//! the same path shares the day's answer as well.
 use super::schedule::{self, DAY};
 use super::state;
 use fogline_core::repo::Repository;
@@ -73,8 +76,10 @@ fn slot(base: &Path, function: &str, day: u64) -> PathBuf {
 }
 
 fn refusal(day: u64) -> Result<String, String> {
+    // "Another copy" explains the refusal to someone who sees no practice
+    // here: the answer can come from another project with the same function.
     Ok(format!(
-        "This function already has a graded answer today. It can be graded again on {} UTC.",
+        "This function already has a graded answer today, here or in another copy of this code. It can be graded again on {} UTC.",
         schedule::iso_date(day + 1)?
     ))
 }

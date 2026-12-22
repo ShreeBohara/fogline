@@ -461,7 +461,7 @@ mod tests {
             let args = ["config", "--get", "core.fsmonitor"];
             let effective = succeeded(&args, output_in(&repo.root, &args).unwrap()).unwrap();
             assert_eq!(effective.stdout, b"\n");
-            assert_eq!(fixture.snapshot().unwrap(), before);
+            fixture.assert_unchanged(&before);
         }
     }
 
