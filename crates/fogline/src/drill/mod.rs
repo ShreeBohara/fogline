@@ -26,7 +26,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Raised when nobody waits for the work any more: the browser closed the
 /// request because the person closed the exercise. Grading stops at the next
-/// check, within 40 ms, and removes its container.
+/// check, within 40 ms, and removes its container. The test decides, not the
+/// page: if it has already ended, its verdict is recorded as usual.
 #[derive(Clone, Default)]
 pub struct Stop(Arc<AtomicBool>);
 

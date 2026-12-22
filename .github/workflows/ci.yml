@@ -168,6 +168,9 @@ jobs:
           cargo test --locked -p fogline --bin fogline container_reports_its_isolation -- --ignored
           cargo test --locked -p fogline --bin fogline real_jest_grading -- --ignored
           cargo test --locked -p fogline --bin fogline real_repair_grading -- --ignored
+          cargo test --locked -p fogline --bin fogline real_wrapper_grading -- --ignored
+          cargo test --locked -p fogline --bin fogline real_constructor_prediction -- --ignored
+          cargo test --locked -p fogline --test coverage quitting_a_real_exercise -- --ignored
           node packages/viewer/test/drill-live.mjs target/release/fogline . target/drill-viewer.json viewer
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

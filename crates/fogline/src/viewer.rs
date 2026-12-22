@@ -76,6 +76,9 @@ pub struct Data {
 struct Site {
     proofs: crate::drill::ProofReader,
     drill: Arc<tokio::sync::Mutex<crate::drill::Service>>,
+    /// The stop signal of the exercise that took `drill` last, so that a
+    /// refused exercise can say whether that one still runs or was closed.
+    drill_stop: std::sync::Mutex<crate::drill::Stop>,
     live: Option<LazyJson>,
     structure: LazyJson,
     source: Arc<SourceReader>,
@@ -107,6 +110,7 @@ impl Site {
         Ok(Self {
             proofs: data.drill.proof_reader(),
             drill: Arc::new(tokio::sync::Mutex::new(data.drill)),
+            drill_stop: Default::default(),
             live: data.trace.map(|run| LazyJson::new("surviving lines", run)),
             structure: LazyJson::new("code structure", data.structure),
             source: Arc::new(data.source),

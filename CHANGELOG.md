@@ -15,7 +15,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 - Practice survives squash merges, amended commits, linked worktrees and other clones. It belongs to the repository, identified by its first commit, and counts wherever the function and its test are unchanged. Amending that first commit gives the repository a new identity, and earlier practice no longer counts.
 - One tracked file that cannot be written into the grader, such as `docs/a\b.txt`, a name longer than 255 bytes or a symbolic link, no longer turns off every exercise. That file is left out.
-- Closing an exercise in the map stops its test, so the next exercise can start at once. Stopping the terminal exercise with Ctrl-C before its verdict no longer uses up the day's answer.
+- Closing an exercise in the map stops its test and removes its container, also when Docker is still creating it, so the next exercise can start at once. If Docker hangs, the next exercise says to check Docker. A verdict the test gave just before still counts. Stopping the terminal exercise with Ctrl-C before its verdict no longer uses up the day's answer.
 - On Linux the map always says to open its address by hand if no browser window appears: a Snap or Flatpak browser may not be able to read the page the opener hands it.
 - Scrolling into a folder no longer leaves the map stretched, with the pointer naming and opening a different file from the one drawn under it.
 
