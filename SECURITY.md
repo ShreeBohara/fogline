@@ -11,7 +11,9 @@ Fogline is pre-alpha and has no supported releases yet. Reports are still welcom
 These are design rules, and a break in any of them is a security bug:
 
 - **It does not modify what it scans.** A scan reads a repository through git and writes nothing inside it.
-- **It makes no network requests.** The engine has no HTTP client, and CI fails if one enters its dependencies.
-- **It writes nothing unless asked.** Results stay in memory unless you pass an output folder.
+- **The scanner reads local objects.** Scans and line reports use the checked-out Git history, and the engine has no HTTP client.
+- **The map is local.** The viewer binds a loopback port with a random capability URL. A static export contains source only on explicit request and has no test-execution endpoint.
+- **Practice runs offline.** The terminal setup command builds the grader from public packages. A browser-initiated test uses the installed image in a fresh local container with external networking disabled and no host mounts. A request that starts work has to present the capability, the exact local origin and the expected JSON headers.
+- **Learning records stay local.** A passed test writes an immutable receipt outside the scanned checkout. The file report and map read it at the matching revision and blob. A repeat open can reuse local aggregate line counts. The temporary grader snapshot excludes Git metadata, untracked files and filesystem links.
 
-Later phases add a local web server and optional language-model features. Their rules are written into the phase specs before the code exists.
+[Local grader and trust boundary](docs/adr/0008-local-test-grading.md) · [Exercise specification](docs/specs/phase-5.md)

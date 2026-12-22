@@ -1,15 +1,7 @@
-export interface SymbolSpan {
-  name: string;
-  kind: string;
-  start: number;
-  end: number;
-}
-export interface StructureFile {
-  id: number;
-  symbols: SymbolSpan[];
-  imports: { line: number; targets: number[] }[];
-  partial: boolean;
-}
+import type { FileStructure, Symbol as SymbolSpan } from "./bundle/generated";
+
+export type { SymbolSpan };
+export type StructureFile = FileStructure;
 export interface Structure {
   byFile: Map<number, StructureFile>;
   incoming: Map<number, number[]>;

@@ -8,6 +8,7 @@ it("reopens an exact file and line with URL metacharacters and Unicode", () => {
     range: JSON.stringify([["x#y/", "?a&你.ts", "z#.ts"]]),
     file: "x#y/?a&b你.ts",
     line: 35,
+    kind: "parsons" as const,
     month: "2022-04",
     generated: true,
     wrap: true,
@@ -15,6 +16,8 @@ it("reopens an exact file and line with URL metacharacters and Unicode", () => {
   };
   expect(readRoute(routeHash(r))).toEqual(r);
   expect(readRoute("#layer=__proto__&line=-2").layer).toBe("fog");
+  expect(readRoute("#file=source.py&kind=unknown").kind).toBe("");
+  expect(readRoute("#kind=refix").kind).toBe("");
 });
 
 it("links both dependency endpoints while keeping the reader’s scope and camera", () => {

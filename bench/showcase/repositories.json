@@ -3,13 +3,27 @@
     "slug": "django",
     "name": "Django",
     "upstream": "django/django",
-    "description": "A Python web framework, from the SQL compiler to the admin interface."
+    "description": "A Python web framework, from the SQL compiler to the admin interface.",
+    "practice": {
+      "kind": "predict",
+      "title": "Predict a terminal color",
+      "description": "What does colorize return for “Test” when it is passed a keyword it ignores? Type the value Django’s terminal-color test expects.",
+      "path": "django/utils/termcolors.py",
+      "symbol": "colorize"
+    }
   },
   {
     "slug": "codegraph",
     "name": "codegraph",
     "upstream": "colbymchenry/codegraph",
-    "description": "A code graph index for navigating symbols and their connections."
+    "description": "A code graph index for navigating symbols and their connections.",
+    "practice": {
+      "kind": "refix",
+      "title": "Repair a plural lookup",
+      "description": "The search index once generated an extra spelling for “services”. Edit the earlier lines until the regression test passes.",
+      "path": "src/search/identifier-segments.ts",
+      "symbol": "segmentLookupVariants"
+    }
   },
   {
     "slug": "graphify",
@@ -21,7 +35,14 @@
     "slug": "codebaseqa",
     "name": "CodebaseQA",
     "upstream": "ShreeBohara/codebaseqa",
-    "description": "A question-answering application for code repositories."
+    "description": "A question-answering application for code repositories.",
+    "practice": {
+      "kind": "parsons",
+      "title": "Order a URL parser",
+      "description": "Put CodebaseQA’s GitHub URL parser back in order. Its tests check the owner and repository it returns and the addresses it rejects.",
+      "path": "apps/api/src/core/github/repo_manager.py",
+      "symbol": "parse_github_url"
+    }
   },
   {
     "slug": "chi",

@@ -90,7 +90,7 @@ Code used to be understood by whoever wrote it. That link is gone. Fogline makes
 ### 4.2 Measure (deterministic, free, useful in ten seconds)
 
 - **Provenance per line:** human, agent, mixed or unknown. Read from git-ai / Agent Trace records where they exist (exact), else from commit trailers and known bot authors (commit-level and incomplete, so an estimate that can err both ways, labeled as such), else from Fogline's own editor hooks.
-- **Evidence of understanding per region:** *strong* (hand-written, substantively hand-edited, or verified by a passed exercise), *weak* (reviewed and approved by a different person), *none* (agent-written and untouched by a person since). Evidence decays with time.
+- **Evidence of understanding per region:** A passed project test supplies direct evidence for the practiced behavior at a pinned function. Explicit human line records and independent reviews supply weaker evidence. Unsigned history alone supplies zero. Some signals decay. The [model card](evidence-model.md) gives the weights, scope and limitations.
 - **Outputs:** the comprehension map; a comprehension-debt figure, raw and risk-weighted; bus factor in classic and evidence-adjusted form; ranked dark hotspots (no evidence × central × frequently changed); reviewers ranked by evidence rather than authorship.
 
 ### 4.3 Prove (graded by execution)
@@ -104,7 +104,7 @@ Code used to be understood by whoever wrote it. That link is gone. Fogline makes
 | Explain in plain English | Code is generated from the explanation and run against the function's tests |
 | Graph question ("which of these call X?") | The symbol graph |
 
-Inside a coding agent, `/drill` checks a mission out into a worktree and the agent acts as a hints-only tutor. Because Fogline tracks who edits what, a fix the agent wrote does not count as the human's. A pass is recorded as strong evidence and scheduled for review with FSRS.
+Inside a coding agent, `/drill` forwards the learner’s choice to the local grader and offers hints. A disposable container runs the test. A pass is recorded for the function and scheduled for review with FSRS. [Practice specification](specs/phase-5.md)
 
 ### 4.4 Learn (LLM-assisted, grounded)
 
@@ -114,7 +114,7 @@ Inside a coding agent, `/drill` checks a mission out into a worktree and the age
 
 ### 4.5 The hero screen
 
-A zoomable map groups files by directory. Hatching marks little recorded evidence of human engagement. Readers can switch between evidence, provenance, risk, churn and ownership, then open a file at its pinned revision with a per-line provenance gutter. A time slider holds the current tree in place and shows the cumulative share of agent-attributed additions to each path. Reading a historical evidence score would require evidence snapshots at that date. Verified exercises and tours join the reader when their respective phases supply them. [Map specification](specs/phase-4.md) · [Visual decision](adr/0007-map-visual-direction.md)
+A zoomable map groups files by directory. Moving fog marks little recorded evidence of human engagement. Reduced motion uses the same static density. Readers can switch between evidence, provenance, risk, churn and ownership, then open a file at its pinned revision with a per-line provenance gutter. A time slider holds the current tree in place and shows the cumulative share of agent-attributed additions to each path. Reading a historical evidence score would require evidence snapshots at that date. A live map can open a project-test exercise on a selected function. [Map specification](specs/phase-4.md) · [Visual decision](adr/0007-map-visual-direction.md)
 
 ### 4.6 How it relates to its neighbors
 
@@ -313,7 +313,7 @@ The map draft includes the [evidence model](evidence-model.md), file reports in 
 **Build.**
 - Test discovery and selective runs for pytest and vitest/jest; a coverage map from tests to code; container sandbox by default.
 - Three exercise types: Parsons problems, predict-then-reveal, and re-fixing real historical bugs (FAIL_TO_PASS validated).
-- `/drill` in Claude Code: mission in a worktree, hints-only tutor, human edits distinguished from agent edits.
+- A hints-only coding-agent skill that relays the learner’s explicit answer. The local container holds the disposable working copy.
 - FSRS scheduling; passes flow into the evidence model and lift the fog on the map.
 - Two or three curated missions that run in the browser for the public demo.
 

@@ -28,10 +28,10 @@ export function About({
       </header>
       <h3>What the fog measures</h3>
       <p>
-        Lines identified as human by a local attribution record receive full weight. A substantive
-        unsigned edit contributes up to 0.45 and an independent review up to 0.35. Both proxies
-        halve in weight every year. Ages are measured at the pinned revision on {formatDate(date)}{" "}
-        UTC. People can understand code without leaving a trace.
+        A pass records one tested behavior for the selected function. A human authorship record
+        gives partial credit for those lines. An independent review gives weaker file-wide evidence
+        that fades with age. Unsigned edits contribute zero. The clock for reviews is the scanned
+        revision on {formatDate(date)} UTC. Someone may understand code without leaving a record.
       </p>
       <h3>Reading history</h3>
       <p>

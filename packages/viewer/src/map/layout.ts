@@ -14,7 +14,15 @@ type Directory = Node & { dirs: Map<string, Directory> };
 function directory(name: string, path: string): Directory {
   return { name, path, index: null, weight: 0, files: 0, children: [], dirs: new Map() };
 }
-export function tree(files: Files, all = false, tempered = false): Node {
+/** Conventional test directories and filenames. This is a visible path filter,
+ * independent of the parser, coverage or the evidence score. */
+export function testPath(path: string) {
+  return (
+    /(?:^|\/)(?:tests?|__tests__|spec)(?:\/|$)/iu.test(path) ||
+    /(?:^|\/)(?:test_[^/]+\.py|[^/]+(?:\.test\.|\.spec\.|_test\.)[^/]+)$/iu.test(path)
+  );
+}
+export function tree(files: Files, all = false, tempered = false, hideTests = false): Node {
   const root = directory("", "");
   for (let i = 0; i < files.n; i++) {
     const lines = files.lines[i] ?? 0;
@@ -22,6 +30,7 @@ export function tree(files: Files, all = false, tempered = false): Node {
     if (lines <= 0 || (flags & (all ? 9 : 15)) !== 0) continue;
     const weight = tempered ? Math.sqrt(lines) : lines;
     const path = files.path[i] ?? "";
+    if (hideTests && testPath(path)) continue;
     const parts = path.split("/");
     const name = parts.pop() ?? path;
     let parent = root;
@@ -86,7 +95,7 @@ export function groupFiles(parent: Node): Node[] {
       const first = items[0]?.name ?? "",
         last = items.at(-1)?.name ?? "";
       groups.push({
-        name: name ?? rangeName(first, last, folders),
+        name: name ?? rangeName(items, folders),
         path: parent.path,
         index: null,
         files: items.reduce((n, c) => n + c.files, 0),
@@ -138,24 +147,34 @@ export function mapChildren(parent: Node, focused: boolean): Node[] {
     ? parent.children
     : groupFiles(parent);
 }
-function rangeName(first: string, last: string, folders: boolean) {
-  if (first === last) return first;
-  // A shared "test_" or "graphify-" is already the district name. Surface
-  // the distinguishing words at its ends, keeping language codes readable.
-  const words = (name: string) =>
-    (folders ? name : name.replace(/\.[^.]+$/u, "")).split(/[._-]+/u).filter(Boolean);
-  const a = words(first),
-    b = words(last);
-  let i = 0;
-  while (i + 1 < a.length && i + 1 < b.length && a[i] === b[i]) i++;
-  return `${a[i] || first} – ${b[i] || last}`;
+function rangeName(items: Node[], folders: boolean) {
+  const first = items[0]?.name ?? "",
+    last = items.at(-1)?.name ?? "";
+  const [a, b] = rangeEndpoints(first, last);
+  return `${a}–${b}${folders ? "/" : ""}`;
 }
-export function territoryCount(node: Node) {
+export function rangeEndpoints(first: string, last: string): [string, string] {
+  // Put distinguishing text first in narrow cells. A long shared Python
+  // test prefix or numbered group otherwise makes adjacent ranges identical.
+  const stem = (name: string) => name.replace(/^test[_-]/iu, "").replace(/\.[^.]+$/u, "");
+  const a = stem(first),
+    b = stem(last);
+  let shared = 0;
+  while (shared < a.length && a[shared] === b[shared]) shared++;
+  const boundary = a.slice(0, shared).search(/[^_.-]+$/u);
+  const skip = boundary > 1 ? boundary : 0;
+  const brief = (name: string) => {
+    const value = name.slice(skip);
+    return value.length > 10 ? `${value.slice(0, 7)}…${value.slice(-2)}` : value;
+  };
+  return [brief(a), brief(b)];
+}
+export function territoryCount(node: Node, historical = false) {
   const noun = (n: number, unit: string) =>
     `${n.toLocaleString("en-US")} ${unit}${n === 1 ? "" : "s"}`;
   return (
     (node.range?.folders ? `${noun(node.children.length, "folder")} · ` : "") +
-    noun(node.files, "mapped file")
+    noun(node.files, historical ? "current file" : "mapped file")
   );
 }
 export function rootCell(root: Node, w: number, h: number): Cell {

@@ -135,12 +135,18 @@ export function isTimeline(x: unknown, files?: Files): x is Timeline {
     const col = x[key];
     if (!Array.isArray(col) || col.length !== x.t.length || !col.every(count)) return false;
   }
+  if (x.evidence_model !== undefined && typeof x.evidence_model !== "string") return false;
   if (x.regions !== undefined) {
     if (!files || !Array.isArray(x.regions) || x.regions.length !== files.n) return false;
     const months = x.t.length;
     for (const [i, r] of x.regions.entries()) {
       if (
         !record(r) ||
+        (r.score !== undefined &&
+          (typeof r.score !== "number" ||
+            !Number.isFinite(r.score) ||
+            r.score < 0 ||
+            r.score > 1)) ||
         !count(r.human_lines) ||
         (r.agent_lines !== undefined && !count(r.agent_lines)) ||
         Number(r.human_lines) + Number(r.agent_lines ?? 0) > Math.max(0, files.lines[i] ?? 0) ||

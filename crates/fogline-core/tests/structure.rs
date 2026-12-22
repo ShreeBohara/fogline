@@ -284,3 +284,30 @@ fn repository_structure() {
     );
     assert!(symbols > 0 && local > 0);
 }
+
+#[test]
+fn identical_blobs_reuse_syntax_but_resolve_imports_from_each_directory() {
+    let builder = RepoBuilder::new().unwrap();
+    let same = "import './reference.js';\nexport function read() {}\n";
+    for (path, text) in [
+        ("a/reference.js", "export const example = 1;\n"),
+        ("a/z.js", same),
+        ("b/a.js", same),
+        ("b/a.py", same),
+        ("b/reference.js", "export const example = 2;\n"),
+    ] {
+        builder.write(path, text).unwrap();
+    }
+    builder.commit(WHO, 1_700_000_000, "Initial").unwrap();
+    let fixture = builder.finish().unwrap();
+    let repo = repo::discover(&fixture.path()).unwrap();
+    let files = files::list(&repo).unwrap();
+    let index = structure::index(&repo, &files).unwrap();
+    assert_eq!(files.entries[1].blob_id, files.entries[2].blob_id);
+    assert_eq!(files.entries[2].blob_id, files.entries[3].blob_id);
+    assert_eq!(index.files[1].symbols[0].name, "read");
+    assert_eq!(index.files[2].symbols[0].name, "read");
+    assert_eq!(index.files[1].imports[0].targets, [0]);
+    assert_eq!(index.files[2].imports[0].targets, [4]);
+    assert!(index.files[3].partial, "Python needs its own grammar");
+}

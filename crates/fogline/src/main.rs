@@ -4,6 +4,7 @@
 //! exit codes. The facts come from `fogline-core`.
 
 mod cli;
+mod drill;
 mod out;
 mod scan;
 mod source;
@@ -50,7 +51,11 @@ fn main() -> ExitCode {
     match run(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            eprintln!("fogline: {}", failure.message);
+            // A message can quote a path or other text from the repository.
+            eprintln!(
+                "fogline: {}",
+                drill::terminal::terminal_text(&failure.message)
+            );
             ExitCode::from(failure.code)
         }
     }
@@ -58,6 +63,33 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), Failure> {
     let (source, mode, trace) = match cli.command.unwrap_or(Command::Open(cli.default_open)) {
+        Command::Drill {
+            file,
+            line,
+            repo,
+            kind,
+            json,
+        } => {
+            return drill::terminal::run(&repo, &file, line, kind.as_deref(), json)
+                .map_err(|e| Failure::new(EXIT_FAILURE, e));
+        }
+        Command::Coverage { repo, json } => {
+            return drill::coverage::run(&repo, json).map_err(|e| Failure::new(EXIT_FAILURE, e));
+        }
+        Command::Reviews { repo, all, json } => {
+            return drill::schedule::run(&repo, all, json)
+                .map_err(|e| Failure::new(EXIT_FAILURE, e));
+        }
+        Command::DrillSkill => {
+            use std::io::Write;
+            return io::stdout()
+                .lock()
+                .write_all(include_bytes!("../../../.claude/skills/drill/SKILL.md"))
+                .map_err(|e| Failure::new(EXIT_FAILURE, e.to_string()));
+        }
+        Command::DrillSetup => {
+            return drill::terminal::setup().map_err(|e| Failure::new(EXIT_FAILURE, e));
+        }
         Command::Who {
             file,
             repo,

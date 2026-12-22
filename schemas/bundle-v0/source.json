@@ -1,0 +1,114 @@
+{
+  "$defs": {
+    "SourceOrigin": {
+      "properties": {
+        "author": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "class": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "first": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "last": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "origin_class": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "commit",
+        "origin_class",
+        "author",
+        "class",
+        "evidence",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "SourceText": {
+      "properties": {
+        "encoding": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ranges": {
+          "items": {
+            "$ref": "#/$defs/SourceOrigin"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "head",
+        "id",
+        "text",
+        "ranges"
+      ],
+      "type": "object"
+    },
+    "SourceUnavailable": {
+      "properties": {
+        "head": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "head",
+        "id",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/SourceText"
+    },
+    {
+      "$ref": "#/$defs/SourceUnavailable"
+    }
+  ],
+  "title": "SourceDocument"
+}

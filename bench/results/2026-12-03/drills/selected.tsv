@@ -1,0 +1,22 @@
+repository	revision	symbol	exercise	test_path_relative_to_cwd	selector	baseline_passed	probe_failed	wrong_failed	correct_passed
+codebaseqa	f857867f16f3cd2ca38a6f2d84b23b328bddae47	parse_github_url	predict	tests/unit/test_repo_manager.py	test_parse_github_url_extracts_owner_and_repo	1	1	1	1
+codebaseqa	f857867f16f3cd2ca38a6f2d84b23b328bddae47	parse_github_url	parsons	tests/unit/test_repo_manager.py	test_parse_github_url_extracts_owner_and_repo	1	1	1	1
+codebaseqa	f857867f16f3cd2ca38a6f2d84b23b328bddae47	get_file_content	predict	tests/unit/test_repo_manager.py	test_get_file_content_reads_valid_repo_file	1	1	1	1
+codebaseqa	f857867f16f3cd2ca38a6f2d84b23b328bddae47	get_file_content	parsons	tests/unit/test_repo_manager.py	test_get_file_content_reads_valid_repo_file	1	1	1	1
+codegraph	69bbb389780410f43de7b514b90b2f7ba6b12584	normalizeProseWord	predict	__tests__/identifier-segments.test.ts	^extractProseCandidates — prompt prose → lookup words > strips diacritics so loanwords meet ASCII identifier segments$	1	1	1	1
+codegraph	69bbb389780410f43de7b514b90b2f7ba6b12584	segmentLookupVariants	predict	__tests__/identifier-segments.test.ts	^segmentLookupVariants — light plural folding > bare-s plurals no longer mint a bogus -es sibling \(#1145\)$	1	1	1	1
+codegraph	69bbb389780410f43de7b514b90b2f7ba6b12584	queryMightContainPaths	predict	__tests__/query-paths.test.ts	^queryMightContainPaths — the cheap pre-gate > fires on slashes and dotted basenames$	1	1	1	1
+codegraph	69bbb389780410f43de7b514b90b2f7ba6b12584	splitIdentifierSegments	predict	__tests__/identifier-segments.test.ts	^splitIdentifierSegments — symbol names → prose words > handles acronym runs — HTML stays one segment$	1	1	1	1
+codegraph	69bbb389780410f43de7b514b90b2f7ba6b12584	splitIdentifierSegments	parsons	__tests__/identifier-segments.test.ts	^splitIdentifierSegments — symbol names → prose words > handles acronym runs — HTML stays one segment$	1	1	1	1
+codegraph	69bbb389780410f43de7b514b90b2f7ba6b12584	segmentLookupVariants	refix	__tests__/identifier-segments.test.ts	^segmentLookupVariants — light plural folding > bare-s plurals no longer mint a bogus -es sibling \(#1145\)$	1	1	1	1
+graphify	f51d46c63d6280a5906277b29b118dc2dd119991	write_text_atomic	predict	tests/test_atomic_writes.py	test_write_text_atomic_writes_and_leaves_no_tmp	1	1	1	1
+graphify	f51d46c63d6280a5906277b29b118dc2dd119991	write_json_atomic	predict	tests/test_atomic_writes.py	test_write_json_atomic_roundtrip	1	1	1	1
+graphify	f51d46c63d6280a5906277b29b118dc2dd119991	write_json_atomic	parsons	tests/test_atomic_writes.py	test_write_json_atomic_roundtrip	1	1	1	1
+django	f24f38c6b2825f15628c07bf2892f1664eed9361	colorize	predict	tests/utils_tests/test_termcolors.py	TermColorTests::test_colorize_fg_bg	1	1	1	1
+django	f24f38c6b2825f15628c07bf2892f1664eed9361	words	predict	tests/utils_tests/test_lorem_ipsum.py	LoremIpsumTests::test_negative_words	1	1	1	1
+django	f24f38c6b2825f15628c07bf2892f1664eed9361	words	parsons	tests/utils_tests/test_lorem_ipsum.py	LoremIpsumTests::test_negative_words	1	1	1	1
+django	f24f38c6b2825f15628c07bf2892f1664eed9361	sentence	predict	tests/utils_tests/test_lorem_ipsum.py	LoremIpsumTests::test_sentence	1	1	1	1
+django	f24f38c6b2825f15628c07bf2892f1664eed9361	paragraph	predict	tests/utils_tests/test_lorem_ipsum.py	LoremIpsumTests::test_paragraph	1	1	1	1
+viewer	2791aa77cba9b8f1aea652135d21965c3fff393c	readSource	predict	src/source.test.ts	^preserves blank lines, CRLF, and the unterminated final line$	1	1	1	1
+viewer	2791aa77cba9b8f1aea652135d21965c3fff393c	originAt	parsons	src/source.test.ts	^preserves blank lines, CRLF, and the unterminated final line$	1	1	1	1
+viewer	2791aa77cba9b8f1aea652135d21965c3fff393c	readRoute	predict	src/map/route.test.ts	^reopens an exact file and line with URL metacharacters and Unicode$	1	1	1	1

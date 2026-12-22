@@ -9,7 +9,7 @@ A file can have thousands of agent-attributed additions in its history and none 
 - Apply the existing signature table to the origin commit. An agent signature takes precedence over a bot mark. Remaining lines count as unsigned. A person can contribute to a marked commit and an agent can contribute to an unsigned one. Blank lines and an unterminated final line count. Empty files, binary blobs and symbolic links have no share. Submodules are outside the scanned tree.
 - Keep the full origin IDs inside the engine for validation and later analyses. Ship two optional per-file columns, one for agent-attributed lines and one for bot lines. Subtract both from the text line count to get unsigned lines. This keeps startup data proportional to file count. Older bundles and scans without history can still open.
 - Serve the local map as soon as its original data is ready. The live viewer requests line counts separately for the same pinned snapshot. A static export finishes the calculation before writing its bundle. The historical additions and churn layers remain available.
-- Defer a persistent cache to the incremental-rescan milestone. It needs an invalidation policy for history boundaries, attributes and signature rules. A cold replay benchmark alone cannot establish the plan's single-new-commit timing target.
+- Repeated live opens can reuse the two surviving-line count columns for an identical pinned revision. The [scaling report](../../bench/results/2026-12-03/scaling/README.md) documents the cache inputs, exclusions and measurements. A changed revision still needs a fresh replay.
 
 ## Tasks and checks
 
@@ -26,6 +26,9 @@ A file can have thousands of agent-attributed additions in its history and none 
 Git and Fogline agreed on the full origin commit for all 284,722 lines in the pinned 1,000-file sample. An additional fixture deletes a file and adds two identical successors. Git blame can reuse the deleted source for each destination. The repository-wide diff pairs one successor with the deleted path and treats the other as newly added. Either pairing fits the snapshots. The map follows the repository-wide pairing. [Sampling method, results and reproduction commands](../../bench/README.md#december-2-exact-sha-result) · [Map startup measurements](../../bench/results/2026-12-02/viewer-startup.md)
 
 ## Follow-on · Explain one file
+
+`who` uses projected inventory and incremental Git blame for the pinned file. It reads full commit metadata for origin classes and complete changes for commits touching the requested path. Rename crossings and ambiguous path encodings use the full history for file metrics. JSON exposes the versioned engagement score next to authorship and ownership. [Evidence model](../evidence-model.md)
+
 
 `fogline who FILE --repo DIR [--agent-trace FILE.json]` writes a JSON report for an exact repository-relative Git path. The default and `--format json` produce identical output. Use `--format terminal` or `--format markdown` to read the line ranges and a summary of file history. Ranges are inclusive and start at one. Each carries the origin commit, its signature class and the evidence used to resolve attribution. This file query can read explicit records without increasing the map’s startup cost or changing what its colours mean.
 

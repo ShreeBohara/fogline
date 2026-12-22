@@ -1,0 +1,329 @@
+{
+  "defaults": {
+    "human": 0.55,
+    "review": 0.35,
+    "halfLifeDays": 365
+  },
+  "repositories": [
+    {
+      "name": "codebaseqa",
+      "sha": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+      "files": 244,
+      "signed_commits": 17,
+      "agent_attributed_surviving_lines": 8426,
+      "scored": 229,
+      "median_positive": null,
+      "max_positive": null,
+      "zero": 229,
+      "positive_without_human_record": 0,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 91,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 224,
+      "distinct_priorities": 41,
+      "unavailable_with_history_off": 244,
+      "sensitivity": [
+        {
+          "parameter": "human",
+          "value": 0.35,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "human",
+          "value": 0.75,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    },
+    {
+      "name": "codegraph",
+      "sha": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+      "files": 1942,
+      "signed_commits": 1517,
+      "agent_attributed_surviving_lines": 3264093,
+      "scored": 1903,
+      "median_positive": null,
+      "max_positive": null,
+      "zero": 1903,
+      "positive_without_human_record": 0,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 272,
+      "dated_edits_without_unsigned_survivors": 2,
+      "with_review_date": 0,
+      "ranked": 1868,
+      "distinct_priorities": 161,
+      "unavailable_with_history_off": 1942,
+      "sensitivity": [
+        {
+          "parameter": "human",
+          "value": 0.35,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "human",
+          "value": 0.75,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    },
+    {
+      "name": "graphify",
+      "sha": "f51d46c63d6280a5906277b29b118dc2dd119991",
+      "files": 1272,
+      "signed_commits": 1529,
+      "agent_attributed_surviving_lines": 176747,
+      "scored": 1263,
+      "median_positive": null,
+      "max_positive": null,
+      "zero": 1263,
+      "positive_without_human_record": 0,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 402,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 1255,
+      "distinct_priorities": 121,
+      "unavailable_with_history_off": 1272,
+      "sensitivity": [
+        {
+          "parameter": "human",
+          "value": 0.35,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "human",
+          "value": 0.75,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    },
+    {
+      "name": "django",
+      "sha": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+      "files": 7102,
+      "signed_commits": 0,
+      "agent_attributed_surviving_lines": 0,
+      "scored": 5086,
+      "median_positive": null,
+      "max_positive": null,
+      "zero": 5086,
+      "positive_without_human_record": 0,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 4339,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 5006,
+      "distinct_priorities": 651,
+      "unavailable_with_history_off": 7102,
+      "sensitivity": [
+        {
+          "parameter": "human",
+          "value": 0.35,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "human",
+          "value": 0.75,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    },
+    {
+      "name": "fogline",
+      "sha": "2791aa77cba9b8f1aea652135d21965c3fff393c",
+      "files": 282,
+      "signed_commits": 20,
+      "agent_attributed_surviving_lines": 18211,
+      "scored": 262,
+      "median_positive": null,
+      "max_positive": null,
+      "zero": 262,
+      "positive_without_human_record": 0,
+      "recorded_human_lines": 0,
+      "recorded_agent_lines": 0,
+      "with_edit_date": 90,
+      "dated_edits_without_unsigned_survivors": 0,
+      "with_review_date": 0,
+      "ranked": 254,
+      "distinct_priorities": 40,
+      "unavailable_with_history_off": 282,
+      "sensitivity": [
+        {
+          "parameter": "human",
+          "value": 0.35,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "human",
+          "value": 0.75,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.15,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "review",
+          "value": 0.55,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 180,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        },
+        {
+          "parameter": "halfLifeDays",
+          "value": 730,
+          "rho": 1,
+          "top4": 4,
+          "top10": 10
+        }
+      ]
+    }
+  ]
+}

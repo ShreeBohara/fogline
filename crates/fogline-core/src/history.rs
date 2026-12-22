@@ -22,6 +22,7 @@
 //! How errors travel. Every worker returns a `Result`. The first error, in
 //! the order of the runs, becomes the error of the whole read.
 
+use std::collections::HashSet;
 use std::io::{self, Write};
 use std::panic;
 use std::process::{Child, Stdio};
@@ -171,6 +172,52 @@ pub(crate) const DIFF_TREE: [&str; 13] = [
 /// processes reading line statistics at the same time. Fewer than 1 counts
 /// as 1 and more than [`MOST_JOBS`] as that many.
 pub fn read(repo: &Repository, jobs: usize) -> Result<History, Error> {
+    read_selected(repo, jobs, None)
+}
+
+/// Keep metadata for line origins but diff only the commits Git says touched
+/// this exact path. Reading each selected change in full preserves co-changes.
+/// A rename crossing the path requires the repository-wide rename walk.
+pub fn read_for_path(repo: &Repository, jobs: usize, path: &[u8]) -> Result<History, Error> {
+    let Ok(path) = std::str::from_utf8(path) else {
+        return read(repo, jobs);
+    };
+    if path.contains(char::REPLACEMENT_CHARACTER) || repo.partial_clone {
+        return read(repo, jobs);
+    }
+    let args = [
+        "--literal-pathspecs",
+        "rev-list",
+        "--full-history",
+        "--no-merges",
+        &repo.head,
+        "--",
+        path,
+    ];
+    let output = git::succeeded(&args, git::output_in(&repo.root, &args)?)?;
+    let touched = std::str::from_utf8(&output.stdout)
+        .map_err(|_| git::unexpected(&args, &output.stdout))?
+        .lines()
+        .collect::<HashSet<_>>();
+    let selected = read_selected(repo, jobs, Some(&touched))?;
+    let needs_full_walk = selected.commits.iter().flat_map(|c| &c.changes).any(|c| {
+        c.path.contains(char::REPLACEMENT_CHARACTER)
+            || c.renamed_from
+                .as_deref()
+                .is_some_and(|old| old == path || c.path == path)
+    });
+    if needs_full_walk {
+        read(repo, jobs)
+    } else {
+        Ok(selected)
+    }
+}
+
+fn read_selected(
+    repo: &Repository,
+    jobs: usize,
+    selected: Option<&HashSet<&str>>,
+) -> Result<History, Error> {
     // The commit id, not the name HEAD: every command then reads the same
     // commit, even if someone commits while the scan runs.
     let head = repo.head.as_str();
@@ -218,9 +265,12 @@ pub fn read(repo: &Repository, jobs: usize) -> Result<History, Error> {
     }
 
     // A boundary has no comparable parent tree, and a merge has several.
+    let should_diff = |commit: &Commit| {
+        commit.has_comparable_tree() && selected.is_none_or(|ids| ids.contains(commit.id.as_str()))
+    };
     let to_diff: Vec<&str> = commits
         .iter()
-        .filter(|commit| commit.has_comparable_tree())
+        .filter(|commit| should_diff(commit))
         .map(|commit| commit.id.as_str())
         .collect();
     let runs = cut(&to_diff, jobs.min(MOST_JOBS));
@@ -255,9 +305,7 @@ pub fn read(repo: &Repository, jobs: usize) -> Result<History, Error> {
     }
     // The answers hold one list for each commit that was sent, in the order
     // sent, which is the order of the commits with a comparable tree.
-    let senders = commits
-        .iter_mut()
-        .filter(|commit| commit.has_comparable_tree());
+    let senders = commits.iter_mut().filter(|commit| should_diff(commit));
     for (commit, changes) in senders.zip(changes) {
         commit.changes = changes;
     }

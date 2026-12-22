@@ -29,5 +29,6 @@ pub mod origins;
 pub mod records;
 pub mod repo;
 pub mod signatures;
+pub mod source_document;
 pub mod structure;
 pub mod surviving;

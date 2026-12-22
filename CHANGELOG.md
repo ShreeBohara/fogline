@@ -4,11 +4,27 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Security
+
+- Exercises can no longer be passed by guessing or by copying. A prediction is typed, never picked, and never hides a value people could guess or count without reading, such as 0, None, an empty list, any whole number from -9 to 9 or one of these written as text, like `"0"` or `"null"`, or one already on screen in the test, its name or the function. An earlier check of the same function shows `<hidden>` in place of its value. An answer that follows from the test's name and setup can still be reasoned out: before the rules for small numbers, text forms and earlier checks, a reviewer passed 6 of the 10 remaining predictions using only the shown lines, and one of the six, the viewer's `calendarMonths`, still can be. An ordering has four distinct statements in a uniformly random order, and its test must reject every swap of neighbours. A repair or ordering must also pass up to four other tests of the function in the same file. Each function has one graded answer per UTC day, and a failure records nothing. Before, two choices and free retries let a script pass every exercise. The cost is availability: of the 74 functions that had an exercise in the 2026-12-03 benchmark runs, 10 still get one with the local grader, and orderings are now rare. The daily limit stops an honest learner from guessing again, not someone who cheats on purpose: it lives in the local state folder and goes by the computer's clock, and the project's own test code decides pass or fail. [Practice guide](docs/specs/phase-5.md#what-qualifies) · [Replay](bench/results/2026-12-19/practice/README.md)
+- A repository can no longer put its own words on Fogline's screen. The grader's reasons come from a fixed list of Fogline's sentences. Names, paths and code appear only as code, with control characters and direction marks shown as escapes, in the map, the terminal and JSON output, including `scan`, `coverage`, `reviews` and `who`.
+- A review can no longer be answered from the Evidence panel: the stored passing assertion shows the answer as `<?>`.
+- The map's private address no longer appears in the process list while the browser opens.
+
 ### Fixed
+
+- Practice survives squash merges, amended commits, linked worktrees and other clones. It belongs to the repository, identified by its first commit, and counts wherever the function and its test are unchanged. Amending that first commit gives the repository a new identity, and earlier practice no longer counts.
+- One tracked file that cannot be written into the grader, such as `docs/a\b.txt`, a name longer than 255 bytes or a symbolic link, no longer turns off every exercise. That file is left out.
+- Closing an exercise in the map stops its test, so the next exercise can start at once. Stopping the terminal exercise with Ctrl-C before its verdict no longer uses up the day's answer.
+- On Linux the map always says to open its address by hand if no browser window appears: a Snap or Flatpak browser may not be able to read the page the opener hands it.
+
+- Unsigned edits no longer count as evidence that a person understands a file. The Rust file report and the viewer use the same model and report recorded evidence at the pinned revision.
 
 - Scans disable Git filesystem monitors and exclude boundary snapshots from shallow history totals. Edited renames retain their origins in large moves. Unreadable optional attribution notes produce a warning, and deeply nested inline Rust modules no longer trigger repeated ancestor walks.
 
 ### Added
+
+- The atlas draws moving fog over areas with little recorded evidence. Follow it from a folder into a file and its real source. A local project test can grade a prediction, a statement order or a repair from the project’s history. Passed exercises update the map and a private review queue. [Practice guide](docs/specs/phase-5.md)
 
 - The repository atlas opens on evidence of human engagement. Enter a folder, follow a ranked file, or press / to find a symbol and read its pinned source. Copying the URL preserves the folder, camera, layer, file, line and historical month. [Map guide](docs/ui.md)
 - The map hides generated and vendored files initially, including generated tree-sitter parsers. The guide can include them. Structural search and import links cover TypeScript/JavaScript, Python, Go, Rust and Java. [Structure](docs/specs/structure.md)

@@ -1,0 +1,63 @@
+{
+  "model": "fogline.evidence/2",
+  "head": 1800000000,
+  "cases": [
+    {
+      "name": "unsigned replacement",
+      "lines": 10,
+      "human": 0,
+      "review": null,
+      "passed": 0,
+      "expected": 0
+    },
+    {
+      "name": "recorded authorship",
+      "lines": 10,
+      "human": 4,
+      "review": null,
+      "passed": 0,
+      "expected": 0.22
+    },
+    {
+      "name": "half-life review",
+      "lines": 10,
+      "human": 0,
+      "review": 1768464000,
+      "passed": 0,
+      "expected": 0.175
+    },
+    {
+      "name": "future review",
+      "lines": 10,
+      "human": 0,
+      "review": 1800000001,
+      "passed": 0,
+      "expected": 0
+    },
+    {
+      "name": "indirect overlap",
+      "lines": 10,
+      "human": 2,
+      "review": 1800000000,
+      "passed": 0,
+      "expected": 0.39
+    },
+    {
+      "name": "verified overlap",
+      "lines": 10,
+      "human": 4,
+      "review": 1800000000,
+      "passed": 2,
+      "expected": 0.52
+    },
+    {
+      "name": "verified complete",
+      "lines": 10,
+      "human": 4,
+      "review": 1800000000,
+      "passed": 10,
+      "expected": 1
+    },
+    { "name": "empty", "lines": 0, "human": 0, "review": null, "passed": 0, "expected": null }
+  ]
+}

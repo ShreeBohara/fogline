@@ -1,0 +1,59 @@
+[
+  {
+    "name": "fogline",
+    "sha": "2791aa77cba9b8f1aea652135d21965c3fff393c",
+    "path": "packages/viewer/src/App.tsx",
+    "lines": 765,
+    "lines_by_origin": {
+      "unsigned": 749,
+      "agent-attributed": 16
+    },
+    "score": 0,
+    "who_seconds": 0.135
+  },
+  {
+    "name": "codegraph",
+    "sha": "69bbb389780410f43de7b514b90b2f7ba6b12584",
+    "path": "src/search/query-parser.ts",
+    "lines": 184,
+    "lines_by_origin": {
+      "agent-attributed": 184
+    },
+    "score": 0,
+    "who_seconds": 0.171
+  },
+  {
+    "name": "django",
+    "sha": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+    "path": "django/db/models/query.py",
+    "lines": 3143,
+    "lines_by_origin": {
+      "unsigned": 3143
+    },
+    "score": 0,
+    "who_seconds": 1.566
+  },
+  {
+    "name": "graphify",
+    "sha": "f51d46c63d6280a5906277b29b118dc2dd119991",
+    "path": "graphify/analyze.py",
+    "lines": 866,
+    "lines_by_origin": {
+      "unsigned": 712,
+      "agent-attributed": 154
+    },
+    "score": 0,
+    "who_seconds": 0.295
+  },
+  {
+    "name": "codebaseqa",
+    "sha": "f857867f16f3cd2ca38a6f2d84b23b328bddae47",
+    "path": "apps/api/src/api/graphql/schema.py",
+    "lines": 292,
+    "lines_by_origin": {
+      "agent-attributed": 292
+    },
+    "score": 0,
+    "who_seconds": 0.145
+  }
+]

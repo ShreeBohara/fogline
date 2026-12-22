@@ -1,63 +1,90 @@
 import type { Bundle, Files } from "./bundle/data";
 import type { Region } from "./bundle/generated";
 
-export const evidenceDefaults = { edit: 0.45, review: 0.35, halfLifeDays: 365 } as const;
-type Weights = { edit: number; review: number; halfLifeDays: number };
+export const evidenceModel = "fogline.evidence/2";
+export const evidenceDefaults = { human: 0.55, review: 0.35, halfLifeDays: 365 } as const;
+type Weights = { human: number; review: number; halfLifeDays: number };
 
-function decay(date: number | null, head: number, halfLifeDays: number): number {
-  if (date === null || date <= 0 || date > head) return 0;
-  return 2 ** (-(head - date) / (halfLifeDays * 86400));
+/** Receipts selected for this exact file and revision, with inclusive line numbers. */
+export function verifiedLineCount(
+  ranges: readonly { first: number; last: number }[],
+  lines: number,
+) {
+  const ordered = ranges
+    .filter(
+      ({ first, last }) =>
+        Number.isSafeInteger(first) &&
+        Number.isSafeInteger(last) &&
+        first > 0 &&
+        first <= last &&
+        last <= lines,
+    )
+    .toSorted((a, b) => a.first - b.first);
+  let end = 0;
+  let total = 0;
+  for (const range of ordered) {
+    total += Math.max(0, range.last - Math.max(end, range.first - 1));
+    end = Math.max(range.last, end);
+  }
+  return total;
 }
 
-/** Relative evidence at the pinned revision. Weights are documented in the model card. */
 export function evidence(
   region: Region,
   lines: number,
   head: number,
-  unsigned: number,
+  passed = 0,
   weights: Weights = evidenceDefaults,
 ) {
   if (lines <= 0) return null;
-  const recorded = Math.min(1, region.human_lines / lines);
-  // Positive line statements outrank unsigned commit estimates. Identities
-  // are not linked across the note and the two aggregate origin counts.
-  const remaining = lines - region.human_lines;
-  const unrecorded = remaining > 0 ? 1 - (region.agent_lines ?? 0) / remaining : 0;
-  const edit =
-    weights.edit *
-    decay(region.edit_at, head, weights.halfLifeDays) *
-    Math.min(unsigned, unrecorded);
-  const review = weights.review * decay(region.review_at, head, weights.halfLifeDays);
-  // A human note covers specific current lines. Do not apply it to the rest.
-  return recorded + (1 - recorded) * Math.max(edit, review);
+  const verified = Math.min(lines, Math.max(0, passed));
+  const review =
+    region.review_at !== null && region.review_at > 0 && region.review_at <= head
+      ? weights.review * 2 ** (-(head - region.review_at) / (86400 * weights.halfLifeDays))
+      : 0;
+  // Count each line once. The bundle carries human-line totals, so assume
+  // maximum overlap with passed ranges when both kinds of evidence exist.
+  const human = Math.max(0, Math.min(lines, region.human_lines) - verified);
+  return (
+    (verified + human * Math.max(weights.human, review) + (lines - verified - human) * review) /
+    lines
+  );
 }
 
 export function fileEvidence(
   data: Bundle,
   files: Files,
   i: number,
+  passed = 0,
   weights: Weights = evidenceDefaults,
 ) {
-  const r = data.timeline.regions?.[i];
-  if (data.manifest.options.history !== "all" || !r || !(files.commits[i] ?? 0)) return null;
+  const region = data.timeline.regions?.[i];
   const lines = files.lines[i] ?? 0;
-  // The historical fraction is a labelled fallback until surviving counts arrive.
-  const share =
-    files.surviving_agent && files.surviving_automation
-      ? ((files.surviving_agent[i] ?? 0) + (files.surviving_automation[i] ?? 0)) /
-        Math.max(1, lines)
-      : ((files.added_agent[i] ?? 0) + (files.added_automation[i] ?? 0)) /
-        Math.max(1, files.added[i] ?? 0);
-  return evidence(r, lines, data.manifest.repo.head.committed_at, Math.max(0, 1 - share), weights);
+  if (lines <= 0) return null;
+  if (!region || data.manifest.options.history !== "all") {
+    return passed > 0 ? Math.min(lines, passed) / lines : null;
+  }
+  if (!(files.commits[i] || region.human_lines || passed)) return null;
+  if (
+    passed === 0 &&
+    weights === evidenceDefaults &&
+    data.timeline.evidence_model === evidenceModel &&
+    region.score !== undefined
+  )
+    return region.score;
+  return evidence(region, lines, data.manifest.repo.head.committed_at, passed, weights);
 }
 
 export function priorities(
   data: Bundle,
   files: Files,
   incoming: Uint32Array,
+  verified?: ReadonlyMap<number, number>,
   weights: Weights = evidenceDefaults,
 ) {
-  const fog = files.path.map((_, i) => fileEvidence(data, files, i, weights));
+  const fog = files.path.map((_, i) =>
+    fileEvidence(data, files, i, verified?.get(i) ?? 0, weights),
+  );
   const risk = fog.map((score, i) =>
     score === null
       ? null

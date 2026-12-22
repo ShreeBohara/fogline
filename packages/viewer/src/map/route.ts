@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { type Layer, ramps } from "./colors";
 export type View = "map" | "files";
+export type ExerciseKind = "predict" | "parsons" | "refix";
 export interface Route {
-  wrap: boolean;
+  kind: ExerciseKind | "";
+  wrap: boolean | null;
   outline: "symbols" | "imports" | "incoming";
   outlinePage: number;
   outlineFilter: string;
@@ -22,11 +24,13 @@ export interface Route {
   filter: string;
   page: number;
   generated: boolean;
+  hideTests: boolean;
 }
 export type OutlineRoute = Pick<Route, "outline" | "outlinePage" | "outlineFilter" | "outlineRow">;
 
 const initial: Route = {
-  wrap: false,
+  kind: "",
+  wrap: null,
   outline: "symbols",
   outlinePage: 0,
   outlineFilter: "",
@@ -46,16 +50,20 @@ const initial: Route = {
   filter: "",
   page: 0,
   generated: false,
+  hideTests: false,
 };
 export function readRoute(hash: string): Route {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const layer = p.get("layer") ?? "";
+  const kind = p.get("kind");
   const line = Number(p.get("line"));
   const page = Number(p.get("page"));
   const outlinePage = Number(p.get("outlinePage"));
   const outlineRow = Number(p.get("outlineRow"));
   return {
-    wrap: p.get("wrap") === "1",
+    kind:
+      p.get("file") && (kind === "predict" || kind === "parsons" || kind === "refix") ? kind : "",
+    wrap: p.get("wrap") === "1" ? true : p.get("wrap") === "0" ? false : null,
     outline:
       p.get("outline") === "imports"
         ? "imports"
@@ -81,6 +89,7 @@ export function readRoute(hash: string): Route {
     page: Number.isSafeInteger(page) && page > 0 ? page : 0,
     camera: p.get("camera") ?? "",
     generated: p.get("generated") === "1",
+    hideTests: p.get("hideTests") === "1",
   };
 }
 export function routeHash(route: Route) {
@@ -92,7 +101,9 @@ export function routeHash(route: Route) {
     )
       continue;
     if (key.startsWith("outline") && !route.file) continue;
-    if (route[key] !== initial[key]) p.set(key, route[key] === true ? "1" : String(route[key]));
+    const value = route[key];
+    if (value !== initial[key])
+      p.set(key, typeof value === "boolean" ? String(Number(value)) : String(value));
   }
   return p.size ? `#${p}` : "";
 }
@@ -108,7 +119,9 @@ export function useRoute() {
     };
   }, []);
   const go = useCallback((patch: Partial<Route>, replace = false) => {
-    const next = { ...readRoute(location.hash), ...patch };
+    const previous = readRoute(location.hash);
+    const next = { ...previous, ...patch };
+    if (next.file !== previous.file || next.line !== previous.line) next.kind = patch.kind ?? "";
     const hash = routeHash(next);
     if ((location.hash || "") === hash) return;
     history[replace ? "replaceState" : "pushState"](

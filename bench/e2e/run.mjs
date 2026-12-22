@@ -9,13 +9,18 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
-import { checkRangeNavigation, installDrawProbe, measureMotion } from "./motion.mjs";
+import {
+  checkFogMotion,
+  checkRangeNavigation,
+  installDrawProbe,
+  measureMotion,
+} from "./motion.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const requireViewer = createRequire(new URL("../../packages/viewer/package.json", import.meta.url));
 const help = `Usage: cargo xtask bench e2e [--bin FILE] [--repo DIR | --django DIR | --synthetic-7000 | --synthetic-50000]
                            [--engine chromium|firefox|webkit] [--runs N] [--artifacts DIR]
-                           [--measure-origins] [--baseline-bin FILE]
+                           [--measure-origins] [--baseline-bin FILE] [--reduced-motion]
 
 Uses the release binary in target/release by default. With no repository,
 creates a deterministic Git fixture. --django checks the pinned corpus SHA,
@@ -35,6 +40,7 @@ function options() {
       "synthetic-7000": { type: "boolean" },
       "synthetic-50000": { type: "boolean" },
       "measure-origins": { type: "boolean" },
+      "reduced-motion": { type: "boolean" },
       runs: { type: "string" },
       engine: { type: "string", default: "chromium" },
       artifacts: { type: "string" },
@@ -60,6 +66,7 @@ function options() {
   return {
     runs,
     engine: values.engine,
+    reducedMotion: !largeFixture || !!values["reduced-motion"],
     binary: values.bin ? resolve(relative, values.bin) : join(target, "release", binary),
     baseline: values["baseline-bin"] ? resolve(relative, values["baseline-bin"]) : null,
     repo: values.django || values.repo ? resolve(relative, values.django ?? values.repo) : null,
@@ -219,11 +226,12 @@ async function withServer(binary, repo, opened) {
   }
 }
 
-function allowed(url, base) {
+function allowed(url, base, method) {
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return false;
   const path = url.pathname.slice(base.pathname.length);
   return (
     path === "" ||
+    (path === "drill/proofs" && method === "GET") ||
     /^assets\/[\w.-]+$/.test(path) ||
     /^bundle\/(manifest|files|timeline|run|surviving|structure)\.json$/.test(path) ||
     /^bundle\/source\/(0|[1-9]\d*)\.json$/.test(path)
@@ -306,7 +314,7 @@ async function sample(browser, config, repo, screenshot = null) {
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
     deviceScaleFactor: 1,
-    reducedMotion: "reduce",
+    reducedMotion: config.reducedMotion ? "reduce" : "no-preference",
     colorScheme: "light",
     serviceWorkers: "block",
   });
@@ -341,7 +349,7 @@ async function sample(browser, config, repo, screenshot = null) {
       });
       await page.route("**/*", (route) => {
         const url = new URL(route.request().url());
-        if (!allowed(url, base)) {
+        if (!allowed(url, base, route.request().method())) {
           unexpected.push(url.origin === base.origin ? "unexpected loopback path" : url.origin);
           return route.abort();
         }
@@ -446,6 +454,8 @@ async function sample(browser, config, repo, screenshot = null) {
           await testFixture(page, manifest);
         }
       }
+      const fogMotion =
+        config.largeFixture && !config.reducedMotion ? await checkFogMotion(page) : null;
       const motion = config.largeFixture ? await measureMotion(page, config.largeFixture) : null;
       const jsGzipBytes = (
         await Promise.all(
@@ -474,6 +484,7 @@ async function sample(browser, config, repo, screenshot = null) {
         jsGzipBytes,
         ...(survivingReadyMs === undefined ? {} : { survivingReadyMs }),
         ...(sourceReadyMs === undefined ? {} : { sourceReadyMs, authorReadyMs }),
+        ...(fogMotion ? { fogMotion } : {}),
         ...(motion ? { motion } : {}),
       };
     });
@@ -538,6 +549,7 @@ async function run(config) {
         commit,
         platform: `${process.platform} ${process.arch}`,
         [config.engine]: browser.version(),
+        reducedMotion: config.reducedMotion,
         target: {
           djangoReadyMs: 8000,
           djangoCeilingMs: 15_000,

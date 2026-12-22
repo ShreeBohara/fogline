@@ -19,8 +19,12 @@ all-features = true
 # Every dependency must be usable under one of these.
 allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 confidence-threshold = 0.9
-# Only in tree-sitter's build dependencies, through serde_json/preserve_order.
-exceptions = [{ crate = "foldhash@=0.2.0", allow = ["Zlib"] }]
+exceptions = [
+    # Only in tree-sitter's build dependencies, through serde_json/preserve_order.
+    { crate = "foldhash@=0.2.0", allow = ["Zlib"] },
+    # Local review scheduler. Every binary distribution includes its upstream notice.
+    { crate = "fsrs@=7.0.0", allow = ["BSD-3-Clause"] },
+]
 
 [bans]
 multiple-versions = "warn"

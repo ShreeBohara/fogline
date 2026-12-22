@@ -1,0 +1,26 @@
+{
+  "files": 100000,
+  "lines": 300000,
+  "head": "2b556b7137314a06fc7d98d60703e187e542103e",
+  "export_seconds": 41.823,
+  "json": {
+    "manifest": {
+      "bytes": 930,
+      "gzip_reference_bytes": 533
+    },
+    "files": {
+      "bytes": 7600251,
+      "gzip_reference_bytes": 242122
+    },
+    "timeline": {
+      "bytes": 9500154,
+      "gzip_reference_bytes": 32467
+    },
+    "structure": {
+      "bytes": 10688951,
+      "gzip_reference_bytes": 281812
+    }
+  },
+  "before_first_paint_bytes": 17101335,
+  "after_first_paint_structure_bytes": 10688951
+}

@@ -12,9 +12,15 @@ const binary = resolve(process.argv[2] ?? "target/release/fogline");
 const corpus = resolve(process.argv[3] ?? "bench/repos");
 const pins = [...readFileSync("bench/corpus.toml", "utf8").matchAll(/^(\w+) = "([a-f0-9]{40})"/gm)];
 assert.equal(pins.length, 4);
+const repos = pins.map(([, name, sha]) => ({ name, sha, repo: join(corpus, name) }));
+if (process.argv[4]) {
+  const repo = resolve(process.argv[4]);
+  const sha = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "ascii" }).trim();
+  repos.push({ name: "fogline", repo, sha });
+}
 const trials = [
-  ["edit", 0.25],
-  ["edit", 0.65],
+  ["human", 0.35],
+  ["human", 0.75],
   ["review", 0.15],
   ["review", 0.55],
   ["halfLifeDays", 180],
@@ -85,8 +91,7 @@ function overlap(first, second, k) {
 const repositories = [];
 const dir = mkdtempSync(join(tmpdir(), "fogline-evidence-"));
 try {
-  for (const [, name, sha] of pins) {
-    const repo = join(corpus, name);
+  for (const { name, sha, repo } of repos) {
     const { data, counts } = loadExport(join(dir, name), repo, sha, "all");
     const { files, timeline } = data;
     assert(files.surviving_agent && files.surviving_automation, "requires final surviving counts");
@@ -98,6 +103,24 @@ try {
     assert(off.fog.every((score) => score === null));
     assert.equal(off.order.length, 0);
     const rows = timeline.regions;
+    const legacy = {
+      ...data,
+      timeline: {
+        ...timeline,
+        evidence_model: undefined,
+        regions: rows.map(({ score, ...row }) => row),
+      },
+    };
+    const old = priorities(legacy, files, counts);
+    for (let i = 0; i < files.n; i++) {
+      const [a, b] = [old.fog[i], baseline.fog[i]];
+      assert(
+        a === b || (a !== null && b !== null && Math.abs(a - b) < 1e-12),
+        "Rust and legacy viewer disagree",
+      );
+      if (!rows[i].human_lines && !rows[i].review_at)
+        assert(!a, "unsigned edits received evidence credit");
+    }
     const observed = baseline.fog
       .map((score, i) => (score === null ? null : i))
       .filter((i) => i !== null);
@@ -111,7 +134,10 @@ try {
     }
     const ranks = midranks(baseline.order, baseline.risk);
     const sensitivity = trials.map(([parameter, value]) => {
-      const variant = priorities(data, files, counts, { ...evidenceDefaults, [parameter]: value });
+      const variant = priorities(data, files, counts, undefined, {
+        ...evidenceDefaults,
+        [parameter]: value,
+      });
       const rho = rankCorrelation(ranks, midranks(variant.order, variant.risk));
       return {
         parameter,
@@ -125,6 +151,8 @@ try {
       name,
       sha,
       files: files.n,
+      signed_commits: data.manifest.totals.commits_agent,
+      agent_attributed_surviving_lines: files.surviving_agent.reduce((sum, n) => sum + n, 0),
       scored: observed.length,
       median_positive: positive.length ? Number(median.toFixed(6)) : null,
       max_positive: positive.length ? Number(positive.at(-1).toFixed(6)) : null,

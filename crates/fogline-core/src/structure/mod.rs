@@ -1,6 +1,8 @@
 //! Source-free outlines and local import edges for one Git tree.
 //! File IDs match the immutable file listing that accompanies the map.
+mod exercises;
 mod parse;
+pub use exercises::{Callable, Expectation, TestCase, callables, local_callers, test_cases};
 mod resolve;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -18,12 +20,14 @@ use resolve::Resolver;
 const MAX_PARSE_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Structure {
     pub head: String,
     pub files: Vec<FileStructure>,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct FileStructure {
     pub id: usize,
     pub symbols: Vec<Symbol>,
@@ -32,7 +36,8 @@ pub struct FileStructure {
     pub partial: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Symbol {
     pub name: String,
     pub kind: &'static str,
@@ -41,6 +46,7 @@ pub struct Symbol {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct Import {
     pub line: usize,
     /// Local candidates the resolver can identify. Empty for external or unresolved imports.
@@ -62,7 +68,7 @@ pub enum Error {
 pub fn index(repo: &Repository, files: &Files) -> Result<Structure, Error> {
     let mut reader = Blobs::open(repo)?;
     let mut parser = tree_sitter::Parser::new();
-    let mut parsed = Vec::new();
+    let mut parsed: Vec<(usize, Grammar, Parsed)> = Vec::new();
     let mut resolver = Resolver::new(files);
     for (id, file) in files.entries.iter().enumerate() {
         if file.flags.bits() != 0 || file.raw_path.is_some() {
@@ -82,13 +88,23 @@ pub fn index(repo: &Repository, files: &Files) -> Result<Structure, Error> {
         let Some(grammar) = Grammar::for_file(file) else {
             continue;
         };
-        let mut result = Parsed::default();
-        if file.bytes <= MAX_PARSE_BYTES {
+        // Equal Git blobs have identical syntax under the same grammar. Many
+        // fixture and generated trees repeat one small file. Reuse the last
+        // parse without retaining source or building a second repository index.
+        let result = if let Some((previous, old_grammar, facts)) = parsed.last()
+            && old_grammar == &grammar
+            && files.entries[*previous].blob_id == file.blob_id
+        {
+            facts.clone()
+        } else if file.bytes <= MAX_PARSE_BYTES {
             let bytes = reader.read(repo, file)?;
-            if let Ok(text) = std::str::from_utf8(&bytes) {
-                result = parse::parse(&mut parser, grammar, text)?;
+            match std::str::from_utf8(&bytes) {
+                Ok(text) => parse::parse(&mut parser, grammar, text)?,
+                Err(_) => Parsed::default(),
             }
-        }
+        } else {
+            Parsed::default()
+        };
         resolver.record(id, grammar, &result);
         parsed.push((id, grammar, result));
     }

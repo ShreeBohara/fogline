@@ -168,6 +168,49 @@ code {
     0.7rem ui-monospace,
     monospace;
 }
+.practice {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+.practice summary {
+  width: fit-content;
+  font-size: 1rem;
+}
+.practice p {
+  line-height: 1.5;
+  max-width: 78ch;
+  color: var(--muted);
+}
+.practice ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.5rem;
+  list-style: none;
+  padding: 0;
+}
+.practice li {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  min-width: 0;
+}
+.practice h3 {
+  font:
+    normal 1.5rem / 1.15 "Baskervville",
+    Georgia,
+    serif;
+  margin: 0.5rem 0;
+}
+.practice small {
+  color: var(--muted);
+}
+.practice-command {
+  display: block;
+  background: var(--tint);
+  padding: 0.8rem;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 footer {
   padding: 24px 0 36px;
   border-top: 1px solid var(--line);

@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!runner.py
+!vitest.config.mjs
+!jest-transform.cjs
+!package.json
+!package-lock.json
+!requirements.lock
+!django_tests.py

@@ -32,6 +32,22 @@ function section(repo) {
     <a href="https://github.com/${repo.upstream}/tree/${repo.head}">Snapshot <code>${repo.head.slice(0, 8)}</code></a></div>
     </details></div></article>`;
 }
+function practiceSection(repos) {
+  const examples = repos.filter((repo) => repo.practice);
+  return `<details class="practice"><summary>Practice with a project test</summary>
+    <p>With the pinned repositories and local grader installed, run one command from your Fogline checkout. It opens the function in your browser. Choose <strong>Practice this function</strong> to start its test.</p>
+    <ul>${examples
+      .map(
+        ({ name, slug, practice: p }) => `<li>
+      <small>${htmlEscape(name)} · <code>${htmlEscape(p.symbol)}</code></small>
+      <h3>${htmlEscape(p.title)}</h3><p>${htmlEscape(p.description)}</p>
+      <code class="practice-command">node bench/showcase/practice.mjs ${htmlEscape(slug)}</code>
+    </li>`,
+      )
+      .join("")}</ul>
+    <p>First time? Build Fogline, set up the pinned repositories, and run <code>fogline drill-setup</code>. <a href="https://github.com/ShreeBohara/fogline/blob/main/bench/showcase/README.md#practice-in-your-browser">Local setup guide</a></p>
+  </details>`;
+}
 function indexPage(repos) {
   return `<!doctype html>
 <html lang="en"><head>
@@ -43,6 +59,7 @@ function indexPage(repos) {
 </head>
   <body><a class="skip" href="#maps">Skip to maps</a><main><header><span class="wordmark">Fogline</span><span>Map gallery</span></header>
   <div class="intro"><h1>Repository atlas</h1><p>Explore ${repos.length} open-source repositories. Dark, hatched areas have little recorded evidence of human engagement.</p></div>
+  ${practiceSection(repos)}
   <div id="maps" tabindex="-1" class="grid">${repos.map(section).join("\n")}</div>
   <footer>Each map is pinned to a Git revision. These exports include paths, symbols and attribution data. Source text stays in the repository.</footer>
   </main></body></html>`;

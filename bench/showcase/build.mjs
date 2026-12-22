@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { guardOutput, publish } from "./output.mjs";
 import { render } from "./render.mjs";
+import { repositories as readRepositories } from "./repositories.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -16,6 +17,7 @@ const { values } = parseArgs({
 });
 const output = resolve(values.out ?? join(root, "target/showcase"));
 const cache = join(root, "target/showcase-repositories");
+const corpus = resolve(process.env.FOGLINE_DRILL_CORPUS ?? join(root, "bench/repos"));
 const binary = resolve(process.env.FOGLINE_BIN ?? join(root, "target/release/fogline"));
 const site = values["site-url"] ? new URL(values["site-url"]) : null;
 if (
@@ -35,25 +37,20 @@ if (!existsSync(binary))
   throw Error(
     "Build the release binary with the embedded viewer first. See bench/showcase/README.md.",
   );
-const repositories = JSON.parse(await readFile(join(here, "repositories.json"), "utf8"));
-const pins = await readFile(join(root, "bench/corpus.toml"), "utf8");
-const corpus = new Map(
-  [...pins.matchAll(/^(\w+) = "([0-9a-f]{40})"/gm)].map(([, slug, head]) => [slug, head]),
-);
+const repositories = await readRepositories();
 const git = (args) =>
   execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 await guardOutput(
   output,
   cache,
-  repositories.flatMap((repo) => [join(root, "bench/repos", repo.slug), join(cache, repo.slug)]),
+  repositories.flatMap((repo) => [join(corpus, repo.slug), join(cache, repo.slug)]),
 );
 await mkdir(dirname(output), { recursive: true });
 const staging = await mkdtemp(join(dirname(output), `.${basename(output)}-`));
 try {
   for (const repo of repositories) {
-    repo.head ??= corpus.get(repo.slug);
     assert.match(repo.head, /^[0-9a-f]{40}$/);
-    let checkout = join(root, "bench/repos", repo.slug);
+    let checkout = join(corpus, repo.slug);
     if (!existsSync(checkout)) {
       checkout = join(cache, repo.slug);
       if (!existsSync(checkout)) {

@@ -1580,3 +1580,23 @@ fn a_partial_clone_that_lacks_nothing_is_read_and_left_alone() {
         "reading changed the clone"
     );
 }
+
+#[test]
+fn projected_file_history_preserves_renames_cochanges_and_branch_edits() {
+    for fixture in [f1::build().unwrap(), f3::build().unwrap()] {
+        let repo = discover(&fixture);
+        let full = read(&fixture);
+        let full_paths = aggregate::by_path(&full);
+        for entry in fogline_core::files::list(&repo).unwrap().entries {
+            let projected = history::read_for_path(&repo, 2, entry.git_path()).unwrap();
+            assert_eq!(
+                full_paths.get(entry.path.as_str()),
+                aggregate::by_path(&projected).get(entry.path.as_str())
+            );
+            let metrics = |h: &history::History| {
+                fogline_core::file_metrics::for_file(h, entry.git_path(), [], repo.committed_at)
+            };
+            assert_eq!(metrics(&full), metrics(&projected), "{}", entry.path);
+        }
+    }
+}

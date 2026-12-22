@@ -30,7 +30,7 @@ impl Grammar {
         })
     }
 
-    fn language(self) -> Language {
+    pub(super) fn language(self) -> Language {
         match self {
             Self::JavaScript => tree_sitter_javascript::LANGUAGE,
             Self::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT,
@@ -44,6 +44,7 @@ impl Grammar {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Request {
     pub line: usize,
     pub module: String,
@@ -51,6 +52,7 @@ pub(super) struct Request {
     pub members: Vec<String>,
 }
 
+#[derive(Clone)]
 pub(super) struct Parsed {
     pub symbols: Vec<Symbol>,
     pub imports: Vec<Request>,
@@ -71,15 +73,15 @@ impl Default for Parsed {
     }
 }
 
-fn text<'a>(node: Node<'_>, source: &'a str) -> &'a str {
+pub(super) fn text<'a>(node: Node<'_>, source: &'a str) -> &'a str {
     source.get(node.byte_range()).unwrap_or("")
 }
 
-fn field<'a>(node: Node<'_>, name: &str, source: &'a str) -> Option<&'a str> {
+pub(super) fn field<'a>(node: Node<'_>, name: &str, source: &'a str) -> Option<&'a str> {
     Some(text(node.child_by_field_name(name)?, source))
 }
 
-fn unquote(value: &str) -> Option<&str> {
+pub(super) fn unquote(value: &str) -> Option<&str> {
     let first = value.chars().next()?;
     if !matches!(first, '\'' | '"' | '`') || value.len() < 2 {
         return None;
@@ -144,7 +146,7 @@ pub(super) fn parse(parser: &mut Parser, grammar: Grammar, source: &str) -> Resu
     }
 }
 
-fn symbol(node: Node<'_>, source: &str) -> Option<Symbol> {
+pub(super) fn symbol(node: Node<'_>, source: &str) -> Option<Symbol> {
     let kind = match node.kind() {
         "function_declaration"
         | "generator_function_declaration"

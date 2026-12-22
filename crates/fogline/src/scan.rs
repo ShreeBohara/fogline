@@ -2,6 +2,9 @@
 //! sizes and line counts, reads its history, says how many commits are
 //! agent-attributed, and with `--out` writes all of it as a bundle.
 
+mod line_cache;
+
+use crate::drill::terminal::{inert_json_text, terminal_text};
 use std::env;
 use std::io::{self, Write};
 use std::num::NonZero;
@@ -210,13 +213,19 @@ pub fn run(
                 no_browser,
                 json,
             } => {
-                let _ = io::stderr().lock().write_all(text.as_bytes());
+                let _ = io::stderr()
+                    .lock()
+                    .write_all(terminal_text(&text).as_bytes());
+                // Where the browser's private page may go: never inside the
+                // repository, even when the temporary folder is set there.
+                let scratch = crate::out::outside_repository(&std::env::temp_dir(), &found).ok();
                 let found = Arc::new(found);
                 let files = Arc::new(files);
                 let classes = history
                     .as_ref()
                     .map(|h| Arc::new(surviving::commit_index(h)));
                 drop(history);
+                let drill = crate::drill::Service::new(Arc::clone(&found), Arc::clone(&files));
                 let source = crate::source::SourceReader::new(
                     Arc::clone(&found),
                     Arc::clone(&files),
@@ -230,18 +239,18 @@ pub fn run(
                     Box::new(move || structure_json(&found, &files))
                 };
                 let trace: Option<crate::viewer::Trace> = classes.filter(|_| live).map(|classes| {
-                    Box::new(move || {
-                        surviving::count_classes(&found, &files, &classes)
-                            .map(|counts| serde_json::to_vec(&counts).expect("two integer columns"))
-                            .map_err(|err| err.to_string())
-                    }) as crate::viewer::Trace
+                    Box::new(move || line_cache::read(&found, &files, &classes))
+                        as crate::viewer::Trace
                 });
                 let data = crate::viewer::Data {
+                    drill,
                     trace,
                     structure,
                     source,
                 };
-                return crate::viewer::serve(bundle, run_json, data, port, no_browser, json);
+                return crate::viewer::serve(
+                    bundle, run_json, data, port, no_browser, json, scratch,
+                );
             }
             Mode::Export { include_source, .. } => {
                 let dir = out.as_deref().expect("export has an output folder");
@@ -267,9 +276,12 @@ pub fn run(
                     text.push_str(&format!("  bundle    written to {}\n", shown(&dir)));
                 }
                 if json {
+                    // The same JSON as the bundle's manifest, with the
+                    // characters a terminal acts on escaped.
+                    let manifest = String::from_utf8_lossy(&bundle.manifest);
                     io::stdout()
                         .lock()
-                        .write_all(&bundle.manifest)
+                        .write_all(inert_json_text(&manifest).as_bytes())
                         .map_err(|err| {
                             Failure::new(EXIT_FAILURE, format!("could not write to stdout: {err}"))
                         })?;
@@ -279,8 +291,11 @@ pub fn run(
     }
     // The summary is a message for a person, so it goes to stderr. stdout is
     // kept for data that was asked for (spec section 5.1, rule 2). If stderr
-    // cannot be written to, there is nowhere left to say so.
-    let _ = io::stderr().lock().write_all(text.as_bytes());
+    // cannot be written to, there is nowhere left to say so. A branch or
+    // folder name can hold characters a terminal acts on: they are escaped.
+    let _ = io::stderr()
+        .lock()
+        .write_all(terminal_text(&text).as_bytes());
     Ok(())
 }
 

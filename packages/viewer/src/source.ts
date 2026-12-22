@@ -1,3 +1,5 @@
+import type { SourceOrigin } from "./bundle/generated";
+
 export const classes = {
   "agent-attributed": "Agent-attributed",
   bot: "Bot",
@@ -14,15 +16,12 @@ export const evidenceLabels = {
   "both-records": "Git AI and Agent Trace agree",
   "conflicting-records": "Git AI and Agent Trace disagree",
 } as const;
-export interface Origin {
-  first: number;
-  last: number;
+// Older exports omitted origin_class, revision and evidence.
+export type Origin = Omit<SourceOrigin, "origin_class" | "class" | "evidence" | "revision"> & {
   class: keyof typeof classes;
-  commit: string;
   evidence?: keyof typeof evidenceLabels;
   revision?: string;
-  author: number | null;
-}
+};
 export type Source = { lines: string[]; ranges: Origin[]; escaped: boolean } | { reason: string };
 export function readSource(
   body: unknown,

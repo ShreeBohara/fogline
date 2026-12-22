@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "FileStructure": {
+      "properties": {
+        "id": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "imports": {
+          "items": {
+            "$ref": "#/$defs/Import"
+          },
+          "type": "array"
+        },
+        "partial": {
+          "description": "Syntax recovery was needed, the text was not UTF-8, or the size limit applied.",
+          "type": "boolean"
+        },
+        "symbols": {
+          "items": {
+            "$ref": "#/$defs/Symbol"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "symbols",
+        "imports",
+        "partial"
+      ],
+      "type": "object"
+    },
+    "Import": {
+      "properties": {
+        "line": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "targets": {
+          "description": "Local candidates the resolver can identify. Empty for external or unresolved imports.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "line",
+        "targets"
+      ],
+      "type": "object"
+    },
+    "Symbol": {
+      "properties": {
+        "end": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "files": {
+      "items": {
+        "$ref": "#/$defs/FileStructure"
+      },
+      "type": "array"
+    },
+    "head": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "head",
+    "files"
+  ],
+  "title": "Structure",
+  "type": "object"
+}
