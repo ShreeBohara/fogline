@@ -1,6 +1,6 @@
 # Fogline — product plan
 
-Status: Phase 1 in progress, specified in [specs/phase-1.md](specs/phase-1.md), with parts of Phases 2 to 5 on `main` too ([STATUS.md](../STATUS.md)) · Written 2026-11-15 · **Fogline** is the final name (§12)
+Status: Phase 1 in progress, specified in [specs/phase-1.md](specs/phase-1.md), with parts of Phases 2 to 5 on `main` too ([STATUS.md](../STATUS.md)) · Written 2026-11-15 · **Fogline** is a working name (§12)
 
 Fogline is a ground-up redesign of [CodebaseQA](https://github.com/ShreeBohara/codebaseqa), called v1 below. This plan records why the product changed, what it is now, and the ten phases that build it.
 
@@ -440,7 +440,7 @@ If dynamic quotas ever bind, Workers Paid is $5 per month. Nothing in the design
 ## 12. Open decisions
 
 1. **Engine language.** Rust, subject to the gate at the end of Phase 1 ([spec](specs/phase-1.md), section 10). The fallback is TypeScript on Node.
-2. **Name.** Settled: the maintainer chose "Fogline" on 2026-12-02 ([spec](specs/phase-1.md), section 3.2). It was free on npm, crates.io and PyPI on 2026-11-15. The fog line is the painted edge line that keeps drivers oriented in fog.
+2. **Name.** "Fogline" is free on npm and PyPI (checked 2026-12-22), and has been taken on [crates.io](https://crates.io/crates/fogline) since 2026-12-16. The fog line is the painted edge line that keeps drivers oriented in fog. The name becomes final before the first publish.
 3. **v1.** Settled: v1 stays untouched in its own repository, so nothing has to be removed ([ADR-0001](adr/0001-repository-name-versions-conventions.md)).
 
 ---

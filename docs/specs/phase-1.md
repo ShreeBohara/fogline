@@ -1,6 +1,6 @@
 # Phase 1 spec — reset and tracer bullet
 
-Status: scan to map is on `main`; the experiments, the release and the engine gate are open · Updated 2026-12-21 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Fogline**
+Status: scan to map is on `main`; the experiments, the release and the engine gate are open · Updated 2026-12-22 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Fogline**
 
 Later phases have since changed the viewer, the local server and the bundle. Where they differ from this page, their specs in this folder and the code are current.
 
@@ -70,6 +70,8 @@ Checked on 2026-11-15.
 | Fit | Matches the visual: unknown code drawn as fog | Literal: a map of one's "ken", the range of what one knows |
 
 The maintainer chose Fogline as the final name on 2026-12-02. The npm scope `@fogline` could not be checked without an account. If it is taken, the platform packages use unscoped names.
+
+Checked again on 2026-12-22: npm and PyPI were still free, but [`fogline` on crates.io](https://crates.io/crates/fogline) has been another tool with a similar aim since 2026-12-16, so the name becomes final before the first publish.
 
 ---
 
