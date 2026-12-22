@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const DAY: u64 = 86_400;
+pub(super) const DAY: u64 = 86_400;
 const RETENTION: f32 = 0.9;
 
 pub(super) fn now() -> Result<u64, String> {
@@ -19,7 +19,7 @@ pub(super) fn now() -> Result<u64, String> {
         .map_err(|_| "The local clock precedes the Unix epoch.".into())
 }
 
-fn iso_date(day: u64) -> Result<String, String> {
+pub(super) fn iso_date(day: u64) -> Result<String, String> {
     let timestamp = day
         .checked_mul(DAY)
         .and_then(|t| i64::try_from(t).ok())
@@ -157,8 +157,8 @@ pub(crate) fn run(path: &Path, all: bool, json: bool) -> Result<(), String> {
     if json {
         let report = serde_json::json!({"head":repo.head, "as_of":iso_date(now / DAY)?,
             "scheduler":"FSRS-7", "desired_retention":0.9, "reviews":reviews});
-        serde_json::to_writer(&mut out, &report).map_err(|e| e.to_string())?;
-        writeln!(out).map_err(|e| e.to_string())?;
+        // Paths and names are repository text.
+        writeln!(out, "{}", super::terminal::inert_json(&report)?).map_err(|e| e.to_string())?;
     } else if reviews.is_empty() {
         let message = if all {
             "No practiced functions at this revision."
@@ -168,12 +168,12 @@ pub(crate) fn run(path: &Path, all: bool, json: bool) -> Result<(), String> {
         writeln!(out, "{message}").map_err(|e| e.to_string())?;
     } else {
         for row in reviews {
-            writeln!(
-                out,
+            let line = format!(
                 "{} UTC  {:?}:{}–{}  {:?}",
                 row.due_date, row.path, row.first, row.last, row.symbol
-            )
-            .map_err(|e| e.to_string())?;
+            );
+            writeln!(out, "{}", super::terminal::terminal_text(&line))
+                .map_err(|e| e.to_string())?;
         }
     }
     Ok(())

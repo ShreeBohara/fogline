@@ -104,7 +104,7 @@ The Phase 4 map benchmark measures first paint and the surviving-line layer acro
 
 The [current evidence audit](results/2026-12-03/evidence/README.md) compares the Rust score, the fallback for older maps and the live CLI across four pinned repositories and Fogline. The [earlier sensitivity analysis](results/2026-12-02/fog-map/evidence.md) documents the unsigned-edit model that preceded it.
 
-The [offline exercise benchmark](results/2026-12-03/drills/README.md) grades correct answers and controls against real project tests. Its [stratified availability sample](results/2026-12-03/drills/availability.md) also counts functions where Fogline cannot issue an exercise.
+The [offline exercise benchmark](results/2026-12-03/drills/README.md) grades correct answers and controls against real project tests. Its [stratified availability sample](results/2026-12-03/drills/availability.md) also counts functions where Fogline cannot issue an exercise. Both predate the rules that stop guessing and copying; the [replay of 2026-12-19](results/2026-12-19/practice/README.md) measures what those rules cost and records four browser journeys under them.
 
 ## Structure coverage and import resolution
 

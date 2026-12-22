@@ -1,12 +1,18 @@
 //! Exercises derived from an immutable source file, its real tests and Git history.
 //! Only the prompt is public over the wire. Test commands never come from a client.
+//!
+//! Guessing must not pass. A prediction is typed, not chosen, so there is no
+//! pair of choices to pick between. A past bug is repaired by editing its
+//! code. Statements to order are shown in a fresh uniformly random order, so
+//! their positions say nothing about the answer. The daily limit in
+//! `attempts` then stops a wrong answer from being followed by another guess.
 use std::ops::Range;
 
 use fogline_core::files::{FileEntry, Files};
 use fogline_core::repo::Repository;
 use fogline_core::{
     git,
-    structure::{self, Callable, TestCase},
+    structure::{self, Callable, Expectation, TestCase},
 };
 use serde::Serialize;
 
@@ -17,6 +23,7 @@ pub(crate) use catalog::{Starter, starters};
 mod discovery;
 #[path = "historical.rs"]
 mod historical;
+use super::literal::{self, Syntax};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -50,6 +57,10 @@ impl TestRun {
     }
 }
 
+/// Text from the repository (paths, names, code, commit IDs) travels only in
+/// its own fields, which every screen shows as code. `instruction` and `hint`
+/// are Fogline's own words and never contain repository text, so a hostile
+/// function name cannot pose as Fogline speaking.
 #[derive(Clone, Debug, Serialize)]
 pub struct Prompt {
     pub kind: String,
@@ -61,9 +72,33 @@ pub struct Prompt {
     pub snippet: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+    /// Statements to order, in a fresh random order. Empty for other kinds.
     pub choices: Vec<String>,
+    /// A past bug's lines as they were before the fix, for the learner to edit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft: Option<String>,
+    /// The commit that fixed that bug.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
     pub hint: String,
+    /// A name from the test whose value the hint suggests following.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace: Option<String>,
 }
+
+/// An order lists the shown statements by their position on screen, starting
+/// at 0. A text is a typed value or typed code.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(untagged)]
+pub enum Answer {
+    Order(Vec<usize>),
+    Text(String),
+}
+
+/// Typed code may be longer than the lines it replaces, within reason.
+const MAX_CODE_BYTES: usize = 8192;
+
+const ONE_ANSWER: &str = "You have one graded answer for this function today.";
 
 #[derive(Clone, Debug)]
 pub struct Edit {
@@ -76,72 +111,197 @@ pub struct Mission {
     pub prompt: Prompt,
     pub test: TestRun,
     pub test_line: usize,
+    /// Digest of the function's path, name and code. The daily answer limit
+    /// applies to it, whichever exercise kind or test is chosen.
+    pub(super) function: String,
+    /// Other tests in the same file that call the function. An answer that
+    /// edits the function must pass them too. Empty for predictions, whose
+    /// answer is a value in the selected test.
+    pub(super) others: Vec<String>,
     assertion: Option<Range<usize>>,
     base: Edit,
     region: Range<usize>,
-    // For Parsons these are statement ranges including original indentation and
-    // newline bytes. Display text can be trimmed without changing source.
-    replacements: Vec<String>,
-    solution: Vec<usize>,
+    form: Form,
     probe: Edit,
+}
+
+#[derive(Debug)]
+enum Form {
+    /// Statements in source order, each with its indentation and newline, so
+    /// display text can be trimmed without changing the source. `shown[p]` is
+    /// the statement displayed at position `p`.
+    Order {
+        statements: Vec<String>,
+        shown: Vec<usize>,
+    },
+    /// A literal typed in place of the hidden expected value. The decoy is a
+    /// near miss that the test must reject before the exercise is offered.
+    Value {
+        hidden: String,
+        decoy: String,
+        syntax: Syntax,
+    },
+    /// Lines typed in place of the repaired lines. The draft, the lines before
+    /// the fix, must fail the regression test before the exercise is offered.
+    Code { repair: String, draft: String },
 }
 
 pub(super) const MAX_ASSERTION_BYTES: usize = 2048;
 
 impl Mission {
+    #[cfg(test)]
     pub fn baseline(&self) -> Edit {
         self.base.clone()
     }
 
     /// Internal benchmark only. This value must never enter a prompt, a hint or a receipt.
-    pub fn solution(&self) -> &[usize] {
-        &self.solution
+    #[cfg(test)]
+    pub fn solution(&self) -> Answer {
+        match &self.form {
+            Form::Order { shown, .. } => Answer::Order(
+                (0..shown.len())
+                    .map(|statement| {
+                        shown
+                            .iter()
+                            .position(|&s| s == statement)
+                            .expect("every statement is shown")
+                    })
+                    .collect(),
+            ),
+            Form::Value { hidden, .. } => Answer::Text(hidden.clone()),
+            Form::Code { repair, .. } => Answer::Text(repair.clone()),
+        }
     }
 
     /// Recover the assertion the test ran, including the submitted literal.
+    /// The assertion a typed value passed, with that value shown as <?>.
+    /// The Evidence panel shows which assertion passed, and a later review
+    /// of the same exercise cannot be answered by reading it there.
     pub fn passing_assertion(&self, edit: &Edit) -> Option<String> {
         let span = self.assertion.as_ref()?;
         let trailing = self.base.contents.len().checked_sub(span.end)?;
         let end = edit.contents.len().checked_sub(trailing)?;
-        let bytes = edit.contents.get(span.start..end)?;
+        let mut bytes = edit.contents.get(span.start..end)?.to_vec();
+        let typed =
+            (edit.contents.len() + self.region.len()).checked_sub(self.base.contents.len())?;
+        let from = self.region.start.checked_sub(span.start)?;
+        let to = from.checked_add(typed).filter(|&to| to <= bytes.len())?;
+        bytes.splice(from..to, *b"<?>");
         if bytes.len() > MAX_ASSERTION_BYTES {
             return None;
         }
-        std::str::from_utf8(bytes).ok().map(str::to_owned)
+        String::from_utf8(bytes).ok()
     }
 
     pub fn coverage_control(&self) -> &Edit {
         &self.probe
     }
 
-    pub fn attempt(&self, answer: &[usize]) -> Result<Edit, String> {
-        if answer.len() != self.solution.len() {
-            return Err("Choose the requested number of options.".into());
-        }
-        let mut seen = vec![false; self.replacements.len()];
-        let mut result = self.base.clone();
-        let mut change = String::new();
-        for &index in answer {
-            let used = seen.get_mut(index).ok_or("Unknown option.")?;
-            if *used {
-                return Err("Use each option once.".into());
+    /// The test file or source file with the answer in place. An answer in
+    /// the wrong form or with invalid content is refused here, before it can
+    /// use the day's graded answer.
+    pub fn attempt(&self, answer: &Answer) -> Result<Edit, String> {
+        let change = match (&self.form, answer) {
+            (Form::Order { statements, shown }, Answer::Order(order)) => {
+                if order.len() != statements.len() {
+                    return Err("Put every statement in the order once.".into());
+                }
+                let mut seen = vec![false; statements.len()];
+                let mut change = String::new();
+                for &position in order {
+                    let used = seen.get_mut(position).ok_or("Unknown statement.")?;
+                    if *used {
+                        return Err("Use each statement once.".into());
+                    }
+                    *used = true;
+                    change.push_str(&statements[shown[position]]);
+                }
+                change
             }
-            *used = true;
-            change.push_str(&self.replacements[index]);
-        }
-        result.contents.splice(self.region.clone(), change.bytes());
-        Ok(result)
+            (Form::Value { syntax, .. }, Answer::Text(text)) => {
+                let value = text.trim();
+                literal::check(value, *syntax)?;
+                value.to_owned()
+            }
+            (Form::Code { repair, .. }, Answer::Text(text)) => {
+                let code = text.replace("\r\n", "\n");
+                if code.trim().is_empty()
+                    || code.len() > MAX_CODE_BYTES
+                    || code
+                        .chars()
+                        .any(|c| c != '\n' && c != '\t' && literal::is_hidden_control(c))
+                {
+                    return Err("Type the repaired lines, up to 8 KB of plain text.".into());
+                }
+                // Keep the line structure of the lines being replaced.
+                let mut code = code.trim_end_matches('\n').to_owned();
+                if repair.ends_with('\n') {
+                    code.push('\n');
+                }
+                code
+            }
+            _ => return Err("That answer does not fit this exercise.".into()),
+        };
+        Ok(self.with(&change))
     }
 
-    pub fn control(&self) -> Edit {
-        let mut wrong = self.solution.clone();
-        if wrong.len() > 1 {
-            wrong.swap(0, 1);
-        } else {
-            wrong[0] = (wrong[0] + 1) % self.replacements.len();
+    fn with(&self, change: &str) -> Edit {
+        let mut result = self.base.clone();
+        result.contents.splice(self.region.clone(), change.bytes());
+        result
+    }
+
+    /// Wrong answers the test must reject before the exercise is offered. For
+    /// an order, that is every swap of two neighbouring statements, so no
+    /// near-correct order passes. Otherwise it is the decoy or the draft.
+    pub fn controls(&self) -> Vec<Edit> {
+        match &self.form {
+            Form::Order { statements, .. } => (1..statements.len())
+                .map(|i| {
+                    let mut order: Vec<&str> = statements.iter().map(String::as_str).collect();
+                    order.swap(i - 1, i);
+                    self.with(&order.concat())
+                })
+                .collect(),
+            Form::Value { decoy, .. } => vec![self.with(decoy)],
+            Form::Code { draft, .. } => vec![self.with(draft)],
         }
-        self.attempt(&wrong)
-            .expect("generator supplied a complete control answer")
+    }
+
+    #[cfg(test)]
+    pub fn control(&self) -> Edit {
+        self.controls().swap_remove(0)
+    }
+
+    /// Show the statements in a new uniformly random order. Every order is
+    /// equally likely, the original one included, so a script that picks by
+    /// position passes one time in n! (6 for three statements, 24 for four).
+    pub(super) fn reshuffle(&mut self) -> Result<(), String> {
+        if let Form::Order { statements, shown } = &mut self.form {
+            for i in (1..shown.len()).rev() {
+                shown.swap(i, below(i + 1)?);
+            }
+            self.prompt.choices = shown
+                .iter()
+                .map(|&s| statements[s].trim_end().to_owned())
+                .collect();
+        }
+        Ok(())
+    }
+}
+
+/// A uniformly random number below `n`. Rejection sampling avoids the bias of
+/// a plain remainder.
+fn below(n: usize) -> Result<usize, String> {
+    let n = n as u64;
+    let biased = (u64::MAX % n + 1) % n;
+    loop {
+        let mut bytes = [0; 8];
+        getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+        let value = u64::from_le_bytes(bytes);
+        if value >= biased {
+            return Ok((value % n) as usize);
+        }
     }
 }
 
@@ -262,21 +422,29 @@ fn build(
         snippet: String::new(),
         context: None,
         choices: vec![],
+        draft: None,
+        fix: None,
         hint: String::new(),
+        trace: None,
     };
+    let syntax = match located.run.runner {
+        Runner::Pytest => Syntax::Python,
+        Runner::Vitest | Runner::Jest => Syntax::JavaScript,
+    };
+    let function = &text[func.declaration.clone()];
     let recipe = match kind {
         Some("parsons") => parsons(text, func, &mut prompt)?,
-        Some("predict") => prediction(&located, &mut prompt)?,
+        Some("predict") => prediction(&located, syntax, function, &mut prompt)?,
         Some("refix") => historical::recipe(repo, entry, text, func, &mut prompt)?,
-        None => prediction(&located, &mut prompt).or_else(|_| parsons(text, func, &mut prompt))?,
+        None => prediction(&located, syntax, function, &mut prompt)
+            .or_else(|_| parsons(text, func, &mut prompt))?,
         Some(_) => return Err("Unknown exercise kind.".into()),
     };
-    if prompt.kind == "predict" {
-        let function = &text[func.declaration.clone()];
+    if let Form::Value { hidden, decoy, .. } = &recipe.form {
         let focus = recipe.focus.iter().find(|name| {
             name.as_str() != func.symbol.name
-                && !recipe.parts.iter().any(|choice| {
-                    choice
+                && ![hidden, decoy].iter().any(|value| {
+                    value
                         .split(|c: char| !c.is_alphanumeric() && c != '_')
                         .any(|token| token == name.as_str())
                 })
@@ -299,10 +467,8 @@ fn build(
         let implementation = excerpt(&entry.path, func.symbol.start, function, row, 17);
         prompt.context = Some(implementation);
         if let Some(name) = focus {
-            prompt.hint = format!(
-                "Trace `{name}` through {}. Which part of that value does the assertion read?",
-                func.symbol.name
-            );
+            prompt.hint = "Follow the name below from the test into the function. Which part of its value does the assertion read?".into();
+            prompt.trace = Some(name.clone());
         } else if recipe
             .focus
             .iter()
@@ -337,29 +503,9 @@ fn build(
     };
     let Recipe {
         region,
-        mut parts,
-        order,
+        form,
         focus: _,
     } = recipe;
-    // A stable shuffle lets a restored mission accept the same choice ordinals.
-    // The order does not leak a fixed index for all single-choice questions.
-    let seed = repo
-        .head
-        .bytes()
-        .chain(entry.path.bytes())
-        .chain(func.symbol.name.bytes())
-        .fold(17usize, |h, b| {
-            h.wrapping_mul(31).wrapping_add(usize::from(b))
-        });
-    let n = parts.len();
-    let offset = if order { 1 + seed % (n - 1) } else { seed % n };
-    parts.rotate_left(offset);
-    prompt.choices = parts.iter().map(|s| s.trim_end().to_owned()).collect();
-    let solution = if order {
-        (0..n).map(|i| (i + n - offset) % n).collect()
-    } else {
-        vec![(n - offset) % n]
-    };
     let assertion = located
         .case
         .expectations
@@ -373,20 +519,38 @@ fn build(
         .bytes()
         .filter(|&b| b == b'\n')
         .count();
-    Ok(Mission {
+    let function = super::state::digest(
+        [
+            "function",
+            &entry.path,
+            &func.symbol.name,
+            &text[func.declaration.clone()],
+        ]
+        .join("\0")
+        .as_bytes(),
+    );
+    let others = if prompt.kind == "predict" {
+        vec![]
+    } else {
+        located.others
+    };
+    let mut mission = Mission {
         test_line,
         assertion,
+        others,
         prompt,
         test: located.run,
+        function,
         base: Edit {
             path: edit_path.clone(),
             contents: edit_text.as_bytes().to_vec(),
         },
         region,
-        replacements: parts,
-        solution,
+        form,
         probe,
-    })
+    };
+    mission.reshuffle()?;
+    Ok(mission)
 }
 
 fn coverage_probe(
@@ -428,10 +592,13 @@ fn coverage_probe(
 
 struct Recipe {
     region: Range<usize>,
-    parts: Vec<String>,
-    order: bool,
+    form: Form,
     focus: Vec<String>,
 }
+
+/// Statements in an ordering exercise: 24 orders, so a guess passes at most
+/// one time in 24.
+const ORDERED: usize = 4;
 
 fn parsons(text: &str, func: &Callable, prompt: &mut Prompt) -> Result<Recipe, String> {
     let mut best = None;
@@ -476,34 +643,56 @@ fn parsons(text: &str, func: &Callable, prompt: &mut Prompt) -> Result<Recipe, S
     let (i, first, second, _) =
         best.ok_or("No short sequence of complete statements can be reordered here.")?;
     let mut bounds = vec![first.start, second.start];
+    let mut begin = first.start;
     let mut end = second.end;
-    // Include more context when it is both contiguous and short enough to
-    // rearrange. The wrong control always swaps the first dependent pair.
+    // Widen the pair to the statements around it while they are contiguous
+    // and short enough to rearrange: forward first, then back, up to four.
     for next in func.statements.iter().skip(i + 2).take(2) {
         let Some(span) = whole_lines(text, next) else {
             break;
         };
-        if end > span.start
-            || !text[end..span.start].trim().is_empty()
-            || span.end - first.start > 1400
-        {
+        if end > span.start || !text[end..span.start].trim().is_empty() || span.end - begin > 1400 {
             break;
         }
         bounds.push(span.start);
         end = span.end;
     }
+    for earlier in func.statements[..i].iter().rev() {
+        if bounds.len() >= ORDERED {
+            break;
+        }
+        let Some(span) = whole_lines(text, earlier) else {
+            break;
+        };
+        if span.end > begin
+            || !text[span.end..begin].trim().is_empty()
+            || end - span.start > 1400
+            || text[earlier.clone()].starts_with(['\'', '"'])
+        {
+            break;
+        }
+        bounds.insert(0, span.start);
+        begin = span.start;
+    }
     bounds.push(end);
-    let chunks = bounds
+    let chunks: Vec<String> = bounds
         .windows(2)
         .map(|ends| text[ends[0]..ends[1]].to_string())
         .collect();
-    let range = first.start..end;
+    // Fewer statements have too few orders: three have six, so a guess would
+    // pass one time in six. Identical statements could trade places without
+    // changing the code, so they would have more than one right order.
+    let mut distinct: Vec<&str> = chunks.iter().map(|c| c.trim()).collect();
+    distinct.sort_unstable();
+    distinct.dedup();
+    if chunks.len() < ORDERED || distinct.len() != chunks.len() {
+        return Err("No run of four distinct statements can be reordered here.".into());
+    }
+    let range = begin..end;
     prompt.kind = "parsons".into();
-    prompt.instruction = format!(
-        "Put these statements back in an order that passes the test for {}.",
-        func.symbol.name
-    );
-    let prefix = &text[func.declaration.start..first.start];
+    prompt.instruction =
+        format!("Put these statements in the order that makes the project test pass. {ONE_ANSWER}");
+    let prefix = &text[func.declaration.start..begin];
     let suffix = &text[end.min(func.declaration.end)..func.declaration.end];
     let mut start = prefix.lines().rev().take(12).collect::<Vec<_>>();
     start.reverse();
@@ -515,8 +704,10 @@ fn parsons(text: &str, func: &Callable, prompt: &mut Prompt) -> Result<Recipe, S
     prompt.hint = "Follow the values each statement reads and produces.".into();
     Ok(Recipe {
         region: range,
-        parts: chunks,
-        order: true,
+        form: Form::Order {
+            shown: (0..chunks.len()).collect(),
+            statements: chunks,
+        },
         focus: vec![],
     })
 }
@@ -537,13 +728,64 @@ fn whole_lines(text: &str, statement: &Range<usize>) -> Option<Range<usize>> {
 
 struct Located {
     full_path: String,
+    /// Selectors of the other tests in this file that call the function.
+    others: Vec<String>,
     run: TestRun,
     text: std::sync::Arc<str>,
     case: TestCase,
 }
 
-fn prediction(test: &Located, prompt: &mut Prompt) -> Result<Recipe, String> {
+/// Every value this test checks can be copied from what the learner sees.
+pub(super) const ANSWER_ON_SCREEN: &str = "Each value this test checks can be read off the screen: in the test, its name or the function.";
+
+/// Shown in place of the value an earlier check of the same function expects.
+const HIDDEN: &str = "<hidden>";
+
+fn prediction(
+    test: &Located,
+    syntax: Syntax,
+    function: &str,
+    prompt: &mut Prompt,
+) -> Result<Recipe, String> {
+    // The value must be one a person can type: a short literal, and not one
+    // a guess or a count would get right, such as true, 2 or "null".
+    let typable = |e: &Expectation| {
+        let literal = &test.text[e.expected.clone()];
+        !literal::guessable(literal)
+            && literal.chars().count() <= literal::MAX_HIDDEN_CHARS
+            && literal::check(literal, syntax).is_ok()
+    };
+    // The learner sees the test with the value masked, the test's name and
+    // the function. A value that can be copied from them is not hidden.
+    let extent = &test.case.extent;
+    let names = [
+        test.case.qualified_name.as_str(),
+        test.case.jest_name.as_str(),
+        test.run.selector.as_deref().unwrap_or_default(),
+    ];
+    let copyable = |e: &Expectation, function: &str| {
+        let mut case = test.text[extent.clone()].to_string();
+        case.replace_range(
+            e.expected.start - extent.start..e.expected.end - extent.start,
+            "<?>",
+        );
+        let literal = &test.text[e.expected.clone()];
+        literal::on_screen(literal, &[&case, function, names[0], names[1], names[2]])
+    };
+    // An exercise shows every line of its test above its own hidden value.
+    // It hides only the values of earlier checks of its own function, so
+    // any value checked before the last one another exercise could hide is
+    // on screen there. That exercise may be for another function, whose
+    // code is not known here: only the test counts for it.
+    let last = test
+        .case
+        .compared
+        .iter()
+        .filter(|e| typable(e) && !copyable(e, ""))
+        .map(|e| e.assertion.start)
+        .max();
     let mut expectations: Vec<_> = test.case.expectations.iter().collect();
+    let mut on_screen = false;
     // Prefer the assertion containing the actual call when the test covers
     // several functions. A separate container probe verifies execution.
     expectations.sort_by_key(|e| {
@@ -554,19 +796,47 @@ fn prediction(test: &Located, prompt: &mut Prompt) -> Result<Recipe, String> {
     for expectation in expectations {
         let expected = &expectation.expected;
         let literal = &test.text[expected.clone()];
+        if !typable(expectation) {
+            continue;
+        }
         let Some(other) = alternative(literal) else {
             continue;
         };
-        let mut masked = test.text[test.case.extent.start..expectation.assertion.end].to_string();
-        masked.replace_range(
-            expected.start - test.case.extent.start..expected.end - test.case.extent.start,
-            "<?>",
-        );
+        if last.is_some_and(|start| expectation.assertion.start < start)
+            || copyable(expectation, function)
+        {
+            on_screen = true;
+            continue;
+        }
+        // An earlier check of the same function would show its result for
+        // other inputs, and the asked value often follows that pattern:
+        // codegraph's '/article/${…}' above '/profile/${…}/favorites'. Its
+        // value is hidden; its line stays, since the calls on it can change
+        // what the asked line returns.
+        let mut earlier: Vec<_> = test
+            .case
+            .expectations
+            .iter()
+            .filter(|e| e.assertion.end <= expectation.assertion.start)
+            .map(|e| e.expected.clone())
+            .collect();
+        earlier.sort_by_key(|range| range.start);
+        let mut masked = String::new();
+        let mut at = test.case.extent.start;
+        for range in &earlier {
+            masked.push_str(&test.text[at..range.start]);
+            masked.push_str(HIDDEN);
+            // A value written over several lines keeps its line breaks, so
+            // every line shown keeps its number in the file.
+            masked.extend(test.text[range.clone()].matches('\n'));
+            at = range.end;
+        }
+        masked.push_str(&test.text[at..expectation.assertion.start]);
+        let row = masked.matches('\n').count();
+        masked.push_str(&test.text[expectation.assertion.start..expected.start]);
+        masked.push_str("<?>");
+        masked.push_str(&test.text[expected.end..expectation.assertion.end]);
         let start_line = 1 + test.text[..test.case.extent.start]
-            .bytes()
-            .filter(|&b| b == b'\n')
-            .count();
-        let row = test.text[test.case.extent.start..expectation.assertion.start]
             .bytes()
             .filter(|&b| b == b'\n')
             .count();
@@ -576,21 +846,31 @@ fn prediction(test: &Located, prompt: &mut Prompt) -> Result<Recipe, String> {
         }
         prompt.kind = "predict".into();
         prompt.snippet = shown;
-        prompt.instruction = format!(
-            "Which value belongs at <?> in this test of {}?",
-            prompt.symbol
-        );
+        prompt.instruction = if earlier.is_empty() {
+            format!("Type the value that belongs at <?> for the project test to pass. {ONE_ANSWER}")
+        } else {
+            format!(
+                "Type the value that belongs at <?> for the project test to pass. Earlier checks of the same function show {HIDDEN} in place of their values. {ONE_ANSWER}"
+            )
+        };
         prompt.hint =
-            "Trace the inputs through the function, then compare the result with each choice."
+            "Trace the test's inputs through the function to the value the assertion compares."
                 .into();
         return Ok(Recipe {
             region: expected.clone(),
-            parts: vec![literal.to_owned(), other],
-            order: false,
+            form: Form::Value {
+                hidden: literal.to_owned(),
+                decoy: other,
+                syntax,
+            },
             focus: expectation.observed_names.clone(),
         });
     }
-    Err("This test has no supported literal expectation to predict.".into())
+    Err(if on_screen {
+        ANSWER_ON_SCREEN.into()
+    } else {
+        "This test has no supported literal expectation to predict.".into()
+    })
 }
 
 /// Keep complete physical lines and label every gap. The caller supplies the
@@ -697,3 +977,6 @@ fn alternative(literal: &str) -> Option<String> {
 #[cfg(test)]
 #[path = "benchmark.rs"]
 mod benchmark;
+#[cfg(test)]
+#[path = "guessing.rs"]
+mod guessing;

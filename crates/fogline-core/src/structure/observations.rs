@@ -5,6 +5,38 @@ use super::{Expectation, field, text};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
+/// Every value the test compares a result with at the top of its body,
+/// whatever function the result comes from. An exercise for another function
+/// can hide any of them.
+pub(super) fn compared(test: Node<'_>, src: &str) -> Vec<Expectation> {
+    let Some(body) = test.child_by_field_name("body").or_else(|| {
+        let args = test.child_by_field_name("arguments")?;
+        args.named_child(1)?.child_by_field_name("body")
+    }) else {
+        return vec![];
+    };
+    let mut result = vec![];
+    for statement in body.named_children(&mut body.walk()) {
+        let node = if matches!(
+            statement.kind(),
+            "expression_statement" | "lexical_declaration" | "variable_declaration"
+        ) && statement.named_child_count() == 1
+        {
+            statement.named_child(0).unwrap_or(statement)
+        } else {
+            statement
+        };
+        if let Some((_, expected)) = operands(node, src) {
+            result.push(Expectation {
+                assertion: node.byte_range(),
+                expected: expected.byte_range(),
+                observed_names: vec![],
+            });
+        }
+    }
+    result
+}
+
 pub(super) fn in_test(
     test: Node<'_>,
     src: &str,

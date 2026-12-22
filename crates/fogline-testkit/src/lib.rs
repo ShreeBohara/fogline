@@ -6,6 +6,7 @@
 //! HEAD it must have, and a test checks it, so a fixture that drifts fails
 //! loudly instead of quietly changing what other tests see.
 
+pub mod docker;
 pub mod f1;
 pub mod f2;
 pub mod f3;

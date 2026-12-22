@@ -2,6 +2,11 @@
 use super::*;
 use std::collections::HashSet;
 
+/// How many other tests in the selected test's file an answer that edits the
+/// function must also pass. Each one is a container run when the exercise is
+/// prepared and again when it is graded, so the number is bounded.
+pub(super) const MAX_OTHER_TESTS: usize = 4;
+
 // Search only pinned test blobs, including files too far away from a source
 // module for filename similarity to find them. The byte limit and the 48-file
 // parser budget still apply. A missing search result leaves filename discovery
@@ -179,6 +184,23 @@ pub(super) fn search<'a>(
                 &entry.path[cwd.len() + 1..]
             };
             let text: std::sync::Arc<str> = text.into();
+            let name_of = |case: &structure::TestCase| {
+                selector(
+                    selected_runner,
+                    if selected_runner == Runner::Jest {
+                        &case.jest_name
+                    } else {
+                        &case.qualified_name
+                    },
+                )
+            };
+            // An answer that edits the function must pass every test in this
+            // file that calls it, not only the one the exercise shows.
+            let callers: Vec<String> = cases
+                .iter()
+                .filter(|case| contains_name(&text[case.extent.clone()], &target_name))
+                .map(name_of)
+                .collect();
             for case in cases {
                 let direct = canonical.is_some_and(|(p, n)| p == entry.path && n == case.name)
                     || contains_name(&text[case.extent.clone()], &target_name);
@@ -194,21 +216,22 @@ pub(super) fn search<'a>(
                 if queue.len() >= 3 {
                     continue;
                 }
+                let own = name_of(&case);
+                let others = callers
+                    .iter()
+                    .filter(|other| **other != own)
+                    .take(MAX_OTHER_TESTS)
+                    .cloned()
+                    .collect();
                 queue.push_back(Located {
                     full_path: entry.path.clone(),
                     text: text.clone(),
+                    others,
                     run: TestRun {
                         runner: selected_runner,
                         cwd: cwd.clone(),
                         path: relative.to_owned(),
-                        selector: Some(selector(
-                            selected_runner,
-                            if selected_runner == Runner::Jest {
-                                &case.jest_name
-                            } else {
-                                &case.qualified_name
-                            },
-                        )),
+                        selector: Some(own),
                         isolated: known
                             && matches!(
                                 entry.path.as_str(),

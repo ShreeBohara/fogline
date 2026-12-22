@@ -123,17 +123,23 @@ pub fn run(
         evidence_score,
     };
     let mut stdout = io::stdout().lock();
+    // Paths and other repository text can hold characters a terminal acts
+    // on. JSON escapes them; the summary shows them escaped.
     if format == ReportFormat::Json {
-        serde_json::to_writer(&mut stdout, &report).map_err(failed)?;
-        return writeln!(stdout).map_err(failed);
+        let json = crate::drill::terminal::inert_json(&report)
+            .map_err(|error| Failure::new(EXIT_FAILURE, error))?;
+        return writeln!(stdout, "{json}").map_err(failed);
     }
-    write_summary(&mut stdout, &report, format == ReportFormat::Markdown).map_err(failed)
+    let mut summary = Vec::new();
+    write_summary(&mut summary, &report, format == ReportFormat::Markdown).map_err(failed)?;
+    let summary = crate::drill::terminal::terminal_text(&String::from_utf8_lossy(&summary));
+    stdout.write_all(summary.as_bytes()).map_err(failed)
 }
 
 fn display_path(path: &str, markdown: bool) -> String {
     let mut out = String::new();
     for ch in path.chars() {
-        if ch.is_control() || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+        if ch.is_control() || crate::drill::terminal::is_hidden_control(ch) {
             out.extend(ch.escape_default());
         } else {
             if markdown && ch.is_ascii_punctuation() {

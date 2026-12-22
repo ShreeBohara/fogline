@@ -5,6 +5,7 @@ mod encoding;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
@@ -230,6 +231,7 @@ pub fn serve(
     port: u16,
     no_browser: bool,
     json: bool,
+    scratch: Option<PathBuf>,
 ) -> Result<(), Failure> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -254,8 +256,9 @@ pub fn serve(
             // Wait on a separate thread: some desktop handlers stay open
             // until their window closes, while the server must start now.
             std::thread::spawn(move || {
-                if !launch(&url).is_ok_and(|s| s.success()) {
-                    eprintln!("fogline: Open the map URL above in your browser.");
+                let opened = open_in_browser(&url, scratch.as_deref()).is_ok_and(|opened| opened);
+                if let Some(hint) = browser_hint(opened) {
+                    eprintln!("fogline: {hint}");
                 }
             });
         }
@@ -291,24 +294,209 @@ pub fn serve(
     })
 }
 
-fn launch(url: &str) -> io::Result<std::process::ExitStatus> {
+/// Opens the map in the default browser without putting its private address
+/// in any process's arguments, which other users of this computer can list
+/// (`ps`). On macOS a one-line AppleScript arrives on standard input. Elsewhere
+/// the browser opens a page that only this user can read and that forwards to
+/// the map; Jupyter opens its notebooks the same way. A browser that cannot
+/// read the page (some sandboxed Linux packages cannot read the temporary
+/// folder) shows an error, and the address printed in the terminal still works.
+/// What to tell the person after trying to open their browser. Only on macOS
+/// does the opener's success mean the map is on screen: `xdg-open` reports
+/// success even when a Snap or Flatpak browser cannot read the private page
+/// it was given.
+fn browser_hint(opened: bool) -> Option<&'static str> {
+    if !opened {
+        Some("Open the map URL above in your browser.")
+    } else if cfg!(target_os = "macos") {
+        None
+    } else {
+        Some("If the map did not open, open the URL above in your browser.")
+    }
+}
+
+fn open_in_browser(url: &str, scratch: Option<&Path>) -> io::Result<bool> {
     #[cfg(target_os = "macos")]
-    let mut command = Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut command = {
-        let mut cmd = Command::new("rundll32.exe");
-        cmd.arg("url.dll,FileProtocolHandler");
-        cmd
-    };
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let mut command = Command::new("xdg-open");
-    command
-        .arg(url)
+    {
+        let _ = scratch;
+        by_script(Command::new("osascript"), url)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let scratch = scratch.ok_or_else(|| io::Error::other("no private folder for the page"))?;
+        #[cfg(target_os = "windows")]
+        let opener = {
+            let mut cmd = Command::new("rundll32.exe");
+            cmd.arg("url.dll,FileProtocolHandler");
+            cmd
+        };
+        #[cfg(not(target_os = "windows"))]
+        let opener = Command::new("xdg-open");
+        // Long enough for a browser that has to start first to read it.
+        by_page(opener, url, scratch, Duration::from_secs(120))
+    }
+}
+
+/// Our own address: `http://127.0.0.1:<port>/<32 hex digits>/`, with no quote
+/// or angle bracket to escape in the page or the script below.
+fn is_plain_address(url: &str) -> bool {
+    url.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b":/._-".contains(&b))
+}
+
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn by_script(mut osascript: Command, url: &str) -> io::Result<bool> {
+    if !is_plain_address(url) {
+        return Err(io::Error::other("unexpected map address"));
+    }
+    let mut child = osascript
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let script = format!("open location \"{url}\"\n");
+    let sent = child
+        .stdin
+        .take()
+        .expect("piped osascript input")
+        .write_all(script.as_bytes());
+    let status = child.wait()?;
+    sent?;
+    Ok(status.success())
+}
+
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn by_page(mut opener: Command, url: &str, scratch: &Path, keep: Duration) -> io::Result<bool> {
+    if !is_plain_address(url) {
+        return Err(io::Error::other("unexpected map address"));
+    }
+    // A new folder that only this user can enter, removed on drop. tempfile
+    // otherwise creates it with the default permissions, readable by all.
+    let mut folder = tempfile::Builder::new();
+    folder.prefix("fogline-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        folder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    let dir = folder.tempdir_in(scratch)?;
+    let page = dir.path().join("open-map.html");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(&page)?.write_all(
+        format!(
+            concat!(
+                "<!doctype html><meta charset=\"utf-8\">",
+                "<meta name=\"referrer\" content=\"no-referrer\">",
+                "<meta http-equiv=\"refresh\" content=\"0;url={url}\">",
+                "<title>Fogline</title><a href=\"{url}\">Open the Fogline map</a>\n"
+            ),
+            url = url
+        )
+        .as_bytes(),
+    )?;
+    let opened = opener
+        .arg(&page)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()
+        .status()?
+        .success();
+    if opened {
+        std::thread::sleep(keep);
+    }
+    Ok(opened)
 }
+
 fn failed(err: impl std::fmt::Display) -> Failure {
     Failure::new(EXIT_FAILURE, err.to_string())
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+    /// A stand-in for the system's opener. It records what every user of the
+    /// computer could see (its arguments) and what only it receives.
+    fn recorder(dir: &Path) -> (PathBuf, PathBuf) {
+        let log = dir.join("seen");
+        let program = dir.join("opener");
+        fs::write(
+            &program,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{log}.args'\ncat > '{log}.stdin'\n\
+                 if [ -n \"$1\" ]; then cat \"$1\" > '{log}.page'; \
+                 ls -ld \"$1\" \"$(dirname \"$1\")\" > '{log}.modes'; fi\n",
+                log = log.display()
+            ),
+        )
+        .expect("write the stand-in opener");
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755))
+            .expect("make it executable");
+        (program, log)
+    }
+
+    fn seen(log: &Path, what: &str) -> String {
+        fs::read_to_string(log.with_extension(what)).expect("the opener ran")
+    }
+
+    #[test]
+    fn the_address_hint_stays_unless_the_opener_can_confirm() {
+        assert!(browser_hint(false).is_some());
+        assert_eq!(browser_hint(true).is_none(), cfg!(target_os = "macos"));
+    }
+
+    #[test]
+    fn the_map_address_never_appears_in_an_openers_arguments() {
+        let url = format!("http://127.0.0.1:4173/{TOKEN}/");
+        let dir = tempfile::tempdir().unwrap();
+        let (program, log) = recorder(dir.path());
+
+        let scratch = dir.path().join("scratch");
+        fs::create_dir(&scratch).unwrap();
+        assert!(by_page(Command::new(&program), &url, &scratch, Duration::ZERO).unwrap());
+        let args = seen(&log, "args");
+        assert!(
+            args.ends_with("open-map.html\n") && !args.contains(TOKEN),
+            "{args}"
+        );
+        assert!(seen(&log, "page").contains(&format!("content=\"0;url={url}\"")));
+        let modes = seen(&log, "modes");
+        // `ls` may add `@` or `+` after the mode for extended attributes.
+        let private = |mode: &str| {
+            modes
+                .lines()
+                .any(|l| l.starts_with(mode) && l[10..].starts_with([' ', '@', '+', '.']))
+        };
+        assert!(private("-rw-------") && private("drwx------"), "{modes}");
+        assert_eq!(
+            fs::read_dir(&scratch).unwrap().count(),
+            0,
+            "the page is removed"
+        );
+
+        assert!(by_script(Command::new(&program), &url).unwrap());
+        assert_eq!(seen(&log, "args"), "\n", "no arguments at all");
+        assert_eq!(seen(&log, "stdin"), format!("open location \"{url}\"\n"));
+
+        assert!(
+            by_page(
+                Command::new(&program),
+                "http://x/\"><script>",
+                &scratch,
+                Duration::ZERO
+            )
+            .is_err()
+        );
+    }
 }

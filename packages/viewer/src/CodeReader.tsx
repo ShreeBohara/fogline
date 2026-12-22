@@ -4,6 +4,7 @@ import { type CallSelection, DeclarationPreview } from "./DeclarationPreview";
 import { FileStructure } from "./FileStructure";
 import { FunctionDrill } from "./FunctionDrill";
 import { evidencePoints, formatDate, num } from "./facts";
+import { inert } from "./inert";
 import { practicedFunction } from "./map/practice";
 import type { ExerciseKind, OutlineRoute } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
@@ -581,22 +582,26 @@ export function CodeReader({
                 {verifiedRanges.map((entry) => (
                   <li key={JSON.stringify([entry.first, entry.last, entry.test, entry.selector])}>
                     <strong>
-                      {entry.symbol && <code>{entry.symbol} · </code>}Practiced L{entry.first}–
-                      {entry.last}
+                      {entry.symbol && <code>{inert(entry.symbol)} · </code>}Practiced L
+                      {entry.first}–{entry.last}
                     </strong>
                     {entry.test && (
                       <p>
                         <code>
-                          {entry.test}
+                          {inert(entry.test)}
                           {entry.testLine ? `:${entry.testLine}` : ""}
                         </code>
                       </p>
                     )}
-                    {entry.selector && <p>{entry.selector}</p>}
+                    {entry.selector && (
+                      <p>
+                        <code>{inert(entry.selector)}</code>
+                      </p>
+                    )}
                     {entry.assertion && (
                       <figure>
-                        <figcaption>Passing assertion</figcaption>
-                        <pre>{entry.assertion}</pre>
+                        <figcaption>Passing assertion, answer hidden</figcaption>
+                        <pre>{inert(entry.assertion)}</pre>
                       </figure>
                     )}
                   </li>

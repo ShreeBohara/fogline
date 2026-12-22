@@ -38,7 +38,9 @@ pub enum Command {
         /// Exercise type (parsons, predict, refix)
         #[arg(long, value_parser = ["parsons", "predict", "refix"])]
         kind: Option<String>,
-        /// Emit the prompt and verdict as JSON lines. Read one 1-based answer per line from stdin.
+        /// Emit the prompt and verdict as JSON lines. Answers are read from stdin as in the
+        /// terminal: statement numbers from 1, a typed value, or repaired lines ended by a line
+        /// holding only a period.
         #[arg(long)]
         json: bool,
     },

@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { inert } from "./inert";
 import type { SymbolSpan } from "./structure";
 
 const keywords = new Set(
@@ -24,7 +25,9 @@ function tokenClass(token: string, python: boolean, rest: string) {
 }
 
 /** Colour ordinary lexical tokens in the visible lines. All source remains
- * plain React text, including markup, unfamiliar syntax and binary escapes. */
+ * plain React text, including markup, unfamiliar syntax and binary escapes,
+ * and characters that would be invisible or reorder the line are shown as
+ * escapes (see `inert`). */
 export const SyntaxLine = memo(function SyntaxLine({
   text,
   language,
@@ -38,7 +41,7 @@ export const SyntaxLine = memo(function SyntaxLine({
   names?: ReadonlyMap<string, SymbolSpan | null>;
   onPreview?: (declaration: SymbolSpan, anchor: HTMLButtonElement) => void;
 }) {
-  const line = text.replace(/\r$/u, "") || " ";
+  const line = inert(text.replace(/\r$/u, "")) || " ";
   if (
     line.length > 8192 ||
     !["JavaScript", "TypeScript", "Rust", "Go", "Python", "Java"].includes(language)

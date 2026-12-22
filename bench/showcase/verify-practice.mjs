@@ -81,13 +81,11 @@ await withServer(resolve(gallery), async (base) => {
       starts.map((s) => s.kind),
       [kind],
     );
-    // The extra submitted answer comes from Django's own test_colorize_fg_bg.
+    // The submitted answer comes from Django's own test_colorize_fg_bg: the
+    // value it expects when colorize is given a keyword it ignores.
     if (slug === "django") {
       const dialog = page.locator("dialog.function-drill[open]");
-      await dialog
-        .locator(".drill-choices button")
-        .filter({ hasText: '"\\x1b[31mTest\\x1b[0m"' })
-        .click();
+      await dialog.locator(".drill-typed input").fill('"\\x1b[mTest\\x1b[0m"');
       await dialog.getByRole("button", { name: "Check with project test" }).click();
       await dialog
         .getByRole("heading", { name: "Project test passed" })

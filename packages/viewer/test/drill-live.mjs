@@ -1,5 +1,8 @@
 // A real browser, the released CLI entry point and the local offline grader.
 // Golden answers below come directly from the indicated upstream test cases.
+// Each journey types the right answer with one practice history, then a
+// wrong one with a fresh history: the wrong one records nothing and uses the
+// function's one graded answer for the day, which a restart does not reset.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -18,34 +21,35 @@ if (!binArg || !corpusArg)
   throw Error("Usage: node packages/viewer/test/drill-live.mjs BINARY CORPUS [REPORT] [CASE]");
 const bin = resolve(binArg);
 const corpus = resolve(corpusArg);
+// CodebaseQA has no journey: no function in its tested modules has a value a
+// prediction may hide. Its tests show the value they check, such as the
+// "octocat" parse_github_url's test passes in its URL, or check nothing that
+// can be typed.
 const cases = [
-  {
-    name: "codebaseqa",
-    engine: chromium,
-    path: "apps/api/src/core/github/repo_manager.py",
-    symbol: "parse_github_url",
-    expected: ['"octocat"'],
-  },
   {
     name: "codegraph",
     engine: firefox,
     path: "src/search/identifier-segments.ts",
     symbol: "splitIdentifierSegments",
-    expected: ["['parse', 'html', 'document']"],
+    expected: ["['parse', 'html5', 'doc']"],
+    // The line above the blank checks the same function; its value would
+    // show the pattern, so the exercise shows <hidden> in its place.
+    earlier: "['base64', 'encode']",
   },
   {
     name: "graphify",
     engine: webkit,
-    path: "graphify/paths.py",
-    symbol: "write_json_atomic",
-    expected: ['{"nodes": [1, 2], "x": "é"}'],
+    path: "graphify/serve.py",
+    symbol: "_community_header",
+    expected: ['"Community 12 — Auth & Sessions"'],
   },
   {
     name: "django",
     engine: chromium,
     path: "django/utils/termcolors.py",
     symbol: "colorize",
-    expected: ['"\\x1b[31mTest\\x1b[0m"'],
+    expected: ['"\\x1b[mTest\\x1b[0m"'],
+    earlier: '"\\x1b[31mTest\\x1b[0m"',
   },
   {
     name: "viewer",
@@ -90,6 +94,7 @@ async function localMap(repo, env) {
 
 async function runCase(c) {
   const state = await mkdtemp(join(tmpdir(), "fogline-journey-"));
+  const fresh = await mkdtemp(join(tmpdir(), "fogline-journey-"));
   const repo = c.name === "viewer" ? process.cwd() : join(corpus, c.name);
   const env = { ...process.env, FOGLINE_STATE_DIR: state, CI: "1" };
   const browser = await c.engine.launch(
@@ -100,9 +105,9 @@ async function runCase(c) {
   let server;
   try {
     server = await localMap(repo, env);
-    const page = await browser.newPage({
-      viewport: c.name === "graphify" ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    });
+    const viewport =
+      c.name === "graphify" ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+    const page = await browser.newPage({ viewport });
     await page.addInitScript(recordPaintedLabels);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -118,8 +123,15 @@ async function runCase(c) {
       .filter({ hasText: c.symbol })
       .first()
       .click();
+    // A function without a curated or observed test offers a check instead
+    // (Graphify's here); both buttons start the same exercise.
+    const named = c.symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const trigger = page
-      .getByRole("button", { name: `Practice ${c.symbol} with a project test`, exact: true })
+      .getByRole("button", {
+        name: new RegExp(
+          `^(Practice ${named} with a project test|Check for an exercise for ${named})$`,
+        ),
+      })
       .first();
     await trigger.waitFor();
     const route = new URL(page.url()).hash;
@@ -204,11 +216,16 @@ async function runCase(c) {
     const startedAt = performance.now();
     await trigger.click();
     const sheet = page.locator("dialog.function-drill[open]");
-    const choices = sheet.locator(".drill-choices button");
-    await choices.first().waitFor({ timeout: 145000 });
+    const value = sheet.locator(".drill-typed input");
+    await value.waitFor({ timeout: 145000 });
     const prepareMs = Math.round(performance.now() - startedAt);
     const testBlank = sheet.locator(".drill-excerpt mark");
     assert.equal(await testBlank.textContent(), "<?>");
+    const shownTest = await sheet.locator(".drill-excerpt pre code").first().textContent();
+    if (c.earlier) {
+      assert.ok(shownTest.includes("<hidden>"), shownTest);
+      assert.ok(!shownTest.includes(c.earlier), shownTest);
+    }
     if (c.name === "django") {
       const originalSize = page.viewportSize();
       await page.setViewportSize({ width: 360, height: 780 });
@@ -236,7 +253,9 @@ async function runCase(c) {
           literal: rectFor('"Test"'),
         };
       });
-      assert.equal(layout.lines, 2);
+      // The exercise hides the last value the test checks, so the excerpt
+      // shows the declaration and the three lines above the blank.
+      assert.equal(layout.lines, 5);
       assert.equal(layout.literal.length, 1, "the quoted input stays on one visual line");
       assert.ok(
         Math.abs(layout.assertion[0] - layout.declaration[0] - layout.row) <= 2,
@@ -244,32 +263,31 @@ async function runCase(c) {
       );
       await page.setViewportSize(originalSize);
     }
-    const text = await choices.locator("code").allTextContents();
-    const right = text.findIndex((a) => c.expected.includes(a));
-    assert.ok(right >= 0, `No independent expected answer for ${c.name}: ${JSON.stringify(text)}`);
-    const wrong = text.findIndex((_, i) => i !== right);
-    assert.ok(wrong >= 0);
+    // Nothing on the page offers the answer to pick: it has to be typed.
+    assert.equal(await sheet.locator(".drill-choices button").count(), 0);
     const grade = sheet.getByRole("button", { name: "Check with project test" });
-    const wrongAt = performance.now();
-    await choices.nth(wrong).click();
-    await grade.click();
-    await sheet.getByText("The project test failed with that answer. Try again.").waitFor();
-    const wrongMs = Math.round(performance.now() - wrongAt);
     const proofs = async () =>
       page.evaluate(
         async (u) => (await (await fetch(u)).json()).proofs,
         new URL("drill/proofs", server.url).href,
       );
+    // A call computes instead of predicting. It is refused before any test
+    // runs, so the day's one graded answer is still there.
+    await value.fill(`${c.symbol}()`);
+    await grade.click();
+    await sheet
+      .getByText("Names, calls and operators are not accepted", { exact: false })
+      .waitFor();
     assert.deepEqual(await proofs(), []);
     const rightAt = performance.now();
-    await choices.nth(right).click();
+    await value.fill(c.expected[0]);
     await grade.click();
     await sheet.getByRole("heading", { name: "Project test passed" }).waitFor();
     const rightMs = Math.round(performance.now() - rightAt);
     const notice = await sheet.getByRole("status").textContent();
     const nextReview = notice.match(/Review it again on (\d{4}-\d{2}-\d{2}) UTC/);
     assert.ok(nextReview, "The passed exercise must return its next date");
-    await sheet.getByRole("figure", { name: `Practiced source for ${c.symbol}` }).waitFor();
+    await sheet.getByRole("figure", { name: "Practiced source" }).waitFor();
     const first = await proofs();
     assert.equal(first.length, 1);
     const showMap = sheet.getByRole("button", { name: "Show on map" });
@@ -323,6 +341,9 @@ async function runCase(c) {
     const proof = first[0];
     assert((await receipt.innerText()).includes(`Practiced L${proof.first}–${proof.last}`));
     assert.ok(proof.test && proof.selector && proof.assertion && proof.testLine > 0);
+    // The recorded assertion hides the answer, so a review cannot copy it.
+    assert.ok(proof.assertion.includes("<?>"), proof.assertion);
+    assert.ok(!proof.assertion.includes(c.expected[0]), proof.assertion);
     assert((await receipt.innerText()).includes(`${proof.test}:${proof.testLine}`));
     assert((await receipt.innerText()).includes(proof.selector));
     assert.equal(await receipt.locator("pre").textContent(), proof.assertion);
@@ -435,6 +456,42 @@ async function runCase(c) {
     assert.equal(queue.reviews.length, 1);
     assert.equal(queue.reviews[0].due_date, nextReview[1]);
     assert.equal(queue.reviews[0].reviewed_days, 1);
+
+    // Someone else, with no practice yet, answers wrong.
+    await server.close();
+    const freshEnv = { ...env, FOGLINE_STATE_DIR: fresh };
+    server = await localMap(repo, freshEnv);
+    await page.setViewportSize(viewport);
+    await page.goto(server.url + route);
+    await trigger.click();
+    await value.waitFor({ timeout: 145000 });
+    const wrongAt = performance.now();
+    await value.fill('"not the answer"');
+    await grade.click();
+    await sheet.getByRole("heading", { name: "Project test failed" }).waitFor();
+    const wrongMs = Math.round(performance.now() - wrongAt);
+    assert.match(
+      await sheet.getByRole("status").textContent(),
+      /no practice was recorded\. This function can be graded again on \d{4}-\d{2}-\d{2} UTC\./,
+    );
+    assert.equal(await sheet.getByText("Choose an exercise type").count(), 0);
+    assert.equal(await sheet.locator(".drill-typed").count(), 0);
+    assert.deepEqual(await proofs(), []);
+    await sheet.getByRole("button", { name: "Return to code" }).click();
+    // A new server process reads the stored claim and refuses before any
+    // container runs.
+    await server.close();
+    server = await localMap(repo, freshEnv);
+    await page.goto(server.url + route);
+    const refusedAt = performance.now();
+    await trigger.click();
+    await page.getByRole("heading", { name: "Exercise unavailable" }).waitFor();
+    const refusedMs = Math.round(performance.now() - refusedAt);
+    assert.match(
+      await sheet.getByRole("status").first().textContent(),
+      /already has a graded answer today/,
+    );
+    assert.deepEqual(await proofs(), []);
     assert.equal(errors.length, 0, errors.join("\n"));
     return {
       repository: c.name,
@@ -445,16 +502,19 @@ async function runCase(c) {
       wrong: "failed",
       correct: "passed",
       restarted: true,
+      refused_after_wrong_answer: true,
       next_review: nextReview[1],
       prepare_ms: prepareMs,
       wrong_grade_ms: wrongMs,
       correct_grade_ms: rightMs,
+      refusal_ms: refusedMs,
       verified_lines: who.verified_lines,
     };
   } finally {
     await browser.close();
     await server?.close();
     await rm(state, { recursive: true, force: true });
+    await rm(fresh, { recursive: true, force: true });
   }
 }
 

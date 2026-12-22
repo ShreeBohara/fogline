@@ -51,7 +51,11 @@ fn main() -> ExitCode {
     match run(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            eprintln!("fogline: {}", failure.message);
+            // A message can quote a path or other text from the repository.
+            eprintln!(
+                "fogline: {}",
+                drill::terminal::terminal_text(&failure.message)
+            );
             ExitCode::from(failure.code)
         }
     }

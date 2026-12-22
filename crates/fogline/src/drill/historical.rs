@@ -104,20 +104,21 @@ pub(super) fn recipe(
                 .sum::<usize>();
         prompt.kind = "refix".into();
         prompt.instruction = format!(
-            "This version of {} predates fix {}. Which replacement makes the regression test pass?",
-            func.symbol.name,
-            &sha[..10]
+            "This function is shown as it was before a bug fix. Edit the lines at […] so the regression test passes. {ONE_ANSWER}"
         );
-        prompt.hint="Trace the failing input through the earlier implementation. Compare the conditions and returned values.".into();
-        // The former hunk is one of the choices. Showing it twice would
-        // identify the answer simply by matching the two strings.
+        prompt.hint = "Trace the regression test's input through these lines. Compare their conditions and returned values with what the test expects.".into();
+        prompt.fix = Some(sha[..10].to_owned());
+        prompt.draft = Some(broken.clone());
+        // The lines to edit are shown once, in the draft, not also in place.
         let prefix = &current[..start - func.declaration.start];
         let suffix = &current[start - func.declaration.start + repair.len()..];
         prompt.snippet = format!("{prefix}    […]\n{suffix}");
         return Ok(Recipe {
             region: start..start + repair.len(),
-            parts: vec![repair, broken],
-            order: false,
+            form: Form::Code {
+                repair,
+                draft: broken,
+            },
             focus: vec![],
         });
     }

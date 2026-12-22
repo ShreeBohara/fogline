@@ -1,5 +1,6 @@
 //! Only a same-origin JSON POST inside the capability URL can start work.
-//! Snapshot and mission ownership stay on the server; input contains ordinals.
+//! Snapshot and mission ownership stay on the server. An answer is a list of
+//! positions or a short typed text; the server decides what it replaces.
 use super::{Body, Site};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
@@ -19,7 +20,20 @@ struct Start {
 #[serde(deny_unknown_fields)]
 struct Answer {
     id: String,
-    answer: Vec<usize>,
+    answer: crate::drill::Answer,
+}
+
+/// Typed code is the largest answer: 8 KB of text, escaped as JSON.
+const BODY_LIMIT: usize = 24 * 1024;
+
+const SLOT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+struct RaiseOnDrop(crate::drill::Stop);
+
+impl Drop for RaiseOnDrop {
+    fn drop(&mut self) {
+        self.0.raise();
+    }
 }
 
 fn exactly(headers: &HeaderMap, name: &str, value: &str) -> bool {
@@ -79,7 +93,16 @@ pub(super) async fn handle(
             "This action must start from the local map.",
         );
     }
-    let Ok(mut service) = Arc::clone(&site.drill).try_lock_owned() else {
+    // When the person closes the exercise, the browser abandons this request
+    // and hyper drops this future. The guard then stops the grader, which
+    // removes its container and frees the one exercise slot.
+    let stop = crate::drill::Stop::default();
+    let _closed = RaiseOnDrop(stop.clone());
+    // A closed exercise needs a moment to remove its container: wait for the
+    // slot briefly rather than refusing the next exercise at once.
+    let Ok(mut service) =
+        tokio::time::timeout(SLOT_WAIT, Arc::clone(&site.drill).lock_owned()).await
+    else {
         return error(
             StatusCode::CONFLICT,
             "A local exercise is running. Try again when it finishes.",
@@ -94,7 +117,7 @@ pub(super) async fn handle(
             let mut bytes = Vec::new();
             while let Some(frame) = req.body_mut().frame().await {
                 let data = frame.ok()?.into_data().ok()?;
-                if data.len() > 4096 - bytes.len() {
+                if data.len() > BODY_LIMIT - bytes.len() {
                     return None;
                 }
                 bytes.extend_from_slice(&data);
@@ -121,9 +144,13 @@ pub(super) async fn handle(
             let Ok(answer) = serde_json::from_slice::<Answer>(&body) else {
                 return error(StatusCode::BAD_REQUEST, "Invalid answer.");
             };
+            let oversized = match &answer.answer {
+                crate::drill::Answer::Order(order) => order.len() > 64,
+                crate::drill::Answer::Text(text) => text.len() > 8192,
+            };
             if answer.id.len() != 32
                 || !answer.id.bytes().all(|b| b.is_ascii_hexdigit())
-                || answer.answer.len() > 64
+                || oversized
             {
                 return error(StatusCode::BAD_REQUEST, "Invalid answer.");
             }
@@ -131,7 +158,7 @@ pub(super) async fn handle(
         }
     };
     tokio::task::spawn_blocking(move || match op {
-        Op::Start(s) => match service.start(s.file, s.line, s.kind.as_deref()) {
+        Op::Start(s) => match service.start(s.file, s.line, s.kind.as_deref(), &stop) {
             Ok(value) => response(StatusCode::OK, json!(value)),
             Err(crate::drill::StartError::Selection(message)) => {
                 error(StatusCode::UNPROCESSABLE_ENTITY, &message)
@@ -140,7 +167,7 @@ pub(super) async fn handle(
                 error(StatusCode::SERVICE_UNAVAILABLE, &message)
             }
         },
-        Op::Grade(a) => result(service.grade(&a.id, &a.answer).map(|v| json!(v))),
+        Op::Grade(a) => result(service.grade(&a.id, &a.answer, &stop).map(|v| json!(v))),
     })
     .await
     .unwrap_or_else(stopped)

@@ -7,7 +7,7 @@ use fogline_core::{
     repo::Repository,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
 
@@ -140,62 +140,63 @@ fn read_record(path: &std::path::Path) -> Result<Option<Receipt>, String> {
     }))
 }
 
+/// Every receipt that can count at this revision. Receipts are found by the
+/// repository's key, not by its folder, and a receipt from another revision
+/// counts wherever its test is still byte-identical: after a squash merge, an
+/// amended commit or a rebase as much as on a descendant. `proofs` and
+/// `verified_lines` then also require the same source blob, so credit only
+/// ever lands on code identical to what was practised.
 pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
-    let current = state::directory(repo, "proofs")?;
-    let mut events = read_dir(&current, &repo.head)?;
-    let family = current
-        .parent()
-        .ok_or("Local receipt folder has no parent.")?;
-    let revisions = match fs::read_dir(family) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(events),
-        Err(e) => return Err(e.to_string()),
-    };
-    let mut prior = Vec::new();
-    for item in revisions {
-        let item = item.map_err(|e| e.to_string())?;
-        let name = item.file_name();
-        let Some(head) = name.to_str() else { continue };
-        if head == repo.head
-            || head.len() != repo.head.len()
-            || !head.bytes().all(|b| b.is_ascii_hexdigit())
-            || !item.file_type().map_err(|e| e.to_string())?.is_dir()
-        {
-            continue;
-        }
-        let mut records = read_dir(&item.path(), head)?;
-        records.retain(|r| r.test_blob.is_some() && super::snapshot::safe_path(&r.test));
-        if records.is_empty() {
-            continue;
-        }
-        // A checkout of an older revision should never show evidence learned
-        // on a future branch. An unavailable ancestor supplies no credit.
-        let ancestor = fogline_core::git::output_in_with(
-            &repo.root,
-            &[("GIT_ALLOW_PROTOCOL", "")],
-            &["merge-base", "--is-ancestor", head, &repo.head],
-        )
-        .map_err(|e| e.to_string())?;
-        if ancestor.status.success() {
-            prior.extend(records);
+    let mut events = Vec::new();
+    let mut other = Vec::new();
+    for family in state::families(repo, "proofs")? {
+        let revisions = match fs::read_dir(&family) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.to_string()),
+        };
+        for item in revisions {
+            let item = item.map_err(|e| e.to_string())?;
+            let name = item.file_name();
+            let Some(head) = name.to_str() else { continue };
+            if head.len() != repo.head.len()
+                || !head.bytes().all(|b| b.is_ascii_hexdigit())
+                || !item.file_type().map_err(|e| e.to_string())?.is_dir()
+            {
+                continue;
+            }
+            let mut records = read_dir(&item.path(), head)?;
+            if head == repo.head {
+                events.append(&mut records);
+            } else {
+                records.retain(|r| r.test_blob.is_some() && super::snapshot::safe_path(&r.test));
+                other.append(&mut records);
+            }
         }
     }
-    if !prior.is_empty() {
-        let paths: BTreeSet<_> = prior.iter().map(|r| r.test.as_bytes()).collect();
+    if !other.is_empty() {
+        let paths: BTreeSet<_> = other.iter().map(|r| r.test.as_bytes()).collect();
         let files = fogline_core::files::list_paths(repo, &paths).map_err(|e| e.to_string())?;
         let tests: HashMap<_, _> = files
             .entries
             .iter()
             .map(|e| (e.git_path(), e.blob_id.as_str()))
             .collect();
-        prior.retain(|r| {
+        other.retain(|r| {
             tests
                 .get(r.test.as_bytes())
                 .copied()
                 .is_some_and(|id| Some(id) == r.test_blob.as_deref())
         });
-        events.extend(prior);
+        events.append(&mut other);
     }
+    // One session is one event, even if two folders hold its receipt.
+    let mut seen = HashSet::new();
+    events.retain(|r| {
+        r.session_id
+            .as_ref()
+            .is_none_or(|id| seen.insert((id.clone(), r.head.clone())))
+    });
     Ok(events)
 }
 
@@ -250,7 +251,9 @@ pub(super) fn proofs(repo: &Repository, files: &Files) -> Result<Vec<Proof>, Str
                 test: r.test,
                 selector: r.selector,
                 test_line: r.test_line,
-                assertion: r.assertion,
+                // Receipts recorded before 2026-12-19 hold the assertion with
+                // the answer in it. They are shown without the assertion.
+                assertion: r.assertion.filter(|text| text.contains("<?>")),
             });
         }
     }

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { inert } from "./inert";
 import { drawEvidenceSwatch } from "./map/fog";
 import type { ExerciseKind } from "./map/route";
 import { SyntaxLine } from "./SyntaxLine";
@@ -6,6 +7,8 @@ import { type AlternateSource, liveDrillUrl, proofChanged } from "./useProofs";
 import "./drill.css";
 
 type SymbolRange = { name: string; start: number; end: number };
+/** The server's prompt. `instruction` and `hint` are Fogline's own words;
+ * every other text field comes from the repository and is shown as code. */
 type Started = {
   id: string;
   prompt: {
@@ -14,11 +17,17 @@ type Started = {
     instruction: string;
     snippet: string;
     context?: string;
+    /** Statements to order, already shuffled. Empty for other kinds. */
     choices: string[];
+    /** A past bug's lines, before the fix, for the learner to edit. */
+    draft?: string;
+    fix?: string;
     hint: string;
+    trace?: string;
   };
   test: { path: string; selector: string | null };
 };
+type Grade = { passed: boolean; message: string; next_review?: string };
 class LocalRequestError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
@@ -49,7 +58,7 @@ async function post<T>(url: URL, body: unknown, signal: AbortSignal): Promise<T>
 
 /** Add wrap opportunities at expression boundaries without editing copied code. */
 function wrapExpression(text: string) {
-  const tokens = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[.,=(\[]/gu;
+  const tokens = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[.,=([]/gu;
   const parts = [];
   let end = 0;
   for (const match of text.matchAll(tokens)) {
@@ -80,13 +89,13 @@ function wrapExpression(text: string) {
 }
 
 function ExerciseExcerpt({ text, label }: { text: string; label: string }) {
-  const [location, ...lines] = text.split("\n");
+  const [location, ...lines] = inert(text).split("\n");
   const code = lines.join("\n");
   const blank = code.indexOf("<?>");
   return (
     <figure className="drill-excerpt">
       <figcaption>
-        <strong>{label}</strong> <span>{location}</span>
+        <strong>{label}</strong> <code>{location}</code>
       </figcaption>
       <pre>
         <code>
@@ -130,7 +139,7 @@ function ClearedSource({
       );
   }
   return (
-    <figure className="cleared-source" aria-label={`Practiced source for ${symbol.name}`}>
+    <figure className="cleared-source" aria-label="Practiced source">
       <pre>{rows}</pre>
       <span aria-hidden="true">
         <canvas ref={fog} width={480} height={96} />
@@ -174,10 +183,13 @@ function Exercise({
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const [stage, setStage] = useState<
-    "idle" | "preparing" | "answer" | "grading" | "passed" | "unavailable" | "offline"
+    "idle" | "preparing" | "answer" | "grading" | "passed" | "failed" | "unavailable" | "offline"
   >("idle");
   const [exercise, setExercise] = useState<Started | null>(null);
-  const [answer, setAnswer] = useState<number[]>([]);
+  // Statement positions in the order chosen, for an ordering exercise.
+  const [order, setOrder] = useState<number[]>([]);
+  // The typed value or the edited lines, for the other kinds.
+  const [typed, setTyped] = useState("");
   const [message, setMessage] = useState("");
   const [hint, setHint] = useState(false);
   const lastKind = useRef<string | undefined>(undefined);
@@ -227,7 +239,8 @@ function Exercise({
     lastKind.current = kind;
     setStage("preparing");
     setExercise(null);
-    setAnswer([]);
+    setOrder([]);
+    setTyped("");
     setMessage("");
     setHint(false);
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -236,6 +249,7 @@ function Exercise({
       window.dispatchEvent(new Event(proofChanged));
       if (generation.current !== version) return;
       setExercise(value);
+      setTyped(value.prompt.draft ?? "");
       setStage("answer");
     } catch (e) {
       if (generation.current !== version) return;
@@ -250,14 +264,16 @@ function Exercise({
     setStage("grading");
     setMessage("");
     try {
-      const value = await post<{ passed: boolean; message: string; next_review?: string }>(
+      // A verdict, pass or fail, uses the function's one graded answer for
+      // the day. An answer the server refuses before grading does not.
+      const value = await post<Grade>(
         url,
-        { id: exercise.id, answer },
+        { id: exercise.id, answer: ordering ? order : typed },
         signal,
       );
       if (value.passed) window.dispatchEvent(new Event(proofChanged));
       if (generation.current !== version) return;
-      setStage(value.passed ? "passed" : "answer");
+      setStage(value.passed ? "passed" : "failed");
       setMessage(
         value.passed && value.next_review
           ? `${value.message} Review it again on ${value.next_review} UTC.`
@@ -269,18 +285,17 @@ function Exercise({
       setMessage(e instanceof Error ? e.message : "The test did not finish.");
     }
   }
-  const order = exercise?.prompt.kind === "parsons";
-  const selectedChoice = answer[0] === undefined ? undefined : exercise?.prompt.choices[answer[0]];
+  const kind = exercise?.prompt.kind;
+  const ordering = kind === "parsons";
+  const ready = ordering
+    ? order.length === exercise?.prompt.choices.length
+    : typed.trim().length > 0;
   const canPractice = verified || known;
   const fallback = stage === "unavailable" ? alternate?.() : undefined;
   function choose(index: number) {
     if (stage !== "answer") return;
     setMessage("");
-    if (!order) {
-      setAnswer([index]);
-      return;
-    }
-    setAnswer((previous) =>
+    setOrder((previous) =>
       previous.includes(index) ? previous.filter((i) => i !== index) : [...previous, index],
     );
   }
@@ -291,10 +306,12 @@ function Exercise({
         ref={trigger}
         className="drill-trigger"
         onClick={() => start(preferredKind)}
+        // The name tells apart the buttons a screen reader lists. It is
+        // repository text, so its hidden characters are shown as escapes.
         aria-label={
           canPractice
-            ? `Practice ${symbol.name}${verified ? " again" : ""} with a project test`
-            : `Check for an exercise for ${symbol.name}`
+            ? `Practice ${inert(symbol.name)}${verified ? " again" : ""} with a project test`
+            : `Check for an exercise for ${inert(symbol.name)}`
         }
       >
         {verified
@@ -305,7 +322,7 @@ function Exercise({
         {showName && (
           <>
             {" "}
-            <code className="drill-callable">{symbol.name}()</code>
+            <code className="drill-callable">{inert(symbol.name)}()</code>
           </>
         )}
       </button>
@@ -313,22 +330,24 @@ function Exercise({
         <header>
           <div>
             <small>
-              {symbol.name} · lines {symbol.start}–{symbol.end}
+              <code>{inert(symbol.name)}</code> · lines {symbol.start}–{symbol.end}
             </small>
             <h2 id={title} ref={heading} tabIndex={-1}>
               {stage === "passed"
                 ? "Project test passed"
-                : stage === "offline"
-                  ? "Local grader unavailable"
-                  : stage === "unavailable"
-                    ? "Exercise unavailable"
-                    : stage === "preparing"
-                      ? "Checking the project test"
-                      : order
-                        ? "Put the statements in order"
-                        : exercise?.prompt.kind === "refix"
-                          ? "Repair the historical bug"
-                          : "Predict the test result"}
+                : stage === "failed"
+                  ? "Project test failed"
+                  : stage === "offline"
+                    ? "Local grader unavailable"
+                    : stage === "unavailable"
+                      ? "Exercise unavailable"
+                      : stage === "preparing"
+                        ? "Checking the project test"
+                        : ordering
+                          ? "Put the statements in order"
+                          : kind === "refix"
+                            ? "Repair the historical bug"
+                            : "Predict the test result"}
             </h2>
           </div>
           <button type="button" onClick={close} aria-label="Close exercise">
@@ -341,7 +360,7 @@ function Exercise({
               Checking that the project test passes on the original code and catches a change.
             </p>
             <details className="drill-context">
-              <summary>Read {symbol.name} while the test runs</summary>
+              <summary>Read the function while the test runs</summary>
               <ExerciseExcerpt
                 label="Pinned source"
                 text={[
@@ -358,10 +377,12 @@ function Exercise({
           <p>
             From the reading guide ·{" "}
             <a href={fallback.href} onClick={close}>
-              Open {fallback.symbol}()
+              Open <code>{inert(fallback.symbol)}()</code>
             </a>
             <br />
-            <small>{fallback.path}</small>
+            <small>
+              <code>{inert(fallback.path)}</code>
+            </small>
           </p>
         )}
         {stage === "offline" && (
@@ -373,13 +394,13 @@ function Exercise({
           <div className="drill-cleared">
             <ClearedSource symbol={symbol} lines={sourceLines} language={language} />
             <p role="status">{message}</p>
-            {exercise?.prompt.kind === "predict" && selectedChoice !== undefined && (
+            {kind === "predict" && exercise && (
               <ExerciseExcerpt
-                text={exercise.prompt.snippet.replace("<?>", () => selectedChoice)}
+                text={exercise.prompt.snippet.replace("<?>", () => typed.trim())}
                 label="Passing assertion"
               />
             )}
-            {exercise?.prompt.kind === "refix" && exercise.prompt.context && (
+            {kind === "refix" && exercise?.prompt.context && (
               <ExerciseExcerpt text={exercise.prompt.context} label="Passing regression test" />
             )}
             <button
@@ -393,76 +414,145 @@ function Exercise({
             </button>
           </div>
         )}
+        {stage === "failed" && (
+          <div className="drill-failed">
+            <p role="status">{message}</p>
+            <button type="button" onClick={close}>
+              Return to code
+            </button>
+          </div>
+        )}
         {exercise && (stage === "answer" || stage === "grading") && (
-          <>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (ready && stage === "answer") grade();
+            }}
+          >
             <p>{exercise.prompt.instruction}</p>
             <ExerciseExcerpt
               text={exercise.prompt.snippet}
-              label={exercise.prompt.kind === "predict" ? "Project test" : "Function"}
+              label={kind === "predict" ? "Project test" : "Function"}
             />
             {exercise.prompt.context && (
               <details className="drill-context">
                 <summary>
-                  {exercise.prompt.kind === "predict"
-                    ? "Read the function"
-                    : "Read the regression test"}
+                  {kind === "predict" ? "Read the function" : "Read the regression test"}
                 </summary>
                 <ExerciseExcerpt
                   text={exercise.prompt.context}
-                  label={exercise.prompt.kind === "predict" ? "Function" : "Project test"}
+                  label={kind === "predict" ? "Function" : "Project test"}
                 />
               </details>
             )}
-            <fieldset
-              className="drill-choices"
-              aria-label={order ? "Select statements in order" : "Choose an answer"}
-            >
-              {exercise.prompt.choices.map((choice, i) => (
-                <button
-                  key={choice}
-                  type="button"
-                  aria-pressed={answer.includes(i)}
+            {ordering && (
+              <fieldset className="drill-choices" aria-label="Select statements in order">
+                {exercise.prompt.choices.map((choice, i) => (
+                  <button
+                    // Positions are the answer, and the statements never move.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                    key={i}
+                    type="button"
+                    aria-pressed={order.includes(i)}
+                    disabled={stage === "grading"}
+                    onClick={() => choose(i)}
+                  >
+                    <span>{order.includes(i) ? order.indexOf(i) + 1 : "·"}</span>
+                    <code>{inert(choice)}</code>
+                  </button>
+                ))}
+              </fieldset>
+            )}
+            {kind === "predict" && (
+              <label className="drill-typed">
+                <span>
+                  Value at <mark>{"<?>"}</mark>
+                </span>
+                <input
+                  type="text"
+                  value={typed}
+                  maxLength={400}
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
                   disabled={stage === "grading"}
-                  onClick={() => choose(i)}
-                >
-                  <span>
-                    {order
-                      ? answer.includes(i)
-                        ? answer.indexOf(i) + 1
-                        : "·"
-                      : String.fromCharCode(65 + i)}
-                  </span>
-                  <code>{choice}</code>
-                </button>
-              ))}
-            </fieldset>
+                  onChange={(event) => {
+                    setTyped(event.target.value);
+                    setMessage("");
+                  }}
+                />
+              </label>
+            )}
+            {kind === "refix" && (
+              <label className="drill-typed">
+                <span>
+                  Lines at […]
+                  {exercise.prompt.fix && (
+                    <>
+                      , as they were before commit <code>{inert(exercise.prompt.fix)}</code>
+                    </>
+                  )}
+                </span>
+                <textarea
+                  value={typed}
+                  rows={Math.min(14, (exercise.prompt.draft ?? "").split("\n").length + 1)}
+                  maxLength={8192}
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  wrap="off"
+                  disabled={stage === "grading"}
+                  onChange={(event) => {
+                    setTyped(event.target.value);
+                    setMessage("");
+                  }}
+                />
+              </label>
+            )}
             <footer>
               <button
                 className="drill-grade"
-                type="button"
-                disabled={
-                  stage === "grading" ||
-                  answer.length !== (order ? exercise.prompt.choices.length : 1)
-                }
-                onClick={grade}
+                type="submit"
+                disabled={stage === "grading" || !ready}
               >
                 {stage === "grading" ? "Running test…" : "Check with project test"}
               </button>
               <button type="button" onClick={() => setHint(!hint)} aria-expanded={hint}>
                 Hint
               </button>
-              {order && answer.length > 0 && (
-                <button type="button" onClick={() => setAnswer([])} disabled={stage === "grading"}>
+              {ordering && order.length > 0 && (
+                <button type="button" onClick={() => setOrder([])} disabled={stage === "grading"}>
                   Reset order
                 </button>
               )}
+              {kind === "refix" && typed !== (exercise.prompt.draft ?? "") && (
+                <button
+                  type="button"
+                  onClick={() => setTyped(exercise.prompt.draft ?? "")}
+                  disabled={stage === "grading"}
+                >
+                  Restore the original lines
+                </button>
+              )}
             </footer>
-            {hint && <p>{exercise.prompt.hint}</p>}
+            {hint && (
+              <p>
+                {exercise.prompt.hint}
+                {exercise.prompt.trace && (
+                  <>
+                    {" "}
+                    <code>{inert(exercise.prompt.trace)}</code>
+                  </>
+                )}
+              </p>
+            )}
             {message && <p role="status">{message}</p>}
             <small className="drill-test">
-              Graded by <code>{exercise.test.path}</code>
+              Graded by <code>{inert(exercise.test.path)}</code>
             </small>
-          </>
+          </form>
         )}
         {(stage === "answer" || stage === "unavailable") && (
           <details className="drill-types">

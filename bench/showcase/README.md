@@ -27,8 +27,8 @@ Expand **Practice with a project test** on the gallery home page. From a Fogline
 
 | Run from the Fogline checkout | Exercise |
 | --- | --- |
-| `node bench/showcase/practice.mjs django` | Predict the ANSI color sequence for red text in Django's `colorize` test. |
-| `node bench/showcase/practice.mjs graphify` | Order statements in `write_json_atomic` so Unicode JSON survives a round trip and the temporary file is gone. |
+| `node bench/showcase/practice.mjs django` | Type the ANSI sequence Django's `colorize` test expects when it is passed a keyword it ignores. |
+| `node bench/showcase/practice.mjs codebaseqa` | Order the statements of CodebaseQA's `parse_github_url` so that its tests pass. |
 | `node bench/showcase/practice.mjs codegraph` | Repair the extra search term that `segmentLookupVariants` once generated for “services”. |
 
 Each command opens the exact source line in your default browser. Choose **Practice this function** to run the selected project test. The helper reads the pin and declaration from the local map and leaves Fogline running until Ctrl-C. Use `--no-browser` to print the source URL and open it yourself. For checkouts elsewhere, set `FOGLINE_DRILL_CORPUS` to the directory containing the named repositories. Set `FOGLINE_BIN` to use a different Fogline binary. The static gallery only displays the commands.
@@ -55,10 +55,10 @@ With the pinned practice corpus and grader installed, run the Chromium journey f
 
 ```sh
 node bench/showcase/verify-practice.mjs target/showcase django
-node bench/showcase/verify-practice.mjs target/showcase graphify
+node bench/showcase/verify-practice.mjs target/showcase codebaseqa
 node bench/showcase/verify-practice.mjs target/showcase codegraph
 ```
 
-The December 3 Chromium run reached all three pinned functions with zero grading requests before the learner's click. Each click issued exactly one exercise of the advertised type. Django's journey also submitted the expected answer from its upstream test and received a passing grade. All three used temporary practice histories.
+Until 2026-12-19 the ordering example was Graphify's `write_json_atomic`. Under the new exercise rules no run of four statements in it can be reordered, so CodebaseQA's URL parser replaced it. On 2026-12-19 the three checks above passed in Chromium, Django's with a typed answer that its project test passed. The December 3 Chromium run reached all three pinned functions with zero grading requests before the learner's click. Each click issued exactly one exercise of the advertised type. Django's journey also submitted the expected answer from its upstream test and received a passing grade. All three used temporary practice histories.
 
 On the ten pins, the manifests contain 11,494 tracked files. In Chromium, Firefox and WebKit, the check navigates through the gallery with the keyboard, opens all ten maps and reaches the omitted-source state after selecting a file in each. It checks 320 px and 390 px layouts with sharing controls expanded, blocks off-site and source requests, and verifies ten distinct fingerprints, sized PNGs and badges against the file counts in their manifests. The output tests exercise symlinked inputs, linked-worktree metadata and concurrent generators. The gallery is a selected set of examples. It makes no estimate about open-source repositories in general.

@@ -18,7 +18,7 @@ use std::{
 
 const LIMIT: u64 = 65536;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 struct Edge {
     head: String,
     test: String,
@@ -139,13 +139,46 @@ pub(super) fn observe(
 }
 
 fn read(repo: &Repository) -> Result<Vec<Edge>, String> {
-    let dir = state::directory(repo, "coverage")?;
+    let mut edges = Vec::new();
+    // Observations are written under the repository's key. Those written
+    // before it existed, under the folder's key, are still read.
+    for family in state::families(repo, "coverage")? {
+        read_into(&family.join(&repo.head), repo, &mut edges)?;
+    }
+    edges.sort_by(|a, b| {
+        (
+            &a.test,
+            &a.selector,
+            &a.path,
+            a.first,
+            a.last,
+            &a.case,
+            &a.image,
+        )
+            .cmp(&(
+                &b.test,
+                &b.selector,
+                &b.path,
+                b.first,
+                b.last,
+                &b.case,
+                &b.image,
+            ))
+    });
+    edges.dedup();
+    Ok(edges)
+}
+
+fn read_into(
+    dir: &std::path::Path,
+    repo: &Repository,
+    edges: &mut Vec<Edge>,
+) -> Result<(), String> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e.to_string()),
     };
-    let mut edges = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path();
@@ -169,27 +202,7 @@ fn read(repo: &Repository) -> Result<Vec<Edge>, String> {
             edges.push(edge);
         }
     }
-    edges.sort_by(|a, b| {
-        (
-            &a.test,
-            &a.selector,
-            &a.path,
-            a.first,
-            a.last,
-            &a.case,
-            &a.image,
-        )
-            .cmp(&(
-                &b.test,
-                &b.selector,
-                &b.path,
-                b.first,
-                b.last,
-                &b.case,
-                &b.image,
-            ))
-    });
-    Ok(edges)
+    Ok(())
 }
 
 pub(super) fn starters(repo: &Repository, files: &Files) -> Result<Vec<Starter>, String> {
@@ -224,14 +237,19 @@ pub(crate) fn run(path: &Path, json: bool) -> Result<(), String> {
         let files = files::list_paths(&repo, &paths).map_err(|e| e.to_string())?;
         edges.retain(|e| e.function(&files).is_some());
     }
+    // Paths, test names and selectors are repository text.
+    use super::terminal::{inert_json, terminal_text};
     if json {
-        println!("{}", serde_json::json!({"head":repo.head,"edges":edges}));
+        println!(
+            "{}",
+            inert_json(&serde_json::json!({"head":repo.head,"edges":edges}))?
+        );
     } else if edges.is_empty() {
         println!("No confirmed project tests at {}.", repo.head);
     } else {
         println!("Confirmed project tests at {}", repo.head);
         for e in edges {
-            println!(
+            let line = format!(
                 "{} [{}] → {}:{}–{} ({})",
                 e.test.escape_debug(),
                 e.selector.escape_debug(),
@@ -240,6 +258,7 @@ pub(crate) fn run(path: &Path, json: bool) -> Result<(), String> {
                 e.last,
                 e.symbol.escape_debug()
             );
+            println!("{}", terminal_text(&line));
         }
     }
     Ok(())

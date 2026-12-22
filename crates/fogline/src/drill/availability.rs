@@ -116,11 +116,14 @@ fn distinguish(
         return Err(format!("reachability {:?}", probe));
     }
     row.reached = true;
-    let wrong = m.control();
-    let check = sandbox.run_before(snapshot, &m.test, Some(&wrong), deadline)?;
-    if check.outcome != "failed" || check.failed != 1 || check.case != baseline.case {
-        return Err(format!("wrong-control {:?}", check));
+    // As the map does: every wrong answer it can name has to fail.
+    for wrong in m.controls() {
+        let check = sandbox.run_before(snapshot, &m.test, Some(&wrong), deadline)?;
+        if check.outcome != "failed" || check.failed != 1 || check.case != baseline.case {
+            return Err(format!("wrong-control {:?}", check));
+        }
     }
+    let wrong = m.control();
     row.issued = true;
     row.issued_kind = Some(m.prompt.kind.clone());
     row.issued_case = baseline.case.clone();
@@ -131,7 +134,7 @@ fn distinguish(
         Ok(v) => row.notes.push(format!("fresh wrong answer {v:?}")),
         Err(e) => row.notes.push(format!("fresh wrong answer: {e}")),
     }
-    let correct = m.attempt(m.solution())?;
+    let correct = m.attempt(&m.solution())?;
     match sandbox.run_before(snapshot, &m.test, Some(&correct), run_deadline) {
         Ok(v) if v.outcome == "passed" && v.passed == 1 && v.case == baseline.case => {
             row.correct_passed = true;

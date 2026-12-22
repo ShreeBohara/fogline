@@ -7,7 +7,7 @@
     "practice": {
       "kind": "predict",
       "title": "Predict a terminal color",
-      "description": "What does colorize return when Django prints “Test” in red? Choose the value that matches its terminal-color test.",
+      "description": "What does colorize return for “Test” when it is passed a keyword it ignores? Type the value Django’s terminal-color test expects.",
       "path": "django/utils/termcolors.py",
       "symbol": "colorize"
     }
@@ -20,7 +20,7 @@
     "practice": {
       "kind": "refix",
       "title": "Repair a plural lookup",
-      "description": "The search index once generated an extra spelling for “services”. Choose the historical repair that passes the regression test.",
+      "description": "The search index once generated an extra spelling for “services”. Edit the earlier lines until the regression test passes.",
       "path": "src/search/identifier-segments.ts",
       "symbol": "segmentLookupVariants"
     }
@@ -29,20 +29,20 @@
     "slug": "graphify",
     "name": "Graphify",
     "upstream": "Graphify-Labs/graphify",
-    "description": "A knowledge graph built from code, documents and other project files.",
-    "practice": {
-      "kind": "parsons",
-      "title": "Order an atomic write",
-      "description": "Reassemble Graphify’s JSON writer. Its test reads back a graph containing “é” and checks that the temporary file is gone.",
-      "path": "graphify/paths.py",
-      "symbol": "write_json_atomic"
-    }
+    "description": "A knowledge graph built from code, documents and other project files."
   },
   {
     "slug": "codebaseqa",
     "name": "CodebaseQA",
     "upstream": "ShreeBohara/codebaseqa",
-    "description": "A question-answering application for code repositories."
+    "description": "A question-answering application for code repositories.",
+    "practice": {
+      "kind": "parsons",
+      "title": "Order a URL parser",
+      "description": "Put CodebaseQA’s GitHub URL parser back in order. Its tests check the owner and repository it returns and the addresses it rejects.",
+      "path": "apps/api/src/core/github/repo_manager.py",
+      "symbol": "parse_github_url"
+    }
   },
   {
     "slug": "chi",

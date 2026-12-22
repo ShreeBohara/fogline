@@ -99,7 +99,7 @@ const REPOS: &[(&str, &str, &[Case])] = &[
     ),
 ];
 
-fn pinned_repo(workspace: &Path, corpus: &Path, project: &str, pin: &str) -> Repository {
+pub(super) fn pinned_repo(workspace: &Path, corpus: &Path, project: &str, pin: &str) -> Repository {
     let path = if project == "viewer" {
         workspace.to_owned()
     } else {
@@ -142,7 +142,7 @@ fn sweep(execute: bool) {
                 .expect("actual callable");
             let result = (|| -> Result<(), String> {
                 let mission = generate(&repo, &files, id, fun.symbol.start, Some(kind))?;
-                let correct = mission.attempt(mission.solution())?;
+                let correct = mission.attempt(&mission.solution())?;
                 let base = mission.baseline();
                 let bad = mission.control();
                 if base.contents != correct.contents || correct.contents == bad.contents {
@@ -227,7 +227,7 @@ fn jest_fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
     )
     .expect("manifest");
     r.write("count.js","function remaining(total, used) {\n  const difference = total - used;\n  return Math.max(0, difference);\n}\nmodule.exports = { remaining };\n").expect("function");
-    r.write("__tests__/count.cjs", "const {remaining}=require('../count');\ndescribe('inventory',()=>{\n  test('never negative',()=>{expect(remaining(3,7)).toBe(0);});\n});\ndescribe('separate',()=>{test('never negative',()=>{expect(1).toBe(1);});});\n").expect("ordinary Jest suite");
+    r.write("__tests__/count.cjs", "const {remaining}=require('../count');\ndescribe('inventory',()=>{\n  test('never negative',()=>{expect(remaining(19,2)).toBe(17);});\n});\ndescribe('separate',()=>{test('never negative',()=>{expect(1).toBe(1);});});\n").expect("ordinary Jest suite");
     r.commit(
         Identity {
             name: "Fixture",
@@ -259,7 +259,7 @@ fn selects_jest_for_project_globals_and_qualifies_the_suite() {
     );
     assert_eq!(
         mission
-            .attempt(mission.solution())
+            .attempt(&mission.solution())
             .expect("answer")
             .contents,
         mission.baseline().contents
@@ -298,7 +298,7 @@ fn finds_a_project_test_beyond_the_filename_search_window() {
     }
     r.write(
         "tests/test_stock.py",
-        "from library import remaining\ndef test_never_negative():\n    assert remaining(1, 3) == 0\n",
+        "from library import remaining\ndef test_never_negative():\n    assert remaining(19, 2) == 17\n",
     )
     .expect("related project test");
     r.commit(
@@ -336,7 +336,7 @@ fn real_jest_grading() {
     for (edit, ok, probe) in [
         (m.coverage_control().clone(), false, true),
         (m.control(), false, false),
-        (m.attempt(m.solution()).expect("answer"), true, false),
+        (m.attempt(&m.solution()).expect("answer"), true, false),
     ] {
         let v = sandbox
             .run(&snapshot, &m.test, Some(&edit))
@@ -351,7 +351,7 @@ fn real_jest_grading() {
 fn wrapper_fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
     use fogline_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
-    r.write("inventory.py", "def _remaining(count):\n    available = count - 1\n    return max(0, available)\n\ndef balance(count):\n    if count == 0:\n        return 0\n    return _remaining(count)\n").unwrap();
+    r.write("inventory.py", "def _remaining(count):\n    available = count - 1\n    floor = max(0, available)\n    whole = int(floor)\n    return whole\n\ndef balance(count):\n    if count == 0:\n        return 0\n    return _remaining(count)\n").unwrap();
     r.write("tests/test_stock.py", "from inventory import balance\n\ndef test_empty():\n    assert balance(0) == 0\n\ndef test_stocked():\n    assert balance(4) == 3\n\ndef test_decoy():\n    # balance(4) appears only in prose.\n    assert 1 == 1\n").unwrap();
     r.commit(
         Identity {
@@ -398,14 +398,21 @@ fn real_wrapper_grading() {
     for m in candidates(&repo, &files, id, 1, Some("parsons")).unwrap() {
         let m = m.unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-        let result = super::super::validate(&sandbox, &snapshot, &m, deadline).unwrap();
+        let result = super::super::validate(
+            &sandbox,
+            &snapshot,
+            &m,
+            deadline,
+            &super::super::Stop::default(),
+        )
+        .unwrap();
         let selector = m.test.selector.as_deref().unwrap();
         match selector {
             "test_empty" => assert!(result.is_err(), "the wrapper skipped the selected helper"),
             "test_stocked" => {
                 let expected_case =
                     result.expect("project test reaches the helper and rejects a wrong edit");
-                let correct = m.attempt(m.solution()).unwrap();
+                let correct = m.attempt(&m.solution()).unwrap();
                 let verdict = sandbox.run(&snapshot, &m.test, Some(&correct)).unwrap();
                 assert_eq!(verdict.passed, 1);
                 assert_eq!(verdict.case.as_deref(), Some(expected_case.as_str()));
@@ -447,11 +454,17 @@ fn real_constructor_prediction() {
     let sandbox = Sandbox::connect().unwrap();
     let snapshot = Snapshot::new(&repo, &files).unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-    let id = super::super::validate(&sandbox, &snapshot, &m, deadline)
-        .unwrap()
-        .unwrap();
+    let id = super::super::validate(
+        &sandbox,
+        &snapshot,
+        &m,
+        deadline,
+        &super::super::Stop::default(),
+    )
+    .unwrap()
+    .unwrap();
     let v = sandbox
-        .run(&snapshot, &m.test, Some(&m.attempt(m.solution()).unwrap()))
+        .run(&snapshot, &m.test, Some(&m.attempt(&m.solution()).unwrap()))
         .unwrap();
     assert_eq!(v.case.as_ref(), Some(&id));
     assert_eq!(v.passed, 1);

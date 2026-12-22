@@ -22,6 +22,9 @@ pub struct TestCase {
     pub jest_name: String,
     pub extent: Range<usize>,
     pub expectations: Vec<Expectation>,
+    /// Every value the test compares a result with, including results of
+    /// other functions.
+    pub compared: Vec<Expectation>,
     pub calls_local_caller: bool,
 }
 
@@ -191,6 +194,7 @@ pub fn test_cases(
                 jest_name,
                 extent: n.byte_range(),
                 expectations: observations::in_test(n, source, target, writes_first_path),
+                compared: observations::compared(n, source),
                 calls_local_caller: !local_callers.is_empty()
                     && walk(n, |call| {
                         callee_name(call, source)

@@ -6,7 +6,7 @@ Coding agents now write code faster than people can read it. Fogline is meant to
 
 > **Status: pre-alpha.** The repository atlas shows where there is little recorded evidence of human understanding. Open a folder or a suggested file to read its code. Choose **Practice this function** for a known test, or **Check for an exercise** to look for one. [Try an exercise](docs/specs/phase-5.md) · [Map guide](docs/ui.md) · [Evidence model](docs/evidence-model.md) · [How the engine works](docs/engine-guide.md)
 
-For practice in a coding agent, ask it to read the output of `fogline drill-skill` and tutor you on a file and line. This works from another project with the installed Fogline binary. The learner chooses every answer.
+For practice in a coding agent, ask it to read the output of `fogline drill-skill` and tutor you on a file and line. This works from another project with the installed Fogline binary. The learner writes every answer, and each function has one graded answer a day.
 
 ## v0.1 quickstart
 
@@ -27,7 +27,7 @@ Fogline scans the repository and opens its map in your default browser. Choose *
 | `fogline [PATH]` or `fogline open [PATH]` | Opens the local evidence map. Explore folders, press / to find a file or symbol, open source with per-line provenance, or play the history of agent-attributed additions. The reading guide ranks files by evidence, changes and incoming imports. Supply a local `--agent-trace FILE.json` to include its line-level records. `--no-browser` leaves the URL on stderr. `--json` also prints it on stdout. Ctrl-C stops serving. |
 | `fogline who FILE --repo DIR` | Prints the origin commit and attribution evidence for each line range. JSON is the default. Use `--format terminal` or `--format markdown` for a readable report. Reads local Git AI notes and an optional `--agent-trace FILE.json` at their recorded revisions. Includes ownership concentration, co-change and file age. |
 | `fogline export [PATH] --out <folder>` | Writes the viewer and its bundle together outside the repository. Add `--agent-trace FILE.json` to include its attribution evidence. Source text stays local by default. Add `--include-source` to include the pinned text and its per-line provenance. Serve the exported folder with any static HTTP server. |
-| `fogline drill-setup` and `fogline drill` | Build the local Docker grader, then choose a function and run a project test in the terminal or live map. Passing records the verified range for this checkout and revision. [Practice guide](docs/specs/phase-5.md) |
+| `fogline drill-setup` and `fogline drill` | Build the local Docker grader, then choose a function and run a project test in the terminal or live map. Passing records the verified range, which holds wherever the function and its test are unchanged. [Practice guide](docs/specs/phase-5.md) |
 | `fogline reviews --repo DIR` | List practiced functions due for practice. Use `--all --json` to include upcoming review dates. |
 | npm launcher | Finds the binary for the machine and runs it. It is tested, and nothing is published to npm yet. |
 | Test kit | Builds small git repositories that have the same commit ids on every machine. |
