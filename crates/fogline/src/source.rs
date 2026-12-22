@@ -71,9 +71,6 @@ impl SourceReader {
         }
         let blob = git::command()
             .current_dir(&self.repo.root)
-            // Objects can disappear after the initial inventory. Older Git
-            // versions do not honor NO_LAZY_FETCH; deny their transports too.
-            .env("GIT_ALLOW_PROTOCOL", "")
             .args(["cat-file", "blob", &entry.blob_id])
             .stderr(Stdio::null())
             .output()?;

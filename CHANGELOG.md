@@ -10,6 +10,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - A repository can no longer put its own words on Fogline's screen. The grader's reasons come from a fixed list of Fogline's sentences. Names, paths and code appear only as code, with control characters and direction marks shown as escapes, in the map, the terminal and JSON output, including `scan`, `coverage`, `reviews` and `who`.
 - A review can no longer be answered from the Evidence panel: the stored passing assertion shows the answer as `<?>`.
 - The map's private address no longer appears in the process list while the browser opens.
+- Scanning a folder that someone else prepared can no longer start a program named in that folder's git configuration. With most releases of git before 2.45, git could download an object that was missing from the repository, and the configuration chose the program that connects. Fogline now forbids git every connection. `git clone` never copies such a configuration, so the folder had to arrive another way, such as an archive.
 
 ### Fixed
 
