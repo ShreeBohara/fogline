@@ -272,7 +272,7 @@ Rules:
 - A repository can name programs for git to start, in its configuration, its attributes and its hooks. No git command of Fogline starts one, in the later phases either. Check a new command against this list:
   - A program for a connection, such as `core.sshCommand`: stopped on every call, by the rules for a partial clone above.
   - A file system monitor: `core.fsmonitor` is empty on every call.
-  - A text conversion or an external diff: `--no-textconv` and `--no-ext-diff`, on every command that shows the contents of files and has the option. `git blame` and `git grep` convert text too.
+  - A text conversion or an external diff: `--no-textconv` and `--no-ext-diff`, on every command that shows the contents of files and has the option. Without them, `git blame` converts text, and so do `git diff` and `git log` when they show a patch.
   - A program that checks signatures: `--no-show-signature` on every `git log`, and no format that asks for a signature.
   - Filters, merge drivers, hooks, an editor and a pager: git starts them only to convert, merge or write something, or for a terminal. Fogline never asks for that, and it reads git's output through a pipe.
 
