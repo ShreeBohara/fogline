@@ -299,20 +299,29 @@ fn a_complete_partial_clone_is_a_partial_clone_that_lacks_nothing() {
 }
 
 #[test]
-fn a_snapshot_notices_a_new_file_and_a_changed_one() {
+fn a_snapshot_names_what_was_added_changed_and_removed() {
     let fixture = f1::build().unwrap();
     let before = fixture.snapshot().unwrap();
     assert!(
         before.len() > 20,
         "the snapshot should see the .git folder too"
     );
-    assert!(fixture.snapshot().unwrap() == before);
+    fixture.assert_unchanged(&before);
 
-    std::fs::write(fixture.path().join("new.txt"), "new\n").unwrap();
-    assert!(fixture.snapshot().unwrap() != before);
-    std::fs::remove_file(fixture.path().join("new.txt")).unwrap();
-    assert!(fixture.snapshot().unwrap() == before);
+    let file = fixture.path().join("new.txt");
+    std::fs::write(&file, "new\n").unwrap();
+    assert_eq!(fixture.changes_since(&before).unwrap(), ["added new.txt"]);
 
-    std::fs::write(fixture.path().join("src/app.py"), "changed\n").unwrap();
-    assert!(fixture.snapshot().unwrap() != before);
+    let with_file = fixture.snapshot().unwrap();
+    std::fs::write(&file, "old\n").unwrap();
+    assert_eq!(
+        fixture.changes_since(&with_file).unwrap(),
+        ["changed new.txt"]
+    );
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(
+        fixture.changes_since(&with_file).unwrap(),
+        ["removed new.txt"]
+    );
+    fixture.assert_unchanged(&before);
 }

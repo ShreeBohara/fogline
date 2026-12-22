@@ -29,10 +29,11 @@ fn fixture() -> (Fixture, String, String) {
             "def balance(stock):\n    remaining = stock - 1\n    return max(0, remaining)\n",
         )
         .expect("write inventory implementation");
+    // A prediction never hides a whole number from -9 to 9, so expect a larger one.
     builder
         .write(
             "test_stock.py",
-            "from inventory import balance\ndef test_balance():\n    assert balance(4) == 3\n",
+            "from inventory import balance\ndef test_balance():\n    assert balance(40) == 39\n",
         )
         .expect("write stock test");
     let first = builder
@@ -137,7 +138,7 @@ fn coverage_is_private_exact_revision_data_and_confers_no_score() {
         .output()
         .unwrap();
     assert!(!denied.status.success());
-    assert_eq!(repo.snapshot().unwrap(), before);
+    repo.assert_unchanged(&before);
     repo.git(["checkout", "--quiet", "--detach", &later])
         .unwrap();
     fs::create_dir_all(family.join(&later)).unwrap();
@@ -306,7 +307,7 @@ fn quitting_a_real_exercise_saves_only_the_confirmed_edge() {
     assert_eq!(edges[0]["case"].as_str().unwrap().len(), 64);
     assert!(!state.join("proofs").exists());
     no_credit(&repo, state);
-    assert_eq!(repo.snapshot().unwrap(), before);
+    repo.assert_unchanged(&before);
     repo.git(["checkout", "--quiet", "--detach", &later])
         .unwrap();
     assert_eq!(

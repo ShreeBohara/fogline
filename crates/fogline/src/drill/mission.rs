@@ -310,7 +310,6 @@ fn git_bytes(repo: &Repository, args: &[&str]) -> Result<Vec<u8>, String> {
     use std::process::Stdio;
     let mut child = git::command()
         .current_dir(&repo.root)
-        .env("GIT_ALLOW_PROTOCOL", "")
         .args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

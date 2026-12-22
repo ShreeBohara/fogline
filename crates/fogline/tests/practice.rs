@@ -1,14 +1,15 @@
 //! The exercise flow end to end, through the command line, with a stand-in
 //! for Docker (`fogline_testkit::docker`): one graded answer per function per
-//! day, practice that follows the code into a linked worktree, exercises
-//! that survive an odd file name, and repository text that never reaches the
-//! terminal as anything but inert text.
+//! day, practice that follows the code into a linked worktree and between
+//! shallow and full clones, exercises that survive an odd file name, and
+//! repository text that never reaches the terminal as anything but inert text.
 #![cfg(unix)]
 
 use fogline_testkit::docker::FakeDocker;
 use fogline_testkit::{Fixture, Identity, RepoBuilder};
 use std::io::Write;
-use std::path::Path;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 const WHO: Identity = Identity {
@@ -82,13 +83,17 @@ fn runs(docker: &FakeDocker) -> usize {
         .count()
 }
 
-fn verified_lines(dir: &Path, state: &Path) -> u64 {
-    let report = Command::new(env!("CARGO_BIN_EXE_fogline"))
+fn who(dir: &Path, state: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_fogline"))
         .current_dir(dir)
         .env("FOGLINE_STATE_DIR", state)
         .args(["who", "stock.py"])
         .output()
-        .expect("run fogline who");
+        .expect("run fogline who")
+}
+
+fn verified_lines(dir: &Path, state: &Path) -> u64 {
+    let report = who(dir, state);
     assert!(report.status.success(), "{}", text(&report.stderr));
     serde_json::from_slice::<serde_json::Value>(&report.stdout).expect("a JSON report")
         ["verified_lines"]
@@ -305,6 +310,262 @@ fn the_right_answer_records_practice_that_the_main_checkout_sees() {
     let again = drill(&repo.path(), &docker, state.path(), &[], "'3 bolts'\n");
     assert!(!again.status.success());
     assert!(text(&again.stderr).contains("already has a graded answer today"));
+}
+
+/// Commits everything in `repo`'s work tree.
+fn commit(repo: &Fixture, message: &str) {
+    repo.git(["add", "--all"]).expect("stage");
+    repo.git([
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        message,
+    ])
+    .expect("commit");
+}
+
+/// The project of `fixture`, one commit later. A shallow clone of it does
+/// not hold the first commit, which tells Fogline what repository it is in.
+fn two_commits() -> Fixture {
+    let repo = fixture("Count the items.");
+    std::fs::write(repo.path().join("NOTES.md"), "Later work\n").expect("notes");
+    commit(&repo, "Later work");
+    repo
+}
+
+/// A clone with only the newest commit, which git shows as the first one.
+fn shallow_clone(repo: &Fixture) -> Fixture {
+    let clone = repo
+        .git_clone(&["--depth", "1", "--no-local"])
+        .expect("shallow clone");
+    assert_eq!(
+        clone
+            .git(["rev-parse", "--is-shallow-repository"])
+            .expect("git answers"),
+        "true"
+    );
+    clone
+}
+
+fn practise(repo: &Fixture, docker: &FakeDocker, state: &Path) {
+    let answered = drill(&repo.path(), docker, state, &[], "'3 bolts'\n");
+    assert!(
+        text(&answered.stdout).contains("Practice was recorded"),
+        "{}",
+        text(&answered.stderr)
+    );
+}
+
+#[test]
+fn practice_in_a_full_clone_counts_in_a_shallow_one() {
+    let full = two_commits();
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    // The shallow clone never holds the commit that was practised.
+    full.git(["checkout", "--quiet", "--detach", "HEAD~1"])
+        .expect("the first commit");
+    practise(&full, &docker, state.path());
+    full.git(["checkout", "--quiet", "main"])
+        .expect("the newest commit");
+
+    let shallow = shallow_clone(&full);
+    let before = shallow.snapshot().expect("snapshot");
+    assert!(verified_lines(&shallow.path(), state.path()) > 0);
+    shallow.assert_unchanged(&before);
+
+    // The files decide, so a changed test needs new practice here too.
+    let test = shallow.path().join("tests/test_stock.py");
+    let changed = std::fs::read_to_string(&test).expect("test") + "\n# Changed\n";
+    std::fs::write(&test, changed).expect("changed test");
+    commit(&shallow, "Change the test");
+    assert_eq!(verified_lines(&shallow.path(), state.path()), 0);
+}
+
+#[test]
+fn practice_in_a_shallow_clone_counts_in_a_full_one_and_once_it_has_its_history() {
+    let full = two_commits();
+    let shallow = shallow_clone(&full);
+    // Practised at a commit that never leaves this clone.
+    std::fs::write(shallow.path().join("DRAFT.md"), "Local work\n").expect("draft");
+    commit(&shallow, "Local work");
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    let before = shallow.snapshot().expect("snapshot");
+    practise(&shallow, &docker, state.path());
+    shallow.assert_unchanged(&before);
+    assert!(verified_lines(&full.path(), state.path()) > 0, "full clone");
+
+    // With the whole history, git finds the real first commit, and Fogline
+    // files practice in another place than before.
+    shallow
+        .git(["fetch", "--quiet", "--unshallow"])
+        .expect("the whole history");
+    std::fs::write(shallow.path().join("DRAFT.md"), "More local work\n").expect("draft");
+    commit(&shallow, "More local work");
+    assert!(
+        verified_lines(&shallow.path(), state.path()) > 0,
+        "after git fetch --unshallow"
+    );
+}
+
+#[test]
+fn a_wrong_answer_uses_the_day_in_shallow_and_full_clones_alike() {
+    let full = two_commits();
+    let shallow = shallow_clone(&full);
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let answer_wrongly = |repo: &Fixture, state: &Path| {
+        let wrong = drill(&repo.path(), &docker, state, &[], "'3 bolt'\n");
+        assert!(
+            text(&wrong.stdout).contains("so no practice was recorded"),
+            "{}",
+            text(&wrong.stderr)
+        );
+    };
+    let assert_refused = |repo: &Fixture, state: &Path, place: &str| {
+        let before = runs(&docker);
+        let again = drill(&repo.path(), &docker, state, &[], "'3 bolts'\n");
+        let message = text(&again.stderr);
+        assert!(
+            !again.status.success() && message.contains("already has a graded answer today"),
+            "{place}: {}{message}",
+            text(&again.stdout)
+        );
+        assert_eq!(runs(&docker), before, "{place}: no container runs");
+    };
+
+    let state = tempfile::tempdir().expect("state folder");
+    answer_wrongly(&full, state.path());
+    assert_refused(&shallow, state.path(), "a shallow clone");
+
+    let state = tempfile::tempdir().expect("another state folder");
+    answer_wrongly(&shallow, state.path());
+    assert_refused(&full, state.path(), "a full clone");
+    shallow
+        .git(["fetch", "--quiet", "--unshallow"])
+        .expect("the whole history");
+    assert_refused(&shallow, state.path(), "after git fetch --unshallow");
+}
+
+/// The day's answer is filed by the function alone, so that it holds in every
+/// clone. A separate repository with the same function shares it too, although
+/// the practice does not count there.
+#[test]
+fn a_copy_in_another_repository_shares_the_day_but_not_the_practice() {
+    let repo = fixture("Count the items.");
+    let copy = fixture("Count the items.");
+    // Another first commit makes it another repository.
+    copy.git(["checkout", "--quiet", "--orphan", "copy"])
+        .expect("a new history");
+    commit(&copy, "Another project");
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    practise(&repo, &docker, state.path());
+
+    // Nothing here shows that practice, so the refusal has to say where the
+    // answer may have been given.
+    assert_eq!(verified_lines(&copy.path(), state.path()), 0);
+    let again = drill(&copy.path(), &docker, state.path(), &[], "'3 bolts'\n");
+    let message = text(&again.stderr);
+    assert!(
+        !again.status.success() && message.contains("today, here or in another copy of this code."),
+        "{message}"
+    );
+}
+
+/// What `look` sees while this user may not open `path`.
+fn while_closed<T>(path: &Path, look: impl FnOnce() -> T) -> T {
+    let allow = |mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("permissions");
+    };
+    allow(0o000);
+    let seen = look();
+    // Opened again, so that the scratch folder can be deleted.
+    allow(0o700);
+    seen
+}
+
+fn only_entry(dir: &Path) -> PathBuf {
+    let mut entries = std::fs::read_dir(dir).expect("a folder");
+    let entry = entries.next().expect("one entry").expect("an entry");
+    assert!(entries.next().is_none(), "{}", dir.display());
+    entry.path()
+}
+
+/// Fogline looks for practice in the folders of every checkout. One run with
+/// `sudo` can leave a folder there that this user may not open.
+#[test]
+fn a_closed_folder_of_another_repository_does_not_hide_practice() {
+    let repo = fixture("Count the items.");
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    practise(&repo, &docker, state.path());
+
+    let other = state.path().join("proofs").join("0".repeat(64));
+    let revision = other.join("0".repeat(40));
+    std::fs::create_dir_all(&revision).expect("another repository's folder");
+    for closed in [&revision, &other] {
+        let lines = while_closed(closed, || verified_lines(&repo.path(), state.path()));
+        assert!(lines > 0, "{}", closed.display());
+    }
+}
+
+/// The same for a single record or revision, beside practice that counts.
+#[test]
+fn a_closed_record_hides_only_itself() {
+    let full = two_commits();
+    let shallow = shallow_clone(&full);
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    practise(&shallow, &docker, state.path());
+    // What the full clone shows: practised lines, and tests seen to work.
+    let shown = || {
+        let report = Command::new(env!("CARGO_BIN_EXE_fogline"))
+            .args(["coverage", "--json", "--repo"])
+            .arg(full.path())
+            .env("FOGLINE_STATE_DIR", state.path())
+            .output()
+            .expect("run fogline coverage");
+        let report: serde_json::Value =
+            serde_json::from_slice(&report.stdout).expect("a JSON report");
+        let tests = report["edges"].as_array().map_or(0, Vec::len);
+        (verified_lines(&full.path(), state.path()), tests)
+    };
+    let all = shown();
+    assert!(all.0 > 0 && all.1 > 0, "{all:?}");
+
+    // The shallow clone wrote each family into one folder, for one revision.
+    for family in ["proofs", "coverage"] {
+        let folder = only_entry(&state.path().join(family));
+        let record = only_entry(&folder).join("closed.json");
+        std::fs::write(&record, "not a record").expect("a record");
+        let revision = folder.join("0".repeat(40));
+        std::fs::create_dir(&revision).expect("another revision");
+        for closed in [&record, &revision] {
+            assert_eq!(while_closed(closed, shown), all, "{}", closed.display());
+        }
+    }
+}
+
+/// In the checkout's own folder it must not vanish without a word.
+#[test]
+fn a_closed_record_of_this_checkout_is_reported() {
+    let repo = fixture("Count the items.");
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    practise(&repo, &docker, state.path());
+    let revision = only_entry(&only_entry(&state.path().join("proofs")));
+    let record = only_entry(&revision);
+    let told = while_closed(&record, || {
+        // Root can open everything.
+        std::fs::File::open(&record).is_ok()
+            || text(&who(&repo.path(), state.path()).stderr)
+                .contains("could not read local exercise receipts")
+    });
+    assert!(told);
 }
 
 #[test]

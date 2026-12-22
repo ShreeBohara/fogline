@@ -213,6 +213,18 @@ pub fn read_for_path(repo: &Repository, jobs: usize, path: &[u8]) -> Result<Hist
     }
 }
 
+/// How many parents a commit's own object names. In a shallow clone git
+/// shows the oldest commits it holds as if they had none.
+pub fn recorded_parents(repo: &Repository, commit: &str) -> Result<usize, git::Error> {
+    let args = ["cat-file", "commit", commit];
+    let raw = git::succeeded(&args, git::output_in(&repo.root, &args)?)?.stdout;
+    Ok(raw
+        .split(|&b| b == b'\n')
+        .take_while(|line| !line.is_empty())
+        .filter(|line| line.starts_with(b"parent "))
+        .count())
+}
+
 fn read_selected(
     repo: &Repository,
     jobs: usize,
@@ -253,13 +265,7 @@ fn read_selected(
     // distinguishes these from genuine roots reachable on another branch.
     if repo.shallow {
         for root in commits.iter_mut().filter(|commit| commit.parents == 0) {
-            let args = ["cat-file", "commit", &root.id];
-            let raw = git::succeeded(&args, git::output_in(&repo.root, &args)?)?.stdout;
-            root.parents = raw
-                .split(|&b| b == b'\n')
-                .take_while(|line| !line.is_empty())
-                .filter(|line| line.starts_with(b"parent "))
-                .count();
+            root.parents = recorded_parents(repo, &root.id)?;
             root.shallow_boundary = root.parents > 0;
         }
     }

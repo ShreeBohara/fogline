@@ -71,9 +71,6 @@ impl SourceReader {
         }
         let blob = git::command()
             .current_dir(&self.repo.root)
-            // Objects can disappear after the initial inventory. Older Git
-            // versions do not honor NO_LAZY_FETCH; deny their transports too.
-            .env("GIT_ALLOW_PROTOCOL", "")
             .args(["cat-file", "blob", &entry.blob_id])
             .stderr(Stdio::null())
             .output()?;
@@ -308,7 +305,7 @@ mod tests {
         let full = export.path().join("source");
         crate::out::write_export(&full, &bundle, b"{}", b"{}", Some(&reader), 2).unwrap();
         assert_eq!(fs::read(full.join("bundle/source/0.json")).unwrap(), bytes);
-        assert_eq!(f.snapshot().unwrap(), baseline);
+        f.assert_unchanged(&baseline);
     }
 
     #[test]

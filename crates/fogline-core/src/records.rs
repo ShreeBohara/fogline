@@ -165,11 +165,7 @@ pub fn read_note(
 
 fn offline_git(repo: &Repository) -> Command {
     let mut command = git::command();
-    command
-        // Also blocks network transports on old Git without NO_LAZY_FETCH.
-        .env("GIT_ALLOW_PROTOCOL", "")
-        .current_dir(&repo.root)
-        .stderr(Stdio::null());
+    command.current_dir(&repo.root).stderr(Stdio::null());
     command
 }
 

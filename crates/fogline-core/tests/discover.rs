@@ -43,6 +43,22 @@ fn notices_a_partial_clone() {
     }
 }
 
+/// Git treats a remote as the source of missing objects when either of these
+/// settings is there, without the ones that `git clone --filter` adds. The
+/// second has no remote's name in it, and git accepts that too.
+#[test]
+fn notices_a_partial_clone_by_one_setting_alone() {
+    for (setting, value) in [
+        ("remote.origin.partialclonefilter", "blob:none"),
+        ("remote.promisor", "true"),
+    ] {
+        let fixture = f1::build().unwrap();
+        fixture.git(["config", setting, value]).unwrap();
+        let found = repo::discover(&fixture.path()).unwrap();
+        assert!(found.partial_clone, "{setting}");
+    }
+}
+
 #[test]
 fn a_folder_inside_the_work_tree_resolves_to_the_top() {
     let fixture = f1::build().unwrap();

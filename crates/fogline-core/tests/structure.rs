@@ -249,7 +249,7 @@ fn pinned_symbols_and_local_imports_across_grammars() {
             Some(&entry)
         );
     }
-    assert_eq!(fixture.snapshot().unwrap(), before);
+    fixture.assert_unchanged(&before);
 }
 
 #[test]

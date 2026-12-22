@@ -179,7 +179,7 @@ fn a_shallow_boundary_gets_the_lines_with_no_earlier_visible_parent() {
         files.lines()
     );
     assert!(out.lines.iter().flatten().all(|index| *index == 0));
-    assert!(fixture.snapshot().unwrap() == before);
+    fixture.assert_unchanged(&before);
 }
 
 #[test]

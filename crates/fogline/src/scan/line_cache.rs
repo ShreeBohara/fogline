@@ -280,7 +280,7 @@ mod tests {
         assert!(cache.load(&files).is_none());
         cache.save(&repo, &counts).unwrap();
         assert_eq!(cache.load(&files).unwrap(), counts);
-        assert!(fixture.snapshot().unwrap() == before);
+        fixture.assert_unchanged(&before);
 
         let mut copy = fs::read(&cache.path).unwrap();
         assert_eq!(&copy[64..], counts);

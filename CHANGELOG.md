@@ -10,13 +10,17 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - A repository can no longer put its own words on Fogline's screen. The grader's reasons come from a fixed list of Fogline's sentences. Names, paths and code appear only as code, with control characters and direction marks shown as escapes, in the map, the terminal and JSON output, including `scan`, `coverage`, `reviews` and `who`.
 - A review can no longer be answered from the Evidence panel: the stored passing assertion shows the answer as `<?>`.
 - The map's private address no longer appears in the process list while the browser opens.
+- Scanning a folder that someone else prepared can no longer start a program named in that folder's git configuration. With most releases of git before 2.45, git could download an object that was missing from the repository, and the configuration chose the program that connects. Fogline now forbids git every connection. `git clone` never copies such a configuration, so the folder had to arrive another way, such as an archive.
+- Scanning a folder can no longer start a file named `git` that lies in it. Fogline runs git inside the scanned folder, so an entry of the `PATH` that is not a full path led there: `.`, an empty one, or the `./node_modules/.bin` that `pnpm exec` adds. A plain clone was enough. Fogline now leaves such entries out. A full path into the folder still counts, and `npx` adds one when it is started inside the repository. For a repository you do not trust, start Fogline from a folder outside it and pass the path.
 
 ### Fixed
 
 - Practice survives squash merges, amended commits, linked worktrees and other clones. It belongs to the repository, identified by its first commit, and counts wherever the function and its test are unchanged. Amending that first commit gives the repository a new identity, and earlier practice no longer counts.
+- Practice carries between shallow and full clones, and `git fetch --unshallow` keeps it. A function's one graded answer a day holds in both. Practice recorded before 2026-12-19 counts from every folder it was recorded in, deleted worktrees included. A shallow clone cannot tell which repository it is, and older records do not say, so the unchanged files decide alone. Such practice therefore also counts in an unrelated repository with the same two files, and any repository with the same function at the same path shares the day's answer. The refusal says so.
 - One tracked file that cannot be written into the grader, such as `docs/a\b.txt`, a name longer than 255 bytes or a symbolic link, no longer turns off every exercise. That file is left out.
-- Closing an exercise in the map stops its test, so the next exercise can start at once. Stopping the terminal exercise with Ctrl-C before its verdict no longer uses up the day's answer.
+- Closing an exercise in the map stops its test and removes its container, also when Docker is still creating it, so the next exercise can start at once. If Docker hangs, the next exercise says to check Docker. A verdict the test gave just before still counts. Stopping the terminal exercise with Ctrl-C before its verdict no longer uses up the day's answer.
 - On Linux the map always says to open its address by hand if no browser window appears: a Snap or Flatpak browser may not be able to read the page the opener hands it.
+- Scrolling into a folder no longer leaves the map stretched, with the pointer naming and opening a different file from the one drawn under it.
 
 - Unsigned edits no longer count as evidence that a person understands a file. The Rust file report and the viewer use the same model and report recorded evidence at the pinned revision.
 
