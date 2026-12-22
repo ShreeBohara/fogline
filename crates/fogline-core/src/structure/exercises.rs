@@ -170,6 +170,207 @@ pub fn callables(file: &FileEntry, source: &str) -> Vec<Callable> {
     result
 }
 
+/// One statement of a block.
+pub struct Step {
+    pub range: Range<usize>,
+    pub link: Link,
+}
+
+/// What ties a statement to the next one in its block, the weakest first.
+/// This is a hint for choosing statements, not a proof: only a run of the
+/// project's test shows that their order matters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Link {
+    /// The next one mentions nothing that this one sets or changes.
+    None,
+    /// The next one mentions something that this one changes, as in
+    /// `rows.append(row)`. Two such changes can often trade places.
+    Changes,
+    /// The next one mentions a name that this one gives a value, as in
+    /// `rows = []`. Moved up, it would run without that value.
+    Sets,
+}
+
+/// The blocks of statements in one function: its body, then the blocks inside
+/// its branches, loops and callbacks. A function declared inside it is an
+/// exercise of its own, so its blocks are left out. Links are looked up only
+/// between statements of up to `longest` bytes, which bounds the work on
+/// deeply nested input.
+pub fn blocks(
+    file: &FileEntry,
+    source: &str,
+    function: &Range<usize>,
+    longest: usize,
+) -> Vec<Vec<Step>> {
+    let mut blocks = Vec::new();
+    // Where the last function declared inside this one ends. A function is
+    // visited before everything in it.
+    let mut inner_end = function.start;
+    visit(file, source, |node| {
+        let range = node.byte_range();
+        if range.start < inner_end || range.end > function.end {
+            return;
+        }
+        if range != *function
+            && symbol(node, source).is_some_and(|s| matches!(s.kind, "function" | "method"))
+        {
+            inner_end = range.end;
+            return;
+        }
+        if !matches!(node.kind(), "block" | "statement_block") {
+            return;
+        }
+        let statements: Vec<Node<'_>> = node
+            .named_children(&mut node.walk())
+            .filter(|statement| !statement.is_extra())
+            .collect();
+        let link = |i: usize| {
+            let (this, Some(next)) = (statements[i], statements.get(i + 1)) else {
+                return Link::None;
+            };
+            if this.byte_range().len() > longest || next.byte_range().len() > longest {
+                return Link::None;
+            }
+            names_set(this, source)
+                .into_iter()
+                .filter(|(name, _)| mentions(text(*next, source), name))
+                .map(|(_, link)| link)
+                .max()
+                .unwrap_or(Link::None)
+        };
+        blocks.push(
+            statements
+                .iter()
+                .enumerate()
+                .map(|(i, statement)| Step {
+                    range: statement.byte_range(),
+                    link: link(i),
+                })
+                .collect(),
+        );
+    });
+    blocks
+}
+
+/// The names a statement gives a value, in its assignments, imports and
+/// definitions, and those whose value it changes: with `+=`, through
+/// `row[key] = value`, or by calling a method only for its effect. JavaScript
+/// runs a function declaration before the statements around it, wherever it
+/// stands, so that sets nothing the next statement has to wait for.
+fn names_set<'a>(statement: Node<'_>, source: &'a str) -> Vec<(&'a str, Link)> {
+    let mut names = Vec::new();
+    // Functions handed to a call, as in `rows.forEach((row) => …)`, most
+    // likely run at once. Any other is only defined here, and what is inside
+    // it runs later, if at all.
+    let mut handed_over = Vec::new();
+    let mut later_end = 0;
+    walk(statement, |node| {
+        if node.start_byte() < later_end {
+            return false;
+        }
+        match node.kind() {
+            "arguments" => {
+                handed_over.extend(node.named_children(&mut node.walk()).map(|a| a.id()));
+            }
+            "function_definition"
+            | "class_definition"
+            | "function_declaration"
+            | "generator_function_declaration"
+            | "method_definition"
+            | "arrow_function"
+            | "function_expression"
+            | "generator_function"
+                if !handed_over.contains(&node.id()) =>
+            {
+                later_end = node.end_byte();
+            }
+            _ => {}
+        }
+        let targets: Vec<Node<'_>> = match node.kind() {
+            "assignment"
+            | "augmented_assignment"
+            | "for_statement"
+            | "assignment_expression"
+            | "augmented_assignment_expression"
+            | "for_in_statement" => node.child_by_field_name("left").into_iter().collect(),
+            "variable_declarator"
+            | "named_expression"
+            | "function_definition"
+            | "class_definition"
+            | "class_declaration"
+            | "import_statement"
+            | "import_from_statement" => node
+                .children_by_field_name("name", &mut node.walk())
+                .collect(),
+            "lexical_declaration" if node != statement => node
+                .named_children(&mut node.walk())
+                .filter_map(|declared| declared.child_by_field_name("name"))
+                .collect(),
+            "as_pattern" => node.child_by_field_name("alias").into_iter().collect(),
+            "update_expression" => node.child_by_field_name("argument").into_iter().collect(),
+            "expression_statement" => node
+                .named_child(0)
+                .and_then(|call| call.child_by_field_name("function"))
+                .and_then(|method| method.child_by_field_name("object"))
+                .into_iter()
+                .collect(),
+            _ => return false,
+        };
+        let link = match node.kind() {
+            // Only the statement itself uses these: the variable of a loop or
+            // a `with`, and a `let` inside a branch. If the next statement
+            // has the same name, it gives it a value of its own.
+            "for_statement" | "for_in_statement" | "as_pattern" | "lexical_declaration" => {
+                Link::None
+            }
+            "augmented_assignment"
+            | "augmented_assignment_expression"
+            | "update_expression"
+            | "expression_statement" => Link::Changes,
+            _ => Link::Sets,
+        };
+        let mut targets: Vec<_> = targets.into_iter().map(|target| (target, link)).collect();
+        while let Some((target, link)) = targets.pop() {
+            match target.kind() {
+                "identifier"
+                | "shorthand_property_identifier_pattern"
+                | "attribute"
+                | "member_expression" => names.push((text(target, source), link)),
+                // `row[key] = value` changes `row`.
+                "subscript" | "subscript_expression" => {
+                    targets.extend(target.named_child(0).map(|row| (row, Link::Changes)));
+                }
+                _ => targets.extend(
+                    target
+                        .named_children(&mut target.walk())
+                        .map(|part| (part, link)),
+                ),
+            }
+        }
+        false
+    });
+    let own: Vec<_> = names
+        .iter()
+        .filter(|(_, link)| *link == Link::None)
+        .map(|(name, _)| *name)
+        .collect();
+    names.retain(|(name, _)| !own.contains(name));
+    names
+}
+
+/// Whether the code contains this name as a whole word, and not as a property
+/// of something else.
+fn mentions(code: &str, name: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+    !name.is_empty()
+        && code.match_indices(name).any(|(at, _)| {
+            let before = &code[..at];
+            !before.ends_with(part)
+                && (!before.ends_with('.') || before.ends_with("..."))
+                && !code[at + name.len()..].starts_with(part)
+        })
+}
+
 pub fn test_cases(
     file: &FileEntry,
     source: &str,
@@ -288,6 +489,180 @@ mod tests {
         assert_eq!(
             constructors,
             [Some("Invoice".into()), Some("Credit".into()), None]
+        );
+    }
+
+    #[test]
+    fn a_link_says_how_a_statement_leads_to_the_next() {
+        use Link::{Changes, None, Sets};
+        let first_link = |language, path: &str, text: &str| {
+            let file = input(language, path, text);
+            let function = callables(&file, text).swap_remove(0).declaration;
+            let body = blocks(&file, text, &function, 1400).swap_remove(0);
+            assert_eq!(body.len(), 2, "{text}");
+            assert_eq!(body[1].link, None, "nothing follows the last statement");
+            body[0].link
+        };
+        for (first, second, link) in [
+            ("row = read()", "return row", Sets),
+            ("row: Row = read()", "return row", Sets),
+            ("row = read()", "return rows", None),
+            ("row = read()", "return other.row", None),
+            ("a, (b, *c) = read()", "return c", Sets),
+            ("total += 1", "return total", Changes),
+            ("rows[key] = 1", "return rows", Changes),
+            ("rows[key] = 1", "return key", None),
+            ("self.total = 1", "return self.total", Sets),
+            ("self.total = 1", "return self.count", None),
+            ("rows.append(1)", "return rows", Changes),
+            ("print(rows)", "return rows", None),
+            ("if ready:\n        row = 1", "return row", Sets),
+            (
+                "for row in read():\n        rows.add(row)",
+                "return rows",
+                Changes,
+            ),
+            // One name it gives a value outweighs another that it changes.
+            (
+                "if ready:\n        rows.add(1)\n        row = 1",
+                "return rows, row",
+                Sets,
+            ),
+            // Each of these has its own `row`, so they can trade places.
+            (
+                "for row in rows:\n        row.save()",
+                "for row in others:\n        row.save()",
+                None,
+            ),
+            (
+                "with rows.next() as row:\n        print(row)",
+                "with others.next() as row:\n        print(row)",
+                None,
+            ),
+            (
+                "with open(path) as f:\n        text = f.read()",
+                "return text",
+                Sets,
+            ),
+            ("from json import loads as parse", "return parse(row)", Sets),
+            ("import json", "return json.loads(row)", Sets),
+            ("if (row := read()):\n        pass", "return row", Sets),
+            ("def load():\n        pass", "return load()", Sets),
+            ("def load():\n        row = 1", "return row", None),
+            ("class Row:\n        size = 1", "return Row()", Sets),
+            ("class Row:\n        size = 1", "return size", None),
+        ] {
+            let text = format!("def f():\n    {first}\n    {second}\n");
+            let found = first_link("Python", "a.py", &text);
+            assert_eq!(found, link, "{first} / {second}");
+        }
+        for (first, second, link) in [
+            ("const row: Row = read();", "return row;", Sets),
+            ("const row = read();", "return [...row];", Sets),
+            ("const row = read();", "return $row;", None),
+            ("const row = read();", "return { row };", Sets),
+            ("const { a, b: [c], ...rest } = read();", "return c;", Sets),
+            (
+                "const { a, b: [c], ...rest } = read();",
+                "return rest;",
+                Sets,
+            ),
+            ("let i = 0, j = 1;", "return j;", Sets),
+            ("i++;", "return i;", Changes),
+            ("this.total = 1;", "return this.total;", Sets),
+            ("rows[key] ??= 1;", "return rows;", Changes),
+            (
+                "for (const row of read()) out.push(row);",
+                "return out;",
+                Changes,
+            ),
+            ("const load = () => 1;", "return load();", Sets),
+            // JavaScript runs this declaration first, wherever it stands.
+            ("function load() {}", "return load();", None),
+            // Each loop and each branch has its own `i` or `row`.
+            (
+                "for (let i = 0; i < 2; i++) go(i);",
+                "for (let i = 0; i < 9; i++) stop(i);",
+                None,
+            ),
+            (
+                "for (const row of rows) row.save();",
+                "for (const row of others) row.save();",
+                None,
+            ),
+            (
+                "if (a) { const row = read(); log(row); }",
+                "if (b) { const row = read(); log(row); }",
+                None,
+            ),
+            ("if (a) { row = read(); }", "return row;", Sets),
+            // A callback runs with the call it is handed to, but a function
+            // that is only defined here runs later.
+            (
+                "rows.forEach((row) => { total += row; });",
+                "return total;",
+                Changes,
+            ),
+            ("const reset = () => { total = 0; };", "return total;", None),
+            ("function reset() { total = 0; }", "return total;", None),
+            ("console.log(row);", "return row;", None),
+        ] {
+            let text = format!("function f() {{\n  {first}\n  {second}\n}}\n");
+            let found = first_link("TypeScript", "a.ts", &text);
+            assert_eq!(found, link, "{first} / {second}");
+        }
+    }
+
+    #[test]
+    fn blocks_are_those_of_one_function_outermost_first() {
+        let found = |file: &FileEntry, text: &str, name: &str, longest| -> Vec<Vec<String>> {
+            let function = callables(file, text)
+                .into_iter()
+                .find(|f| f.symbol.name == name)
+                .expect("the function");
+            blocks(file, text, &function.declaration, longest)
+                .iter()
+                .map(|block| {
+                    let show = |s: &Step| format!("{:?}: {}", s.link, &text[s.range.clone()]);
+                    block.iter().map(show).collect()
+                })
+                .collect()
+        };
+        let text = "def other():\n    a = 1\n\ndef f(rows):\n    out = []\n    for row in rows:\n        # why\n        row = row + 1\n        out.append(row)\n    return out\n";
+        let file = input("Python", "a.py", text);
+        assert_eq!(
+            found(&file, text, "f", 1400),
+            [
+                vec![
+                    "Sets: out = []",
+                    "Changes: for row in rows:\n        # why\n        row = row + 1\n        out.append(row)",
+                    "None: return out",
+                ],
+                vec!["Sets: row = row + 1", "None: out.append(row)"],
+            ]
+        );
+        // Longer statements are listed but not searched for names.
+        let short = found(&file, text, "f", 7);
+        assert!(short.iter().flatten().all(|step| step.starts_with("None")));
+
+        // A named function is an exercise of its own, wherever it stands. Its
+        // statements would otherwise be asked, and graded, twice in one day.
+        let text = "def f(rows):\n    def g(row):\n        n = row + 1\n        return n\n    if rows:\n        kept = g(rows)\n        return kept\n";
+        let file = input("Python", "a.py", text);
+        assert_eq!(
+            found(&file, text, "f", 1400)[1..],
+            [vec!["Sets: kept = g(rows)", "None: return kept"]]
+        );
+        assert_eq!(
+            found(&file, text, "g", 1400),
+            [vec!["Sets: n = row + 1", "None: return n"]]
+        );
+        // One without a name can only be practised as part of the whole.
+        let text = "const f = (rows) => {\n  const g = (row) => {\n    return row;\n  };\n  return rows.map((row) => {\n    const n = g(row);\n    return n;\n  });\n};\n";
+        let file = input("TypeScript", "a.ts", text);
+        assert_eq!(
+            found(&file, text, "f", 1400)[1..],
+            [vec!["Sets: const n = g(row);", "None: return n;"]]
         );
     }
 

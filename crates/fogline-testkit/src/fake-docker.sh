@@ -4,8 +4,9 @@
 # answer Fogline streams to it. `fogline_testkit::docker` installs it as
 # `docker` in a folder of its own, beside these files:
 #
-#   pass   Text the edited file must contain for the test to pass. The
-#          pinned tree holds it once, so a passing answer adds a second copy.
+#   pass   Text the edited file must contain for the test to pass, on one line
+#          or several. The pinned tree holds it once, so a passing answer adds
+#          a second copy.
 #   slow   While this file exists, every run waits until it is killed.
 #   say    While this file exists, every run reports no verdict, with this
 #          file's contents as its reason: what a hostile test could forge.
@@ -13,6 +14,8 @@
 #   calls  Written here: one line for each container run and removal.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+# grep looks at one line at a time, so line breaks become another character.
+one_line() { LC_ALL=C tr '\n' '\036' < "$1"; }
 case_id=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 if [ "${1:-}" = "--host" ]; then
   shift 2
@@ -59,7 +62,7 @@ run)
   elif grep -aq FOGLINE_COVERAGE_PROBE "$input"; then
     printf '{"outcome":"failed","passed":0,"failed":1,"probe":true,"case":"%s"}\n' "$case_id"
     exit 0
-  elif [ "$(grep -aoF -- "$(cat "$here/pass")" "$input" | wc -l)" -ge 2 ]; then
+  elif [ "$(one_line "$input" | LC_ALL=C grep -aoF -- "$(one_line "$here/pass")" | wc -l)" -ge 2 ]; then
     outcome=passed
   else
     outcome=failed

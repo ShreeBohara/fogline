@@ -21,7 +21,7 @@ pub struct FakeDocker {
 
 impl FakeDocker {
     /// Installs the stand-in. An answer passes when the edited file contains
-    /// `pass`.
+    /// `pass`, which may span lines.
     pub fn new(pass: &str) -> io::Result<Self> {
         let dir = tempfile::tempdir()?;
         let program = dir.path().join("docker");

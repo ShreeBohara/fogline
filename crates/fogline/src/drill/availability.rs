@@ -1,7 +1,9 @@
 //! Equal-size repository-stratified sample, independent of the exercise catalog.
+use super::super::super::Stop;
 use super::*;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::cell::OnceCell;
 use std::time::{Duration, Instant};
 
 #[derive(Default, Serialize)]
@@ -99,30 +101,29 @@ fn sample(project: &str, repo: &Repository, files: &Files, skip: usize) -> Vec<(
 }
 
 fn distinguish(
-    sandbox: &Sandbox,
-    snapshot: &Snapshot,
+    checks: &mut Preflight<'_>,
     m: &Mission,
     row: &mut Row,
-    deadline: Instant,
     run_deadline: Instant,
 ) -> Result<(), String> {
-    let baseline = sandbox.run_before(snapshot, &m.test, None, deadline)?;
+    let baseline = checks.run(&m.test, None)?;
     if baseline.passed != 1 || baseline.case.is_none() || baseline.outcome != "passed" {
         return Err(format!("baseline {:?}", baseline));
     }
     row.baseline = true;
-    let probe = sandbox.run_before(snapshot, &m.test, Some(m.coverage_control()), deadline)?;
+    let probe = checks.run(&m.test, Some(m.coverage_control()))?;
     if !probe.confirms_target(&baseline) {
         return Err(format!("reachability {:?}", probe));
     }
     row.reached = true;
     // As the map does: every wrong answer it can name has to fail.
     for wrong in m.controls() {
-        let check = sandbox.run_before(snapshot, &m.test, Some(&wrong), deadline)?;
+        let check = checks.run(&m.test, Some(&wrong))?;
         if check.outcome != "failed" || check.failed != 1 || check.case != baseline.case {
             return Err(format!("wrong-control {:?}", check));
         }
     }
+    let (sandbox, snapshot) = (checks.sandbox, checks.snapshot);
     let wrong = m.control();
     row.issued = true;
     row.issued_kind = Some(m.prompt.kind.clone());
@@ -235,16 +236,18 @@ fn sample_round(skip: usize, sandbox: Option<&Sandbox>, run_deadline: Instant) -
         }
         let repo = pinned_repo(&workspace, &corpus, project, pin);
         let files = fogline_core::files::list(&repo).expect("files");
-        let mut snapshot = None;
+        let snapshot = OnceCell::new();
         for (id, mut row) in sample(project, &repo, &files, skip) {
             if Instant::now() >= run_deadline {
                 break 'projects;
             }
             if row.supported {
-                let deadline = run_deadline.min(Instant::now() + Duration::from_secs(90));
+                let deadline = run_deadline.min(Instant::now() + PREPARATION);
+                let stop = Stop::default();
                 match candidates(&repo, &files, id, row.start, None) {
                     Err(e) => row.notes.push(e),
                     Ok(candidates) => {
+                        let mut checks = None;
                         for candidate in candidates {
                             if Instant::now() >= deadline {
                                 row.notes.push("candidate deadline".into());
@@ -269,24 +272,22 @@ fn sample_round(skip: usize, sandbox: Option<&Sandbox>, run_deadline: Instant) -
                             row.generated = true;
                             row.tests.push(m.test.clone());
                             let Some(sandbox) = sandbox else { continue };
-                            if snapshot.is_none() {
+                            if snapshot.get().is_none() {
                                 match Snapshot::new(&repo, &files) {
-                                    Ok(new) => snapshot = Some(new),
+                                    Ok(new) => drop(snapshot.set(new)),
                                     Err(e) => {
                                         row.notes.push(e);
                                         break;
                                     }
                                 }
                             }
-                            let snapshot = snapshot.as_ref().expect("initialized snapshot");
-                            match distinguish(
-                                sandbox,
-                                snapshot,
-                                &m,
-                                &mut row,
-                                deadline,
-                                run_deadline,
-                            ) {
+                            // One set of checks for all candidates, as in the
+                            // map, so they share what the grader has said.
+                            let checks = checks.get_or_insert_with(|| {
+                                let snapshot = snapshot.get().expect("initialized snapshot");
+                                Preflight::new(sandbox, snapshot, deadline, &stop)
+                            });
+                            match distinguish(checks, &m, &mut row, run_deadline) {
                                 Ok(()) => break,
                                 Err(e) => {
                                     row.notes.push(e);

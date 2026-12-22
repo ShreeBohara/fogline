@@ -1,6 +1,6 @@
 # Offline exercise validation
 
-> These results describe the exercise rules of 2026-12-03: two-choice predictions, rotated statements and unlimited retries. On 2026-12-19 the rules changed so that guessing cannot pass, and fewer functions qualify. [The 74 functions these runs issued an exercise for, replayed under the new rules](../../2026-12-19/practice/README.md) The benchmark at later revisions applies the new rules, so these numbers reproduce only at a revision from before 2026-12-19.
+> These results describe the exercise rules of 2026-12-03: two-choice predictions, rotated statements and unlimited retries. On 2026-12-19 the rules changed to make guessing much harder, and fewer functions qualify. [The 74 functions these runs issued an exercise for, replayed under the new rules](../../2026-12-19/practice/README.md) The benchmark at later revisions applies the new rules, so these numbers reproduce only at a revision from before 2026-12-19.
 
 The benchmark names each function and exercise type before discovery. It keeps every case in the denominator, including generation errors, unavailable dependency profiles and controls that pass unexpectedly. The source files and expected assertions come from the selected Git revision. No target tests run on the host.
 

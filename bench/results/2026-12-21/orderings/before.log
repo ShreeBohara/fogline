@@ -1,0 +1,90 @@
+
+running 1 test
+test drill::mission::guessing::guessing_on_the_reviewed_sample has been running for over 60 seconds
+codegraph src/db/queries.ts:4138 parsons after 5.9 s: No run of four distinct statements can be reordered here.
+codegraph src/project-config.ts:413 parsons after 0.7 s: No short sequence of complete statements can be reordered here.
+codebaseqa apps/api/src/core/github/repo_manager.py:75 parsons after 46.4 s: offered, graded by Some("test_parse_github_url_rejects_missing_owner_repo")
+codegraph src/resolution/frameworks/component-folder.ts:17 parsons after 32.3 s: The test could not distinguish a wrong answer for this function.
+codegraph src/mcp/engine.ts:541 parsons after 95.8 s: The test could not distinguish a wrong answer for this function.
+codegraph src/resolution/frameworks/sveltekit-router.ts:116 parsons after 11.4 s: No run of four distinct statements can be reordered here.
+codegraph src/resolution/frameworks/angular-router.ts:807 parsons after 112.7 s: This test did not demonstrate that it exercises the selected function.
+codegraph ui/src/lib/screens-model.ts:762 parsons after 40.4 s: The test could not distinguish a wrong answer for this function.
+codegraph ui/src/lib/steps-model.ts:196 parsons after 8.4 s: No short sequence of complete statements can be reordered here.
+django django/core/mail/backends/dummy.py:9 parsons after 1.2 s: No short sequence of complete statements can be reordered here.
+django django/contrib/contenttypes/models.py:35 parsons after 1.2 s: No run of four distinct statements can be reordered here.
+django django/db/backends/base/client.py:26 parsons after 0.5 s: No run of four distinct statements can be reordered here.
+django django/db/models/expressions.py:503 parsons after 5.7 s: No run of four distinct statements can be reordered here.
+django django/contrib/admin/widgets.py:337 parsons after 39.0 s: The test could not distinguish a wrong answer for this function.
+django django/forms/fields.py:1389 parsons after 0.9 s: No run of four distinct statements can be reordered here.
+django django/core/management/commands/shell.py:165 parsons after 37.8 s: The test could not distinguish a wrong answer for this function.
+django django/forms/formsets.py:148 parsons after 5.6 s: No run of four distinct statements can be reordered here.
+django django/middleware/csrf.py:223 parsons after 6.1 s: No run of four distinct statements can be reordered here.
+django django/middleware/csrf.py:351 parsons after 4.3 s: No run of four distinct statements can be reordered here.
+django django/template/context.py:62 parsons after 0.6 s: No run of four distinct statements can be reordered here.
+django django/db/models/query.py:726 parsons after 41.7 s: The test could not distinguish a wrong answer for this function.
+django django/utils/autoreload.py:403 parsons after 0.7 s: No run of four distinct statements can be reordered here.
+django django/utils/dateformat.py:40 parsons after 0.2 s: No run of four distinct statements can be reordered here.
+django django/utils/formats.py:218 parsons after 0.8 s: No run of four distinct statements can be reordered here.
+django django/template/defaulttags.py:1621 parsons after 1.4 s: No run of four distinct statements can be reordered here.
+graphify graphify/analyze.py:736 parsons after 0.7 s: No run of four distinct statements can be reordered here.
+graphify graphify/build.py:1413 parsons after 1.9 s: No run of four distinct statements can be reordered here.
+django django/views/debug.py:94 parsons after 3.7 s: No run of four distinct statements can be reordered here.
+django django/utils/translation/trans_real.py:419 parsons after 64.1 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:711 parsons after 47.7 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:566 parsons after 62.4 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/cluster.py:563 parsons after 0.4 s: No run of four distinct statements can be reordered here.
+graphify graphify/callflow_html.py:1068 parsons after 43.8 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:1359 parsons after 47.2 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/detect.py:1454 parsons after 70.5 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/export.py:847 parsons after 2.1 s: No run of four distinct statements can be reordered here.
+graphify graphify/export.py:696 parsons after 46.6 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/export.py:825 parsons after 43.9 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/file_slice.py:190 parsons after 31.4 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/llm.py:70 parsons after 0.4 s: No run of four distinct statements can be reordered here.
+graphify graphify/llm.py:483 parsons after 0.7 s: No run of four distinct statements can be reordered here.
+graphify graphify/install.py:1397 parsons after 26.5 s: The selector did not identify one executed project test.
+graphify graphify/llm.py:671 parsons after 4.4 s: No run of four distinct statements can be reordered here.
+graphify graphify/extractors/zig.py:20 parsons after 71.1 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/llm.py:1633 parsons after 48.7 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/llm.py:2436 parsons after 60.2 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/reflect.py:240 parsons after 72.6 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/ruby_resolution.py:77 parsons after 91.7 s: This test did not demonstrate that it exercises the selected function.
+graphify graphify/serve.py:1034 parsons after 3.8 s: No run of four distinct statements can be reordered here.
+graphify graphify/serve.py:2582 parsons after 6.9 s: No run of four distinct statements can be reordered here.
+graphify graphify/serve.py:2844 parsons after 3.3 s: No run of four distinct statements can be reordered here.
+graphify graphify/serve.py:608 parsons after 91.3 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/Search.tsx:30 parsons after 16.8 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/watch.py:2043 parsons after 7.7 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/bundle/data.ts:96 parsons after 0.7 s: No run of four distinct statements can be reordered here.
+graphify graphify/serve.py:714 parsons after 72.0 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/calendar.ts:4 parsons after 13.9 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/evidence.ts:7 parsons after 1.3 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/bundle/load.ts:42 parsons after 37.5 s: offered, graded by Some("^loadManifest > reports that there is no bundle when the manifest is missing$")
+viewer packages/viewer/src/evidence.ts:35 parsons after 0.3 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/bundle/data.ts:113 parsons after 40.2 s: offered, graded by Some("^surviving-line columns > requires a complete pair of nonnegative counts within each file's line count$")
+viewer packages/viewer/src/map/layout.ts:17 parsons after 0.2 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/layout.ts:81 parsons after 1.7 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/evidence.ts:54 parsons after 23.2 s: offered, graded by Some("^evidence at the scanned revision > distinguishes a known history with no qualifying signal from an unavailable score$")
+viewer packages/viewer/src/map/layout.ts:153 parsons after 1.7 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/layout.ts:141 parsons after 48.9 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/evidence.ts:13 parsons after 76.7 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/map/layout.ts:166 parsons after 42.1 s: This test did not demonstrate that it exercises the selected function.
+viewer packages/viewer/src/map/layout.ts:173 parsons after 48.9 s: This test did not demonstrate that it exercises the selected function.
+viewer packages/viewer/src/map/route.ts:86 parsons after 1.9 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/route.ts:50 parsons after 46.5 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/source.ts:78 parsons after 2.3 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/ranges.ts:16 parsons after 64.0 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/source.ts:27 parsons after 33.8 s: The test could not distinguish a wrong answer for this function.
+rebuilt 24 of 74: 18 orderings (4 to 4 statements), 6 predictions, 0 repairs; 50 no longer offered in that kind, 16 of them in another
+a script answering from positions alone expects 0.75 passes; typing 0, 1, -1, None, [] or '' passes none; the value most common in hindsight ("2026-07") passes 1 of 6 predictions; repairs offer nothing to pick
+a script that puts each statement after the one whose name it uses expects 3.1 passes of the 18 orderings
+11 predictions are declined because each value their test checks is on screen; copying any value shown on screen passes 0 of the 6 rebuilt
+with the local grader, orderings: 38 issued before, 0 still offered in that kind, 0 offered an ordering, 0 offered an exercise
+with the local grader, predictions: 30 issued before, 0 still offered in that kind, 3 offered an ordering, 3 offered an exercise
+with the local grader, kind not recorded: 6 issued before, 1 still offered in that kind, 1 offered an ordering, 1 offered an exercise
+with the local grader, all: 74 issued before, 1 still offered in that kind, 4 offered an ordering, 4 offered an exercise
+looking for an ordering took a median of 40.2 s and at most 46.4 s for the 4 functions where the map offers one
+looking for an ordering took a median of 8.4 s and at most 112.7 s for the 70 functions where the map does not offer one
+test drill::mission::guessing::guessing_on_the_reviewed_sample ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 918.03s

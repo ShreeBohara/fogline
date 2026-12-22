@@ -41,15 +41,18 @@ fn fixture(comment: &str) -> Fixture {
 /// The stand-in passes an answer when the edited test holds this text.
 const PASS: &str = "== '3 bolts'";
 
-/// `fogline drill stock.py --line 3 --kind predict`, typing `input`.
+/// `fogline drill stock.py --line 3`, typing `input`. It asks for a
+/// prediction unless `extra` names another kind.
 fn drill(repo: &Path, docker: &FakeDocker, state: &Path, extra: &[&str], input: &str) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_fogline"));
     command
-        .args([
-            "drill", "stock.py", "--line", "3", "--kind", "predict", "--repo",
-        ])
+        .args(["drill", "stock.py", "--line", "3", "--repo"])
         .arg(repo)
-        .args(extra)
+        .args(extra);
+    if !extra.contains(&"--kind") {
+        command.args(["--kind", "predict"]);
+    }
+    command
         .env("PATH", docker.path_variable())
         .env("FOGLINE_STATE_DIR", state)
         .env_remove("DOCKER_HOST")
@@ -131,6 +134,86 @@ fn a_verdict_uses_the_days_answer_and_an_answer_in_the_wrong_form_does_not() {
     );
     assert_eq!(runs(&docker), 4, "{:?}", docker.calls());
     assert_eq!(verified_lines(&repo.path(), state.path()), 0);
+}
+
+/// An ordering may have only one right order, so its test has to fail when
+/// any two neighbours trade places. When four statements do not allow that,
+/// others of the function are tried.
+#[test]
+fn an_ordering_moves_on_to_statements_the_test_can_tell_apart() {
+    let order = ["--kind", "parsons", "--json"];
+    let first_four = [
+        "    text = raw.strip()\n",
+        "    parts = text.split()\n",
+        "    count = int(parts[0])\n",
+        "    price = int(parts[1]) * count\n",
+    ];
+    let project = |ending: &str| {
+        let r = RepoBuilder::new().expect("temporary repository");
+        r.write(
+            "stock.py",
+            &format!("def cost(raw):\n{}{ending}", first_four.concat()),
+        )
+        .expect("source");
+        r.write(
+            "tests/test_stock.py",
+            "from stock import cost\n\ndef test_cost():\n    assert cost(' 2 7 ') == 15\n",
+        )
+        .expect("test");
+        r.commit(WHO, 1_700_000_000, "Add costs").expect("commit");
+        r.finish().expect("fixture")
+    };
+    let state = tempfile::tempdir().expect("state folder");
+
+    // These tests pass whenever the first three or four statements are in
+    // order. They are the ones to offer, though others come first.
+    for (ending, noticed, containers) in [
+        // The test as it stands and the probe run once for both sets of four.
+        // Then one swap rules out the last four, and three confirm the first.
+        ("    return price + 1\n", 3, 6),
+        // Six more statements build on each other just as much. Two sets of
+        // four from there are ruled out by one swap each. The last turn goes
+        // to another part of the function.
+        (
+            "    unit = 'kr'\n    short = unit.strip()\n    name = short.upper()\n    mark = name + '!'\n    line = mark * 2\n    return line\n",
+            4,
+            7,
+        ),
+    ] {
+        let repo = project(ending);
+        let docker = FakeDocker::new(&first_four[..noticed].concat()).expect("stand-in Docker");
+        let offered = drill(&repo.path(), &docker, state.path(), &order, "quit\n");
+        assert!(offered.status.success(), "{}", text(&offered.stderr));
+        let started: serde_json::Value =
+            serde_json::from_str(text(&offered.stdout).lines().next().expect("a prompt"))
+                .expect("JSON");
+        let mut choices: Vec<&str> = started["prompt"]["choices"]
+            .as_array()
+            .expect("choices")
+            .iter()
+            .map(|choice| choice.as_str().expect("a statement"))
+            .collect();
+        choices.sort_unstable();
+        let mut expected: Vec<&str> = first_four.iter().map(|s| s.trim()).collect();
+        expected.sort_unstable();
+        assert_eq!(choices, expected);
+        assert_eq!(runs(&docker), containers, "{:?}", docker.calls());
+    }
+
+    // This test only notices whether the function still ends with `return`.
+    // The first four come first here, because the ending uses only the count.
+    // One run shows that the third and fourth can trade places. The last four
+    // hold them too, so they are ruled out without another run.
+    let repo = project("\n    return count + 1\n");
+    let docker = FakeDocker::new("\n    return count + 1\n").expect("stand-in Docker");
+    let refused = drill(&repo.path(), &docker, state.path(), &order, "quit\n");
+    assert!(!refused.status.success());
+    let reason = text(&refused.stderr);
+    assert!(
+        reason.contains("could not distinguish a wrong answer"),
+        "{reason}"
+    );
+    assert_eq!(runs(&docker), 3, "{:?}", docker.calls());
 }
 
 #[test]

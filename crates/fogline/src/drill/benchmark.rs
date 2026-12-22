@@ -1,6 +1,6 @@
 //! The full sweep performs independent baseline, reachability, wrong and
 //! correct runs. All four verdicts must agree. Generation failures count.
-use super::super::{runner::Sandbox, snapshot::Snapshot};
+use super::super::{PREPARATION, Preflight, runner::Sandbox, snapshot::Snapshot};
 use super::*;
 use std::path::{Path, PathBuf};
 
@@ -397,15 +397,11 @@ fn real_wrapper_grading() {
     let mut checked = Vec::new();
     for m in candidates(&repo, &files, id, 1, Some("parsons")).unwrap() {
         let m = m.unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-        let result = super::super::validate(
-            &sandbox,
-            &snapshot,
-            &m,
-            deadline,
-            &super::super::Stop::default(),
-        )
-        .unwrap();
+        let stop = super::super::Stop::default();
+        let deadline = std::time::Instant::now() + PREPARATION;
+        let result = Preflight::new(&sandbox, &snapshot, deadline, &stop)
+            .validate(&m)
+            .unwrap();
         let selector = m.test.selector.as_deref().unwrap();
         match selector {
             "test_empty" => assert!(result.is_err(), "the wrapper skipped the selected helper"),
@@ -453,16 +449,12 @@ fn real_constructor_prediction() {
     assert_eq!(m.test.selector.as_deref(), Some("test_sale"));
     let sandbox = Sandbox::connect().unwrap();
     let snapshot = Snapshot::new(&repo, &files).unwrap();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
-    let id = super::super::validate(
-        &sandbox,
-        &snapshot,
-        &m,
-        deadline,
-        &super::super::Stop::default(),
-    )
-    .unwrap()
-    .unwrap();
+    let stop = super::super::Stop::default();
+    let deadline = std::time::Instant::now() + PREPARATION;
+    let id = Preflight::new(&sandbox, &snapshot, deadline, &stop)
+        .validate(&m)
+        .unwrap()
+        .unwrap();
     let v = sandbox
         .run(&snapshot, &m.test, Some(&m.attempt(&m.solution()).unwrap()))
         .unwrap();
