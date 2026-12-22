@@ -102,6 +102,9 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
     "GIT_ATTR_SOURCE",
 ];
 
+/// The value of `GIT_ALLOW_PROTOCOL` for every call. [`command`] says why.
+const NO_PROTOCOL: &str = "/";
+
 /// Starts a git invocation with the pinned environment and configuration.
 ///
 /// - `GIT_OPTIONAL_LOCKS=0`: never write to the repository just to read it.
@@ -159,7 +162,7 @@ pub fn command() -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_ALLOW_PROTOCOL", "/")
+        .env("GIT_ALLOW_PROTOCOL", NO_PROTOCOL)
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_ATTR_NOSYSTEM", "1")
         .env("LC_ALL", "C")
@@ -182,10 +185,13 @@ pub fn output_in(dir: &Path, args: &[&str]) -> Result<Output, Error> {
 }
 
 /// Like [`output_in`], with extra environment variables for this one call.
+/// They cannot change which protocols git may use.
 pub fn output_in_with(dir: &Path, env: &[(&str, &str)], args: &[&str]) -> Result<Output, Error> {
     command()
         .current_dir(dir)
         .envs(env.iter().copied())
+        // Again, because a caller's own value would replace the first one.
+        .env("GIT_ALLOW_PROTOCOL", NO_PROTOCOL)
         .args(args)
         .output()
         .map_err(|err| could_not_start(err, dir))
@@ -455,9 +461,12 @@ mod tests {
             fixture.git(["config", "protocol.allow", "always"]).unwrap();
             fixture.git(["config", setting, value]).unwrap();
             for command in commands {
-                let run = output_in(&fixture.path(), &[command, "away"]).unwrap();
-                assert!(!marker.exists(), "{command} with {setting}: {run:?}");
-                assert!(!run.status.success(), "{command} with {setting}: {run:?}");
+                // The second time, the caller brings the weaker empty value.
+                for env in [&[][..], &[("GIT_ALLOW_PROTOCOL", "")]] {
+                    let run = output_in_with(&fixture.path(), env, &[command, "away"]).unwrap();
+                    assert!(!marker.exists(), "{command} with {setting}: {run:?}");
+                    assert!(!run.status.success(), "{command} with {setting}: {run:?}");
+                }
             }
         }
     }

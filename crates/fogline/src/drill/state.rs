@@ -47,7 +47,7 @@ pub(super) fn repository_key(repo: &Repository) -> Result<String, String> {
     // an unrelated history. In a shallow clone it ends at the boundary.
     let output = fogline_core::git::output_in_with(
         &repo.root,
-        &[],
+        &[("GIT_ALLOW_PROTOCOL", "")],
         &["rev-list", "--first-parent", "--max-parents=0", &repo.head],
     )
     .map_err(|e| e.to_string())?;
