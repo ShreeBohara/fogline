@@ -39,10 +39,12 @@ const REPORTS: [&str; 8] = [
     "The project test failed during collection or setup.",
     "The selected project test did not run or was skipped.",
     "The selector did not identify one executed project test.",
-    "The selected test exceeded 30 seconds.",
+    CUT_SHORT,
     "The selected test could not produce a usable report.",
 ];
 const UNRECOGNISED: &str = "The project test could not run in the offline grader.";
+/// Said of a test the grader stopped, which a very busy computer can cause.
+pub(super) const CUT_SHORT: &str = "The selected test exceeded 30 seconds.";
 
 #[derive(Debug, Deserialize)]
 struct Report {
@@ -57,7 +59,7 @@ struct Report {
     case: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Verdict {
     pub outcome: String,
     pub passed: u32,
@@ -211,6 +213,15 @@ impl Sandbox {
 
     pub fn image_id(&self) -> &str {
         &self.image
+    }
+
+    /// For tests that must not start a container: every run fails.
+    #[cfg(test)]
+    pub fn without_docker() -> Self {
+        Self {
+            endpoint: "unix:///nonexistent/docker.sock".into(),
+            image: String::new(),
+        }
     }
 
     fn docker(&self) -> Command {

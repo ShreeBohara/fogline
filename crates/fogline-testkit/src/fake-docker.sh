@@ -4,8 +4,9 @@
 # answer Fogline streams to it. `fogline_testkit::docker` installs it as
 # `docker` in a folder of its own, beside these files:
 #
-#   pass      Text the edited file must contain for the test to pass. The
-#             pinned tree holds it once, so a passing answer adds a second copy.
+#   pass      Text the edited file must contain for the test to pass, on one
+#             line or several. The pinned tree holds it once, so a passing
+#             answer adds a second copy.
 #   creating  While this file exists, Docker is still creating the container
 #             of every run. Docker creates a container it was asked for even if
 #             the command that asked is killed meanwhile, and so does this.
@@ -22,6 +23,8 @@
 #   NAME.container  Kept here while the container NAME exists.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
+# grep looks at one line at a time, so line breaks become another character.
+one_line() { LC_ALL=C tr '\n' '\036' < "$1"; }
 case_id=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 if [ "${1:-}" = "--host" ]; then
   shift 2
@@ -81,7 +84,7 @@ run)
     report=$passed
   elif grep -aq FOGLINE_COVERAGE_PROBE "$input"; then
     report=$failed',"probe":true'
-  elif [ "$(grep -aoF -- "$(cat "$here/pass")" "$input" | wc -l)" -ge 2 ]; then
+  elif [ "$(one_line "$input" | LC_ALL=C grep -aoF -- "$(one_line "$here/pass")" | wc -l)" -ge 2 ]; then
     report=$passed
   else
     report=$failed

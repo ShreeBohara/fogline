@@ -2,7 +2,9 @@
 //! File IDs match the immutable file listing that accompanies the map.
 mod exercises;
 mod parse;
-pub use exercises::{Callable, Expectation, TestCase, callables, local_callers, test_cases};
+pub use exercises::{
+    Callable, Expectation, Link, Step, TestCase, blocks, callables, local_callers, test_cases,
+};
 mod resolve;
 
 use std::io::{self, BufRead, BufReader, Read, Write};

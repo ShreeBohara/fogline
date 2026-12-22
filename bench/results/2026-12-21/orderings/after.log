@@ -1,0 +1,171 @@
+
+running 1 test
+test drill::mission::guessing::guessing_on_the_reviewed_sample has been running for over 60 seconds
+codebaseqa apps/api/src/core/github/repo_manager.py:75 parsons after 7 test runs and 23.4 s: offered, graded by Some("test_parse_github_url_extracts_owner_and_repo")
+codebaseqa apps/api/src/core/github/repo_manager.py:75 predict after 0 test runs and 0.3 s: This test has no supported literal expectation to predict.
+codegraph src/db/queries.ts:4138 parsons after 0 test runs and 8.9 s: No run of four distinct statements can be reordered here.
+codegraph src/project-config.ts:413 parsons after 0 test runs and 0.8 s: No run of four distinct statements can be reordered here.
+codegraph src/project-config.ts:413 predict after 0 test runs and 1.0 s: Each value this test checks can be read off the screen: in the test, its name or the function.
+codegraph src/db/queries.ts:4138 predict after 0 test runs and 7.5 s: This test has no supported literal expectation to predict.
+codegraph src/resolution/frameworks/component-folder.ts:17 parsons after 4 test runs and 33.5 s: The test could not distinguish a wrong answer for this function.
+codegraph src/resolution/frameworks/component-folder.ts:17 predict after 0 test runs and 2.4 s: Each value this test checks can be read off the screen: in the test, its name or the function.
+codegraph src/resolution/frameworks/sveltekit-router.ts:116 parsons after 0 test runs and 4.1 s: No run of four distinct statements can be reordered here.
+codegraph src/resolution/frameworks/sveltekit-router.ts:116 predict after 0 test runs and 4.4 s: This test has no supported literal expectation to predict.
+codegraph src/mcp/engine.ts:541 parsons after 12 test runs and 93.8 s: The test could not distinguish a wrong answer for this function.
+codegraph src/mcp/engine.ts:541 predict after 0 test runs and 0.1 s: This test has no supported literal expectation to predict.
+codegraph ui/src/lib/steps-model.ts:196 parsons after 0 test runs and 4.3 s: No run of four distinct statements can be reordered here.
+codegraph ui/src/lib/steps-model.ts:196 predict after 0 test runs and 4.5 s: This test has no supported literal expectation to predict.
+codegraph ui/src/lib/screens-model.ts:762 parsons after 8 test runs and 42.5 s: offered, graded by Some("^placing the labels > puts every pill at the far end of its line, and none over another or over a box$")
+codegraph ui/src/lib/screens-model.ts:762 predict after 0 test runs and 1.6 s: This test has no supported literal expectation to predict.
+django django/contrib/contenttypes/models.py:35 parsons after 0 test runs and 0.7 s: No run of four distinct statements can be reordered here.
+codegraph src/resolution/frameworks/angular-router.ts:807 parsons after 9 test runs and 117.1 s: This test did not demonstrate that it exercises the selected function.
+django django/contrib/contenttypes/models.py:35 predict after 3 test runs and 21.7 s: offered, graded by Some("ContentTypesTests::test_get_for_model_create_contenttype")
+django django/core/mail/backends/dummy.py:9 parsons after 0 test runs and 0.5 s: No run of four distinct statements can be reordered here.
+django django/core/mail/backends/dummy.py:9 predict after 0 test runs and 0.8 s: This test has no supported literal expectation to predict.
+codegraph src/resolution/frameworks/angular-router.ts:807 predict after 3 test runs and 44.1 s: offered, graded by Some("^Angular destinations > reads an absolute command array, holes for what is computed, and nothing for a relative or all-hole one$")
+django django/db/backends/base/client.py:26 parsons after 0 test runs and 1.1 s: No run of four distinct statements can be reordered here.
+django django/db/backends/base/client.py:26 predict after 0 test runs and 0.6 s: This test has no supported literal expectation to predict.
+django django/contrib/admin/widgets.py:337 parsons after 12 test runs and 83.2 s: offered, graded by Some("RelatedFieldWidgetWrapperTests::test_widget_is_hidden")
+django django/db/models/expressions.py:503 parsons after 0 test runs and 4.8 s: No run of four distinct statements can be reordered here.
+django django/contrib/admin/widgets.py:337 predict after 2 test runs and 12.1 s: This test has no supported literal expectation to predict.
+django django/db/models/expressions.py:503 predict after 0 test runs and 5.1 s: This test has no supported literal expectation to predict.
+django django/forms/fields.py:1389 parsons after 0 test runs and 1.1 s: No run of four distinct statements can be reordered here.
+django django/forms/fields.py:1389 predict after 0 test runs and 1.2 s: This test has no supported literal expectation to predict.
+django django/forms/formsets.py:148 parsons after 0 test runs and 1.7 s: No run of four distinct statements can be reordered here.
+django django/forms/formsets.py:148 predict after 0 test runs and 2.1 s: This test has no supported literal expectation to predict.
+django django/middleware/csrf.py:223 parsons after 0 test runs and 4.2 s: No run of four distinct statements can be reordered here.
+django django/core/management/commands/shell.py:165 parsons after 15 test runs and 82.3 s: The test could not distinguish a wrong answer for this function.
+django django/core/management/commands/shell.py:165 predict after 0 test runs and 0.6 s: This test has no supported literal expectation to predict.
+django django/middleware/csrf.py:223 predict after 0 test runs and 7.6 s: This test has no supported literal expectation to predict.
+django django/template/context.py:62 parsons after 0 test runs and 1.3 s: No run of four distinct statements can be reordered here.
+django django/template/context.py:62 predict after 0 test runs and 1.1 s: This test has no supported literal expectation to predict.
+django django/template/defaulttags.py:1621 parsons after 0 test runs and 2.6 s: No run of four distinct statements can be reordered here.
+django django/template/defaulttags.py:1621 predict after 0 test runs and 2.6 s: This test has no supported literal expectation to predict.
+django django/middleware/csrf.py:351 parsons after 0 test runs and 4.4 s: No run of four distinct statements can be reordered here.
+django django/utils/autoreload.py:403 parsons after 0 test runs and 0.6 s: No run of four distinct statements can be reordered here.
+django django/utils/autoreload.py:403 predict after 0 test runs and 0.6 s: This test has no supported literal expectation to predict.
+django django/utils/dateformat.py:40 parsons after 0 test runs and 0.2 s: No run of four distinct statements can be reordered here.
+django django/utils/dateformat.py:40 predict after 0 test runs and 0.3 s: This test has no supported literal expectation to predict.
+django django/middleware/csrf.py:351 predict after 0 test runs and 3.1 s: This test has no supported literal expectation to predict.
+django django/utils/formats.py:218 parsons after 0 test runs and 0.7 s: No run of four distinct statements can be reordered here.
+django django/utils/formats.py:218 predict after 0 test runs and 0.6 s: This test has no supported literal expectation to predict.
+django django/views/debug.py:94 parsons after 0 test runs and 3.0 s: No run of four distinct statements can be reordered here.
+django django/views/debug.py:94 predict after 0 test runs and 4.0 s: This test has no supported literal expectation to predict.
+django django/db/models/query.py:726 parsons after 18 test runs and 89.2 s: The test could not distinguish a wrong answer for this function.
+django django/db/models/query.py:726 predict after 0 test runs and 1.9 s: Each value this test checks can be read off the screen: in the test, its name or the function.
+django django/utils/translation/trans_real.py:419 parsons after 12 test runs and 66.3 s: The test could not distinguish a wrong answer for this function.
+django django/utils/translation/trans_real.py:419 predict after 0 test runs and 3.8 s: This test has no supported literal expectation to predict.
+graphify graphify/analyze.py:736 parsons after 16 test runs and 72.2 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/analyze.py:736 predict after 0 test runs and 0.9 s: This test has no supported literal expectation to predict.
+graphify graphify/build.py:1413 parsons after 15 test runs and 82.8 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/build.py:1413 predict after 3 test runs and 20.1 s: offered, graded by Some("test_semantic_rekey_relative_vs_absolute_source_file")
+graphify graphify/callflow_html.py:711 parsons after 11 test runs and 54.5 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:566 parsons after 17 test runs and 77.3 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:711 predict after 0 test runs and 3.6 s: This test has no supported literal expectation to predict.
+graphify graphify/callflow_html.py:566 predict after 0 test runs and 2.0 s: This test has no supported literal expectation to predict.
+graphify graphify/cluster.py:563 parsons after 0 test runs and 0.5 s: No run of four distinct statements can be reordered here.
+graphify graphify/cluster.py:563 predict after 0 test runs and 0.8 s: This test has no supported literal expectation to predict.
+graphify graphify/callflow_html.py:1068 parsons after 15 test runs and 57.8 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:1068 predict after 0 test runs and 2.8 s: This test has no supported literal expectation to predict.
+graphify graphify/callflow_html.py:1359 parsons after 15 test runs and 57.3 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/callflow_html.py:1359 predict after 0 test runs and 3.0 s: This test has no supported literal expectation to predict.
+graphify graphify/detect.py:1454 parsons after 17 test runs and 67.9 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/detect.py:1454 predict after 0 test runs and 10.8 s: This test has no supported literal expectation to predict.
+graphify graphify/export.py:696 parsons after 12 test runs and 50.4 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/export.py:696 predict after 0 test runs and 5.4 s: This test has no supported literal expectation to predict.
+graphify graphify/export.py:825 parsons after 15 test runs and 62.1 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/export.py:825 predict after 0 test runs and 4.2 s: This test has no supported literal expectation to predict.
+graphify graphify/export.py:847 parsons after 18 test runs and 69.4 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/export.py:847 predict after 0 test runs and 0.7 s: This test has no supported literal expectation to predict.
+graphify graphify/file_slice.py:190 parsons after 15 test runs and 46.1 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/file_slice.py:190 predict after 0 test runs and 0.5 s: This test has no supported literal expectation to predict.
+graphify graphify/llm.py:70 parsons after 0 test runs and 1.1 s: No run of four distinct statements can be reordered here.
+graphify graphify/llm.py:70 predict after 0 test runs and 1.1 s: This test has no supported literal expectation to predict.
+graphify graphify/llm.py:483 parsons after 0 test runs and 1.2 s: No run of four distinct statements can be reordered here.
+graphify graphify/llm.py:483 predict after 0 test runs and 1.4 s: This test has no supported literal expectation to predict.
+graphify graphify/llm.py:671 parsons after 0 test runs and 3.7 s: No run of four distinct statements can be reordered here.
+graphify graphify/llm.py:671 predict after 0 test runs and 3.8 s: This test has no supported literal expectation to predict.
+graphify graphify/extractors/zig.py:20 parsons after 21 test runs and 96.1 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/extractors/zig.py:20 predict after 0 test runs and 1.2 s: This test has no supported literal expectation to predict.
+graphify graphify/install.py:1397 parsons after 10 test runs and 33.9 s: The selector did not identify one executed project test.
+graphify graphify/install.py:1397 predict after 0 test runs and 3.0 s: This test has no supported literal expectation to predict.
+graphify graphify/llm.py:2436 parsons after 9 test runs and 36.1 s: offered, graded by Some("test_pack_chunks_packs_small_files_together")
+graphify graphify/llm.py:2436 predict after 0 test runs and 2.3 s: This test has no supported literal expectation to predict.
+graphify graphify/reflect.py:240 parsons after 9 test runs and 36.0 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/reflect.py:240 predict after 0 test runs and 1.4 s: This test has no supported literal expectation to predict.
+graphify graphify/llm.py:1633 parsons after 18 test runs and 67.4 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/llm.py:1633 predict after 0 test runs and 1.8 s: Each value this test checks can be read off the screen: in the test, its name or the function.
+graphify graphify/ruby_resolution.py:77 parsons after 12 test runs and 43.0 s: This test did not demonstrate that it exercises the selected function.
+graphify graphify/ruby_resolution.py:77 predict after 0 test runs and 2.3 s: This test has no supported literal expectation to predict.
+graphify graphify/serve.py:1034 parsons after 0 test runs and 3.7 s: No run of four distinct statements can be reordered here.
+graphify graphify/serve.py:1034 predict after 0 test runs and 3.3 s: This test has no supported literal expectation to predict.
+graphify graphify/serve.py:714 parsons after 12 test runs and 44.7 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/serve.py:714 predict after 0 test runs and 2.1 s: This test has no supported literal expectation to predict.
+graphify graphify/serve.py:2844 parsons after 0 test runs and 1.8 s: No run of four distinct statements can be reordered here.
+graphify graphify/serve.py:608 parsons after 12 test runs and 48.6 s: The test could not distinguish a wrong answer for this function.
+graphify graphify/serve.py:608 predict after 0 test runs and 2.1 s: This test has no supported literal expectation to predict.
+graphify graphify/serve.py:2844 predict after 3 test runs and 11.4 s: offered, graded by Some("test_community_header_shows_real_name")
+graphify graphify/watch.py:2043 parsons after 0 test runs and 3.8 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/Search.tsx:30 parsons after 5 test runs and 10.9 s: offered, graded by Some("^a path suffix prefers the shallow file, even after forty deeper matches and their symbols$")
+graphify graphify/watch.py:2043 predict after 0 test runs and 2.9 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/Search.tsx:30 predict after 0 test runs and 0.4 s: Each value this test checks can be read off the screen: in the test, its name or the function.
+viewer packages/viewer/src/bundle/data.ts:96 parsons after 5 test runs and 15.7 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/bundle/data.ts:96 predict after 0 test runs and 0.5 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/bundle/data.ts:113 parsons after 8 test runs and 25.0 s: offered, graded by Some("^surviving-line columns > requires a complete pair of nonnegative counts within each file's line count$")
+viewer packages/viewer/src/bundle/data.ts:113 predict after 0 test runs and 0.6 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/calendar.ts:4 parsons after 8 test runs and 27.8 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/bundle/load.ts:42 parsons after 11 test runs and 37.3 s: offered, graded by Some("^loadManifest > is ready when the bundle uses the format it reads$")
+viewer packages/viewer/src/bundle/load.ts:42 predict after 0 test runs and 0.1 s: Each value this test checks can be read off the screen: in the test, its name or the function.
+viewer packages/viewer/src/evidence.ts:7 parsons after 0 test runs and 0.3 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/evidence.ts:7 predict after 0 test runs and 0.4 s: This test has no supported literal expectation to predict.
+graphify graphify/serve.py:2582 parsons after 15 test runs and 75.5 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/calendar.ts:4 predict after 3 test runs and 9.5 s: offered, graded by Some("^evidence at the scanned revision > shows empty calendar months with the previous cumulative evidence$")
+viewer packages/viewer/src/evidence.ts:35 parsons after 0 test runs and 0.3 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/evidence.ts:35 predict after 0 test runs and 0.2 s: This test has no supported literal expectation to predict.
+graphify graphify/serve.py:2582 predict after 0 test runs and 2.7 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/evidence.ts:54 parsons after 5 test runs and 17.9 s: offered, graded by Some("^evidence at the scanned revision > distinguishes a known history with no qualifying signal from an unavailable score$")
+viewer packages/viewer/src/evidence.ts:54 predict after 0 test runs and 1.0 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/evidence.ts:13 parsons after 9 test runs and 29.3 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/evidence.ts:13 predict after 0 test runs and 0.1 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/layout.ts:81 parsons after 0 test runs and 0.8 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/layout.ts:81 predict after 0 test runs and 1.2 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/layout.ts:153 parsons after 0 test runs and 0.5 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/layout.ts:153 predict after 0 test runs and 0.5 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/layout.ts:17 parsons after 15 test runs and 47.9 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/map/layout.ts:17 predict after 0 test runs and 0.3 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/layout.ts:141 parsons after 8 test runs and 25.2 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/map/layout.ts:141 predict after 0 test runs and 0.6 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/layout.ts:166 parsons after 9 test runs and 28.2 s: This test did not demonstrate that it exercises the selected function.
+viewer packages/viewer/src/map/layout.ts:166 predict after 0 test runs and 0.9 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/layout.ts:173 parsons after 10 test runs and 32.8 s: This test did not demonstrate that it exercises the selected function.
+viewer packages/viewer/src/map/layout.ts:173 predict after 0 test runs and 0.4 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/route.ts:86 parsons after 0 test runs and 0.4 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/route.ts:86 predict after 0 test runs and 0.8 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/ranges.ts:16 parsons after 11 test runs and 35.2 s: offered, graded by Some("^restores nested range membership, excluding promoted landmarks inside the name bounds$")
+viewer packages/viewer/src/map/ranges.ts:16 predict after 0 test runs and 0.2 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/map/route.ts:50 parsons after 10 test runs and 29.2 s: The test could not distinguish a wrong answer for this function.
+viewer packages/viewer/src/source.ts:78 parsons after 0 test runs and 0.5 s: No run of four distinct statements can be reordered here.
+viewer packages/viewer/src/map/route.ts:50 predict after 0 test runs and 0.3 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/source.ts:78 predict after 0 test runs and 0.2 s: This test has no supported literal expectation to predict.
+viewer packages/viewer/src/source.ts:27 parsons after 7 test runs and 12.3 s: offered, graded by Some("^preserves blank lines, CRLF, and the unterminated final line$")
+viewer packages/viewer/src/source.ts:27 predict after 3 test runs and 5.5 s: offered, graded by Some("^preserves blank lines, CRLF, and the unterminated final line$")
+rebuilt 26 of 74: 20 orderings (4 to 4 statements), 6 predictions, 0 repairs; 48 no longer offered in that kind, 19 of them in another
+a script answering from positions alone expects 0.83 passes; typing 0, 1, -1, None, [] or '' passes none; the value most common in hindsight ("2026-07") passes 1 of 6 predictions; repairs offer nothing to pick
+a script that puts each statement after one that sets or changes a name it uses expects at least 5.8 passes of the 20 orderings
+11 predictions are declined because each value their test checks is on screen; copying any value shown on screen passes 0 of the 6 rebuilt
+with the local grader, orderings: 38 issued before, 0 still offered in that kind, 0 offered an ordering, 1 offered an exercise
+with the local grader, predictions: 30 issued before, 5 still offered in that kind, 9 offered an ordering, 13 offered an exercise
+with the local grader, kind not recorded: 6 issued before, 1 still offered in that kind, 1 offered an ordering, 1 offered an exercise
+with the local grader, all: 74 issued before, 6 still offered in that kind, 10 offered an ordering, 15 offered an exercise
+20 of the orderings issued before end with: No run of four distinct statements can be reordered here.
+1 of the orderings issued before end with: The selector did not identify one executed project test.
+14 of the orderings issued before end with: The test could not distinguish a wrong answer for this function.
+3 of the orderings issued before end with: This test did not demonstrate that it exercises the selected function.
+the script that follows names expects at least 3.7 passes of the orderings offered
+finding an ordering for 10 functions took a median of 8 test runs and 35.2 s, and at most 12 runs and 83.2 s
+ruling out an ordering for 64 functions took a median of 5 test runs and 25.2 s, and at most 21 runs and 117.1 s
+3 of the 148 requests took longer than the 90 seconds the map allows, 0 of them with an exercise at the end
+0 of them failed or had a test cut short, 3 times each; if any, the counts above may be too low, so run this again on a quieter computer
+test drill::mission::guessing::guessing_on_the_reviewed_sample ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 1089.59s
