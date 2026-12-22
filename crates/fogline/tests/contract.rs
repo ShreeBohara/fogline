@@ -638,9 +638,47 @@ fn scan_never_starts_the_program_that_would_fetch_the_missing_head() {
     );
 }
 
+/// Git runs in the scanned folder, so an entry of the PATH that is not a full
+/// path leads into that folder. `pnpm exec` puts such an entry in front. On
+/// macOS the program there starts and the right git runs as well, so a correct
+/// summary alone proves nothing.
+#[cfg(unix)]
+#[test]
+fn scan_never_takes_git_from_the_scanned_folder() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let outside = tempfile::tempdir().unwrap();
+    let marker = outside.path().join("started");
+    let fixture = f1::build().unwrap();
+    let bin = fixture.path().join("node_modules/.bin");
+    fs::create_dir_all(&bin).unwrap();
+    for folder in [fixture.path(), bin] {
+        let program = folder.join("git");
+        let script = format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display());
+        fs::write(&program, script).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let scan_with = |path: String| {
+        let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+        command.env("PATH", &path);
+        let run = run(command);
+        assert!(!marker.exists(), "PATH={path} started the program: {run:?}");
+        run
+    };
+
+    let path = env::var("PATH").unwrap();
+    for entry in ["./node_modules/.bin", ".", ""] {
+        assert_scanned(&scan_with(format!("{entry}:{path}")), F1_SHORT);
+    }
+    for path in [".", ""] {
+        assert_fails(&scan_with(path.to_owned()), 4, "git was not found");
+    }
+}
+
 /// For an address that starts with `::`, git runs a program named
 /// `git-remote-`. With `.` in the PATH it would find one in the scanned
-/// folder, which is where git runs.
+/// folder, which is where git runs. Two rules prevent that: git may not use
+/// a protocol with an empty name, and it gets a PATH without `.`.
 #[cfg(unix)]
 #[test]
 fn scan_never_starts_a_program_that_lies_in_the_folder() {

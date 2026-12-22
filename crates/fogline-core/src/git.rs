@@ -6,9 +6,11 @@
 //! the engine reads, and so that git never takes a lock or stops to ask a
 //! question.
 
+use std::env;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 /// A git release number, such as 2.52.0.
@@ -105,8 +107,32 @@ const REDIRECTING_VARIABLES: [&str; 8] = [
 /// The value of `GIT_ALLOW_PROTOCOL` for every call. [`command`] says why.
 const NO_PROTOCOL: &str = "/";
 
+/// The entries of a `PATH` that are full paths, or `None` when all of them
+/// are, so that nothing has to change.
+///
+/// Git runs in the scanned folder, and on Unix every other entry leads into
+/// that folder: `.`, an empty one, or the `./node_modules/.bin` that `pnpm
+/// exec` puts in front. On Windows it leads into the folder Fogline was
+/// started in, often the same one. The folder could then bring a `git` of its
+/// own, and a scan would start it.
+fn full_paths_only(path: &OsStr) -> Option<OsString> {
+    let entries: Vec<PathBuf> = env::split_paths(path).collect();
+    let mut full: Vec<&Path> = entries.iter().map(PathBuf::as_path).collect();
+    full.retain(|entry| entry.is_absolute());
+    if full.len() == entries.len() {
+        return None;
+    }
+    if full.is_empty() {
+        // An empty `PATH` would mean the folder git runs in once more.
+        full.push(Path::new("/"));
+    }
+    Some(env::join_paths(full).expect("entries of a PATH can form a PATH"))
+}
+
 /// Starts a git invocation with the pinned environment and configuration.
 ///
+/// - `PATH`: git gets it as it is, or without the entries that are not full
+///   paths if there are any. [`full_paths_only`] says why.
 /// - `GIT_OPTIONAL_LOCKS=0`: never write to the repository just to read it.
 /// - An empty `core.fsmonitor` disables the built-in monitor. Git 2.25
 ///   interprets even "false" as a hook name, so give it no program name.
@@ -161,6 +187,9 @@ const NO_PROTOCOL: &str = "/";
 /// Standard input is closed; callers that feed git on stdin replace it.
 pub fn command() -> Command {
     let mut command = Command::new("git");
+    if let Some(path) = env::var_os("PATH").and_then(|path| full_paths_only(&path)) {
+        command.env("PATH", path);
+    }
     for variable in REDIRECTING_VARIABLES {
         command.env_remove(variable);
     }
@@ -477,6 +506,27 @@ mod tests {
                     assert!(!run.status.success(), "{command} with {setting}: {run:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn git_gets_only_the_full_paths_of_a_path() {
+        let join = |entries: &[&Path]| env::join_paths(entries).unwrap();
+        // Two folders whose full paths have the form this platform uses.
+        let one = env::current_dir().unwrap();
+        let two = one.join("two");
+
+        assert_eq!(full_paths_only(&join(&[&one, &two])), None);
+        for other in ["", ".", "two", "./node_modules/.bin"] {
+            let other = Path::new(other);
+            assert_eq!(
+                full_paths_only(&join(&[other, &one, other, &two, other])),
+                Some(join(&[&one, &two])),
+                "{other:?}"
+            );
+            // With no full path at all, an empty result would be no better.
+            let rest = full_paths_only(&join(&[other])).unwrap();
+            assert_eq!(rest, "/", "{other:?}");
         }
     }
 

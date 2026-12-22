@@ -11,6 +11,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - A review can no longer be answered from the Evidence panel: the stored passing assertion shows the answer as `<?>`.
 - The map's private address no longer appears in the process list while the browser opens.
 - Scanning a folder that someone else prepared can no longer start a program named in that folder's git configuration. With most releases of git before 2.45, git could download an object that was missing from the repository, and the configuration chose the program that connects. Fogline now forbids git every connection. `git clone` never copies such a configuration, so the folder had to arrive another way, such as an archive.
+- Scanning a folder can no longer start a file named `git` that lies in it. Fogline runs git inside the scanned folder, so an entry of the `PATH` that is not a full path led there: `.`, an empty one, or the `./node_modules/.bin` that `pnpm exec` adds. A plain clone was enough. Fogline now leaves such entries out. A full path into the folder still counts, and `npx` adds one when it is started inside the repository. For a repository you do not trust, start Fogline from a folder outside it and pass the path.
 
 ### Fixed
 
