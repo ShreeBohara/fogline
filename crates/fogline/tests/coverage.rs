@@ -137,7 +137,7 @@ fn coverage_is_private_exact_revision_data_and_confers_no_score() {
         .output()
         .unwrap();
     assert!(!denied.status.success());
-    assert_eq!(repo.snapshot().unwrap(), before);
+    repo.assert_unchanged(&before);
     repo.git(["checkout", "--quiet", "--detach", &later])
         .unwrap();
     fs::create_dir_all(family.join(&later)).unwrap();
@@ -306,7 +306,7 @@ fn quitting_a_real_exercise_saves_only_the_confirmed_edge() {
     assert_eq!(edges[0]["case"].as_str().unwrap().len(), 64);
     assert!(!state.join("proofs").exists());
     no_credit(&repo, state);
-    assert_eq!(repo.snapshot().unwrap(), before);
+    repo.assert_unchanged(&before);
     repo.git(["checkout", "--quiet", "--detach", &later])
         .unwrap();
     assert_eq!(

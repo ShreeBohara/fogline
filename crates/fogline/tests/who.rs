@@ -190,7 +190,7 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     let invalid = run(&[]);
     assert!(!invalid.status.success());
     assert!(invalid.stdout.is_empty());
-    assert_eq!(before, fixture.snapshot().unwrap());
+    fixture.assert_unchanged(&before);
 }
 
 #[test]
@@ -290,5 +290,5 @@ fn shallow_history_only_credits_lines_with_an_observed_change() {
     assert!(files.get("surviving_agent").is_none());
     assert!(files.get("surviving_automation").is_none());
     assert_eq!(files["added"], json!([1]));
-    assert!(shallow.snapshot().unwrap() == before);
+    shallow.assert_unchanged(&before);
 }

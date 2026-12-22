@@ -308,7 +308,7 @@ mod tests {
         let full = export.path().join("source");
         crate::out::write_export(&full, &bundle, b"{}", b"{}", Some(&reader), 2).unwrap();
         assert_eq!(fs::read(full.join("bundle/source/0.json")).unwrap(), bytes);
-        assert_eq!(f.snapshot().unwrap(), baseline);
+        f.assert_unchanged(&baseline);
     }
 
     #[test]

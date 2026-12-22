@@ -45,7 +45,7 @@ fn json_is_the_same_manifest_for_defaults_subdirectories_and_worker_counts() {
         .unwrap();
     assert_eq!(success(&other), stderr);
     assert_eq!(other.stdout, first.stdout);
-    assert_eq!(fixture.snapshot().unwrap(), original);
+    fixture.assert_unchanged(&original);
 }
 
 #[test]

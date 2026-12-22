@@ -462,10 +462,7 @@ fn scan_leaves_the_repository_exactly_as_it_was() {
     let run = scan(&fixture.path());
     assert_scanned(&run, F3_SHORT);
 
-    assert!(
-        fixture.snapshot().unwrap() == before,
-        "the scan changed the repository"
-    );
+    fixture.assert_unchanged(&before);
 }
 
 /// In a partial clone git downloads a missing object when a command asks
@@ -486,10 +483,7 @@ fn scan_of_a_partial_clone_that_lacks_its_files_exits_with_3_and_downloads_nothi
     );
     assert!(run.stderr.contains("never downloads anything"), "{run:?}");
 
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "the scan changed the clone"
-    );
+    clone.assert_unchanged(&before);
 }
 
 /// Counting the lines of history needs every version of every file. A
@@ -511,10 +505,7 @@ fn scan_of_a_partial_clone_without_its_history_exits_with_3_and_downloads_nothin
     assert!(run.stderr.contains("never downloads anything"), "{run:?}");
     assert!(run.stderr.contains("`--history none`"), "{run:?}");
 
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "the scan changed the clone"
-    );
+    clone.assert_unchanged(&before);
 }
 
 #[test]
@@ -532,10 +523,7 @@ fn scan_of_a_partial_clone_reads_the_files_when_history_is_left_out() {
     assert_scanned(&run, F1_SHORT);
     assert_eq!(files_line(&run), files_line(&scan(&source.path())));
 
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "the scan changed the clone"
-    );
+    clone.assert_unchanged(&before);
 }
 
 #[test]
@@ -550,10 +538,7 @@ fn scan_of_a_partial_clone_that_lacks_nothing_works_and_downloads_nothing() {
     assert_eq!(files_line(&run), files_line(&whole));
     assert_eq!(history_line(&run), history_line(&whole));
 
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "the scan changed the clone"
-    );
+    clone.assert_unchanged(&before);
 }
 
 #[test]
@@ -947,10 +932,7 @@ fn scan_out_leaves_the_repository_exactly_as_it_was() {
     let temp = tempfile::tempdir().unwrap();
     let out = temp.path().join("bundle");
     assert_wrote_bundle(&scan_out(&fixture.path(), &out, &[]), &out);
-    assert!(
-        fixture.snapshot().unwrap() == before,
-        "the scan changed the repository"
-    );
+    fixture.assert_unchanged(&before);
 }
 
 /// A folder inside the repository is refused before anything is read or
@@ -978,11 +960,7 @@ fn scan_out_refuses_a_folder_inside_the_repository() {
     for out in inside {
         let run = scan_out(&repo, &out, &[]);
         assert_fails(&run, 2, "is inside the repository being scanned");
-        assert!(
-            fixture.snapshot().unwrap() == before,
-            "{} changed the repository",
-            out.display()
-        );
+        fixture.assert_unchanged(&before);
     }
 }
 
@@ -998,7 +976,7 @@ fn scan_out_refuses_a_link_into_the_repository() {
     std::os::unix::fs::symlink(fixture.path().join("src"), &link).unwrap();
     let run = scan_out(&fixture.path(), &link.join("bundle"), &[]);
     assert_fails(&run, 2, "is inside the repository being scanned");
-    assert!(fixture.snapshot().unwrap() == before);
+    fixture.assert_unchanged(&before);
 }
 
 #[test]
@@ -1008,7 +986,7 @@ fn scan_out_refuses_a_folder_inside_a_bare_repository() {
     let before = bare.snapshot().unwrap();
     let run = scan_out(&bare.path(), &bare.path().join("bundle"), &[]);
     assert_fails(&run, 2, "is inside the repository being scanned");
-    assert!(bare.snapshot().unwrap() == before);
+    bare.assert_unchanged(&before);
 
     // Outside it, the bundle holds the same files as the work tree's.
     let temp = tempfile::tempdir().unwrap();

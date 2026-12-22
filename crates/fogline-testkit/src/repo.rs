@@ -1,10 +1,10 @@
 //! Building git repositories with every source of variation pinned.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use tempfile::TempDir;
@@ -141,6 +141,11 @@ fn sign(command: &mut Command, who: Identity, unix_time: i64) {
         .env("GIT_COMMITTER_NAME", who.name)
         .env("GIT_COMMITTER_EMAIL", who.email)
         .env("GIT_COMMITTER_DATE", &date);
+}
+
+/// Puts the path into an error from the file system, which leaves it out.
+fn naming(path: &Path) -> impl FnOnce(io::Error) -> io::Error {
+    move |err| io::Error::new(err.kind(), format!("{}: {err}", path.display()))
 }
 
 /// The commit HEAD points to, or `None` in a repository with no commits.
@@ -423,7 +428,7 @@ impl Fixture {
         let mut found = Snapshot::new();
         let mut folders = vec![root.clone()];
         while let Some(folder) = folders.pop() {
-            for entry in fs::read_dir(&folder)? {
+            for entry in fs::read_dir(&folder).map_err(naming(&folder))? {
                 let entry = entry?;
                 let path = entry.path();
                 let relative = path
@@ -434,11 +439,39 @@ impl Fixture {
                     found.insert(relative, None);
                     folders.push(path);
                 } else {
-                    found.insert(relative, Some(fs::read(&path)?));
+                    let content = fs::read(&path).map_err(naming(&path))?;
+                    found.insert(relative, Some(content));
                 }
             }
         }
         Ok(found)
+    }
+
+    /// What is different under the fixture's folder since `before`: one line
+    /// for each path, in order, and none if everything is as it was. It
+    /// leaves contents out, which are mostly git objects.
+    pub fn changes_since(&self, before: &Snapshot) -> io::Result<Vec<String>> {
+        let now = self.snapshot()?;
+        let paths: BTreeSet<&PathBuf> = before.keys().chain(now.keys()).collect();
+        let mut changes = Vec::new();
+        for path in paths {
+            let what = match (before.get(path), now.get(path)) {
+                (None, _) => "added",
+                (_, None) => "removed",
+                (then, now) if then != now => "changed",
+                _ => continue,
+            };
+            changes.push(format!("{what} {}", path.display()));
+        }
+        Ok(changes)
+    }
+
+    /// Fails the test if anything under the fixture's folder is different
+    /// since `before`, and names each path that is.
+    #[track_caller]
+    pub fn assert_unchanged(&self, before: &Snapshot) {
+        let changes = self.changes_since(before).expect("read the fixture");
+        assert!(changes.is_empty(), "the fixture changed: {changes:#?}");
     }
 
     /// Runs git inside the fixture and returns its trimmed standard output.

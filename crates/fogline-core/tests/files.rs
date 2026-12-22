@@ -218,10 +218,8 @@ fn a_partial_clone_that_lacks_its_files_is_refused_and_left_alone() {
         matches!(result, Err(files::Error::MissingObjects { missing: 6 })),
         "{result:?}"
     );
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "listing changed the clone: something was downloaded"
-    );
+    // A download would show up as a new pack.
+    clone.assert_unchanged(&before);
 }
 
 /// With the files of the commit in the clone, there is nothing to download,
@@ -236,8 +234,5 @@ fn a_partial_clone_that_has_its_files_is_listed_and_left_alone() {
     let files = files::list(&found).unwrap();
 
     assert_eq!(files, list(&source));
-    assert!(
-        clone.snapshot().unwrap() == before,
-        "listing changed the clone"
-    );
+    clone.assert_unchanged(&before);
 }

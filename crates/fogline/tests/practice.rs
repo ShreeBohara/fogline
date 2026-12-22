@@ -292,7 +292,7 @@ fn practice_in_a_full_clone_counts_in_a_shallow_one() {
     let shallow = shallow_clone(&full);
     let before = shallow.snapshot().expect("snapshot");
     assert!(verified_lines(&shallow.path(), state.path()) > 0);
-    assert!(shallow.snapshot().expect("snapshot") == before);
+    shallow.assert_unchanged(&before);
 
     // The files decide, so a changed test needs new practice here too.
     let test = shallow.path().join("tests/test_stock.py");
@@ -313,7 +313,7 @@ fn practice_in_a_shallow_clone_counts_in_a_full_one_and_once_it_has_its_history(
     let state = tempfile::tempdir().expect("state folder");
     let before = shallow.snapshot().expect("snapshot");
     practise(&shallow, &docker, state.path());
-    assert!(shallow.snapshot().expect("snapshot") == before);
+    shallow.assert_unchanged(&before);
     assert!(verified_lines(&full.path(), state.path()) > 0, "full clone");
 
     // With the whole history, git finds the real first commit, and Fogline

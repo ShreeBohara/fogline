@@ -299,20 +299,64 @@ fn a_complete_partial_clone_is_a_partial_clone_that_lacks_nothing() {
 }
 
 #[test]
-fn a_snapshot_notices_a_new_file_and_a_changed_one() {
+fn a_snapshot_names_what_was_added_changed_and_removed() {
     let fixture = f1::build().unwrap();
     let before = fixture.snapshot().unwrap();
     assert!(
         before.len() > 20,
         "the snapshot should see the .git folder too"
     );
-    assert!(fixture.snapshot().unwrap() == before);
+    fixture.assert_unchanged(&before);
 
-    std::fs::write(fixture.path().join("new.txt"), "new\n").unwrap();
-    assert!(fixture.snapshot().unwrap() != before);
-    std::fs::remove_file(fixture.path().join("new.txt")).unwrap();
-    assert!(fixture.snapshot().unwrap() == before);
+    let file = fixture.path().join("new.txt");
+    std::fs::write(&file, "new\n").unwrap();
+    assert_eq!(fixture.changes_since(&before).unwrap(), ["added new.txt"]);
 
-    std::fs::write(fixture.path().join("src/app.py"), "changed\n").unwrap();
-    assert!(fixture.snapshot().unwrap() != before);
+    let with_file = fixture.snapshot().unwrap();
+    std::fs::write(&file, "old\n").unwrap();
+    assert_eq!(
+        fixture.changes_since(&with_file).unwrap(),
+        ["changed new.txt"]
+    );
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(
+        fixture.changes_since(&with_file).unwrap(),
+        ["removed new.txt"]
+    );
+    fixture.assert_unchanged(&before);
+}
+
+/// For one run on GitHub's computers, whose git is newer than the one here:
+/// what does a commit in a clone leave behind for a moment? The next commit
+/// fixes the cause and replaces this test.
+#[test]
+fn a_clone_is_at_rest_once_a_commit_has_returned() {
+    let clone = f1::build().unwrap().git_clone(&["--no-local"]).unwrap();
+    let mut seen = std::collections::BTreeMap::new();
+    for _ in 0..50 {
+        clone
+            .git([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "--message=More",
+            ])
+            .unwrap();
+        let changes = match clone.snapshot() {
+            Ok(before) => {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                clone.changes_since(&before).unwrap()
+            }
+            Err(err) => vec![format!("gone while it was read: {err}")],
+        };
+        for change in changes {
+            *seen.entry(change).or_insert(0) += 1;
+        }
+    }
+    let git = clone.git(["--version"]).unwrap();
+    assert!(seen.is_empty(), "{git}, 50 commits: {seen:#?}");
 }

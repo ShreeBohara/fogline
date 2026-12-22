@@ -96,7 +96,7 @@ fn existing_receipts_schedule_by_exact_function_and_distinct_utc_days() {
     assert_eq!(who["verified_lines"], 4);
     assert_eq!(who["evidence_score"], 0.8);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 6);
-    assert!(fixture.snapshot().unwrap() == before);
+    fixture.assert_unchanged(&before);
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn identical_source_and_test_carry_practice_to_any_revision() {
             "{}",
             String::from_utf8_lossy(&report.stderr)
         );
-        assert_eq!(before, fixture.snapshot().unwrap());
+        fixture.assert_unchanged(&before);
         serde_json::from_slice::<Value>(&report.stdout).unwrap()["verified_lines"]
             .as_u64()
             .unwrap()
@@ -277,10 +277,8 @@ fn practice_survives_squash_merges_amended_commits_worktrees_and_clones() {
     let check = |at: &Path, expected: u64, why: &str| {
         let before = fixture.snapshot().unwrap();
         assert_eq!(verified_lines(at, state.path()), expected, "{why}");
-        assert!(
-            before == fixture.snapshot().unwrap(),
-            "the scan wrote into {why}"
-        );
+        let changes = fixture.changes_since(&before).unwrap();
+        assert!(changes.is_empty(), "{why}: {changes:?}");
     };
 
     // A squash merge makes a new commit that does not descend from the
@@ -486,7 +484,7 @@ fn old_receipts_from_other_folders_count_where_source_and_test_are_identical() {
     assert_eq!(days.len(), 2, "{days:?}");
     assert!(days.contains(&("total", Some(2))), "{days:?}");
     assert!(days.contains(&("double", Some(1))), "{days:?}");
-    assert!(before == fixture.snapshot().unwrap(), "written into");
+    fixture.assert_unchanged(&before);
 
     // At the practised commit itself, the test can only be the same one.
     fixture
