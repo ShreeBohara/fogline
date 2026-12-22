@@ -139,12 +139,11 @@ pub(super) fn observe(
 }
 
 fn read(repo: &Repository) -> Result<Vec<Edge>, String> {
-    let mut edges = Vec::new();
-    // Observations are written under the repository's key. Those written
-    // before it existed, under the folder's key, are still read.
-    for family in state::families(repo, "coverage")? {
-        read_into(&family.join(&repo.head), repo, &mut edges)?;
-    }
+    // The same commit is the same repository, so an observation at this
+    // revision holds whichever checkout wrote it.
+    let mut edges = state::read_folders(repo, "coverage", |folder| {
+        read_dir(&folder.join(&repo.head), repo)
+    })?;
     edges.sort_by(|a, b| {
         (
             &a.test,
@@ -169,14 +168,11 @@ fn read(repo: &Repository) -> Result<Vec<Edge>, String> {
     Ok(edges)
 }
 
-fn read_into(
-    dir: &std::path::Path,
-    repo: &Repository,
-    edges: &mut Vec<Edge>,
-) -> Result<(), String> {
+fn read_dir(dir: &std::path::Path, repo: &Repository) -> Result<Vec<Edge>, String> {
+    let mut edges = Vec::new();
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(edges),
         Err(e) => return Err(e.to_string()),
     };
     for entry in entries {
@@ -202,7 +198,7 @@ fn read_into(
             edges.push(edge);
         }
     }
-    Ok(())
+    Ok(edges)
 }
 
 pub(super) fn starters(repo: &Repository, files: &Files) -> Result<Vec<Starter>, String> {

@@ -31,76 +31,106 @@ fn location() -> Result<PathBuf, String> {
         })
 }
 
-/// Practice belongs to code, not to one folder or one commit. Linked
-/// worktrees and fresh clones of a repository share the first commit of its
-/// main line, so they share one key. A squash merge or an amended commit
-/// keeps it too. Every receipt still names exact source and test blobs, so a
-/// shared key never credits code that differs.
-pub(super) fn repository_key(repo: &Repository) -> Result<String, String> {
-    static KEYS: OnceLock<Mutex<HashMap<(PathBuf, String), String>>> = OnceLock::new();
-    let cache = KEYS.get_or_init(Default::default);
+/// The first commit of the repository's main line, which tells it from every
+/// other repository. Linked worktrees and full clones share it, and a squash
+/// merge or an amended commit keeps it.
+///
+/// `None` in a shallow clone whose history does not reach back that far. Git
+/// then shows the oldest commit it holds as the first one, and only the
+/// network could tell the real one.
+pub(super) fn first_commit(repo: &Repository) -> Result<Option<String>, String> {
+    type Found = HashMap<(PathBuf, String), Option<String>>;
+    static FOUND: OnceLock<Mutex<Found>> = OnceLock::new();
+    let cache = FOUND.get_or_init(Default::default);
     let id = (repo.root.clone(), repo.head.clone());
-    if let Some(key) = cache.lock().map_err(|_| "state cache stopped")?.get(&id) {
-        return Ok(key.clone());
+    if let Some(first) = cache.lock().map_err(|_| "state cache stopped")?.get(&id) {
+        return Ok(first.clone());
     }
     // Following first parents ends at one root even when a merge brought in
-    // an unrelated history. In a shallow clone it ends at the boundary.
+    // an unrelated history.
     let output = fogline_core::git::output_in_with(
         &repo.root,
         &[("GIT_ALLOW_PROTOCOL", "")],
         &["rev-list", "--first-parent", "--max-parents=0", &repo.head],
     )
     .map_err(|e| e.to_string())?;
-    let roots = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let root = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     if !output.status.success()
-        || roots.len() != repo.head.len()
-        || !roots.bytes().all(|b| b.is_ascii_hexdigit())
+        || root.len() != repo.head.len()
+        || !root.bytes().all(|b| b.is_ascii_hexdigit())
     {
         return Err("Git could not identify the repository's first commit.".into());
     }
-    let key = digest(format!("first-commit\0{roots}").as_bytes());
+    // A shallow repository can still hold its whole main line, so the commit
+    // itself decides: a real first commit names no parent.
+    let cut_off = repo.shallow
+        && fogline_core::history::recorded_parents(repo, &root).map_err(|e| e.to_string())? > 0;
+    let first = (!cut_off).then_some(root);
     cache
         .lock()
         .map_err(|_| "state cache stopped")?
-        .insert(id, key.clone());
-    Ok(key)
-}
-
-/// Before December 2026 records were keyed by the checkout's folder. They
-/// are still read, so earlier practice keeps counting, and never written.
-fn legacy_key(repo: &Repository) -> Result<String, String> {
-    let physical = repo.root.canonicalize().map_err(|e| e.to_string())?;
-    Ok(digest(physical.as_os_str().as_encoded_bytes()))
+        .insert(id, first.clone());
+    Ok(first)
 }
 
 fn checked(path: PathBuf, repo: &Repository) -> Result<PathBuf, String> {
     crate::out::outside_repository(&path, repo).map_err(|e| e.message)
 }
 
+/// The name of the folder this checkout writes to: from the first commit or,
+/// in a shallow clone, from the checkout's own folder, as all of them were
+/// before 2026-12-19. It only keeps writers apart. Readers look into every
+/// folder.
+fn own_folder(repo: &Repository) -> Result<String, String> {
+    Ok(match first_commit(repo)? {
+        Some(first) => digest(format!("first-commit\0{first}").as_bytes()),
+        None => {
+            let folder = repo.root.canonicalize().map_err(|e| e.to_string())?;
+            digest(folder.as_os_str().as_encoded_bytes())
+        }
+    })
+}
+
 /// Where new records of one family are written for this revision.
 pub(super) fn directory(repo: &Repository, family: &str) -> Result<PathBuf, String> {
-    let path = location()?
-        .join(family)
-        .join(repository_key(repo)?)
-        .join(&repo.head);
-    checked(path, repo)
+    let folder = location()?.join(family).join(own_folder(repo)?);
+    checked(folder.join(&repo.head), repo)
 }
 
-/// Records of one family that do not depend on the revision, such as the
-/// daily answer limit, which must hold across commits.
+/// Records of one family that hold at every revision and in every checkout,
+/// such as the daily answer limit.
 pub(super) fn shared(repo: &Repository, family: &str) -> Result<PathBuf, String> {
-    checked(location()?.join(family).join(repository_key(repo)?), repo)
+    checked(location()?.join(family), repo)
 }
 
-/// Every folder that can hold this repository's records of one family, each
-/// with one subfolder per revision: the current key first, then the legacy one.
-pub(super) fn families(repo: &Repository, family: &str) -> Result<Vec<PathBuf>, String> {
-    let base = location()?.join(family);
+/// Reads every folder with records of one family, each with one subfolder per
+/// revision. Any of them can hold practice that counts here: its name does
+/// not say which repository wrote it, so the records themselves decide.
+///
+/// A folder that cannot be read is an error only when it is this checkout's
+/// own. Otherwise one run with `sudo` in one repository could hide the
+/// practice in all of them.
+pub(super) fn read_folders<T>(
+    repo: &Repository,
+    family: &str,
+    read: impl Fn(&Path) -> Result<Vec<T>, String>,
+) -> Result<Vec<T>, String> {
+    let own = own_folder(repo)?;
+    let entries = match fs::read_dir(checked(location()?.join(family), repo)?) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e.to_string()),
+    };
     let mut found = Vec::new();
-    for key in [repository_key(repo)?, legacy_key(repo)?] {
-        let path = checked(base.join(key), repo)?;
-        if !found.contains(&path) {
-            found.push(path);
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if !entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            continue;
+        }
+        match read(&entry.path()) {
+            Ok(records) => found.extend(records),
+            Err(_) if entry.file_name() != own.as_str() => {}
+            Err(e) => return Err(e),
         }
     }
     Ok(found)
@@ -139,4 +169,46 @@ pub(super) fn publish(path: &Path, bytes: &[u8]) -> Result<bool, String> {
         .and_then(|directory| directory.sync_all())
         .map_err(|e| e.to_string())?;
     Ok(created)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fogline_core::repo::discover;
+    use fogline_testkit::{Identity, RepoBuilder};
+
+    #[test]
+    fn only_a_history_cut_off_on_the_main_line_hides_the_first_commit() {
+        let author = Identity {
+            name: "Fixture",
+            email: "fixture@example.invalid",
+        };
+        let builder = RepoBuilder::new().unwrap();
+        builder.write("a.txt", "a\n").unwrap();
+        let root = builder.commit(author, 1_700_000_000, "Start").unwrap();
+        builder.start_branch("side").unwrap();
+        for (time, text) in [(1_700_000_010, "b\n"), (1_700_000_020, "c\n")] {
+            builder.write("side.txt", text).unwrap();
+            builder.commit(author, time, "Side work").unwrap();
+        }
+        builder.switch("main").unwrap();
+        builder.write("a.txt", "b\n").unwrap();
+        builder.commit(author, 1_700_000_030, "More").unwrap();
+        let full = builder.finish().unwrap();
+        let first = |checkout: &fogline_testkit::Fixture| {
+            let repo = discover(&checkout.path()).unwrap();
+            (repo.shallow, first_commit(&repo).unwrap())
+        };
+        assert_eq!(first(&full), (false, Some(root.clone())));
+
+        let cut_off = full.git_clone(&["--depth", "1", "--no-local"]).unwrap();
+        assert_eq!(first(&cut_off), (true, None));
+
+        // Only the other branch is cut off here, and the main line is whole.
+        let elsewhere = full.git_clone(&["--single-branch", "--no-local"]).unwrap();
+        elsewhere
+            .git(["fetch", "--quiet", "--depth", "1", "origin", "side"])
+            .unwrap();
+        assert_eq!(first(&elsewhere), (true, Some(root)));
+    }
 }

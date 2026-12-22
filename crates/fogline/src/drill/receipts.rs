@@ -9,7 +9,7 @@ use fogline_core::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::io::{self, Read};
+use std::io::Read;
 
 const MAX_RECEIPT_BYTES: u64 = 65_536;
 
@@ -17,6 +17,10 @@ const MAX_RECEIPT_BYTES: u64 = 65_536;
 pub(super) struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
+    /// Which repository this is. Absent when that was not known: in a shallow
+    /// clone, and in receipts written before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_commit: Option<String>,
     pub head: String,
     pub path: String,
     pub blob: String,
@@ -67,6 +71,7 @@ pub(super) fn save(
     let test = mission.test.pinned_test(files)?;
     let receipt = Receipt {
         session_id: Some(session_id.to_owned()),
+        first_commit: state::first_commit(repo)?,
         head: repo.head.clone(),
         path: entry.path.clone(),
         blob: entry.blob_id.clone(),
@@ -140,40 +145,27 @@ fn read_record(path: &std::path::Path) -> Result<Option<Receipt>, String> {
     }))
 }
 
-/// Every receipt that can count at this revision. Receipts are found by the
-/// repository's key, not by its folder, and a receipt from another revision
-/// counts wherever its test is still byte-identical: after a squash merge, an
-/// amended commit or a rebase as much as on a descendant. `proofs` and
-/// `verified_lines` then also require the same source blob, so credit only
-/// ever lands on code identical to what was practised.
+/// Every receipt that can count at this revision, whichever checkout wrote
+/// it. A receipt from another revision counts wherever its test is still
+/// byte-identical: after a squash merge, an amended commit or a rebase as much
+/// as on a descendant. `proofs` and `verified_lines` then also require the
+/// same source blob, so credit only ever lands on code identical to what was
+/// practised.
+///
+/// A receipt that names another repository never counts. When the receipt or
+/// this checkout cannot name its repository, the identical files decide alone.
 pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
-    let mut events = Vec::new();
-    let mut other = Vec::new();
-    for family in state::families(repo, "proofs")? {
-        let revisions = match fs::read_dir(&family) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e.to_string()),
-        };
-        for item in revisions {
-            let item = item.map_err(|e| e.to_string())?;
-            let name = item.file_name();
-            let Some(head) = name.to_str() else { continue };
-            if head.len() != repo.head.len()
-                || !head.bytes().all(|b| b.is_ascii_hexdigit())
-                || !item.file_type().map_err(|e| e.to_string())?.is_dir()
-            {
-                continue;
-            }
-            let mut records = read_dir(&item.path(), head)?;
-            if head == repo.head {
-                events.append(&mut records);
-            } else {
-                records.retain(|r| r.test_blob.is_some() && super::snapshot::safe_path(&r.test));
-                other.append(&mut records);
-            }
-        }
-    }
+    let here = state::first_commit(repo)?;
+    let all = state::read_folders(repo, "proofs", |folder| read_folder(folder, repo))?;
+    // The same commit is the same repository.
+    let (mut events, mut other): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|r| r.head == repo.head);
+    other.retain(|r| {
+        r.test_blob.is_some()
+            && super::snapshot::safe_path(&r.test)
+            && super::snapshot::safe_path(&r.path)
+            && (r.first_commit.is_none() || here.is_none() || r.first_commit == here)
+    });
     if !other.is_empty() {
         let paths: BTreeSet<_> = other.iter().map(|r| r.test.as_bytes()).collect();
         let files = fogline_core::files::list_paths(repo, &paths).map_err(|e| e.to_string())?;
@@ -200,14 +192,26 @@ pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
     Ok(events)
 }
 
+/// The receipts in one folder, from every revision it holds.
+fn read_folder(folder: &std::path::Path, repo: &Repository) -> Result<Vec<Receipt>, String> {
+    let mut found = Vec::new();
+    for item in fs::read_dir(folder).map_err(|e| e.to_string())? {
+        let item = item.map_err(|e| e.to_string())?;
+        let name = item.file_name();
+        let Some(head) = name.to_str() else { continue };
+        if head.len() == repo.head.len()
+            && head.bytes().all(|b| b.is_ascii_hexdigit())
+            && item.file_type().map_err(|e| e.to_string())?.is_dir()
+        {
+            found.append(&mut read_dir(&item.path(), head)?);
+        }
+    }
+    Ok(found)
+}
+
 fn read_dir(dir: &std::path::Path, head: &str) -> Result<Vec<Receipt>, String> {
-    let entries = match fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e.to_string()),
-    };
     let mut result = Vec::new();
-    for item in entries {
+    for item in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let item = item.map_err(|e| e.to_string())?;
         if item.path().extension().is_none_or(|ext| ext != "json")
             || !item.file_type().map_err(|e| e.to_string())?.is_file()
@@ -291,6 +295,7 @@ mod tests {
     fn example(session: &str, day: u64) -> Receipt {
         Receipt {
             session_id: Some(session.to_owned()),
+            first_commit: None,
             head: "a".repeat(40),
             path: "src/parser.rs".into(),
             blob: "b".repeat(40),
