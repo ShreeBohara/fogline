@@ -9,7 +9,7 @@ use fogline_testkit::docker::FakeDocker;
 use fogline_testkit::{Fixture, Identity, RepoBuilder};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 const WHO: Identity = Identity {
@@ -80,13 +80,17 @@ fn runs(docker: &FakeDocker) -> usize {
         .count()
 }
 
-fn verified_lines(dir: &Path, state: &Path) -> u64 {
-    let report = Command::new(env!("CARGO_BIN_EXE_fogline"))
+fn who(dir: &Path, state: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_fogline"))
         .current_dir(dir)
         .env("FOGLINE_STATE_DIR", state)
         .args(["who", "stock.py"])
         .output()
-        .expect("run fogline who");
+        .expect("run fogline who")
+}
+
+fn verified_lines(dir: &Path, state: &Path) -> u64 {
+    let report = who(dir, state);
     assert!(report.status.success(), "{}", text(&report.stderr));
     serde_json::from_slice::<serde_json::Value>(&report.stdout).expect("a JSON report")
         ["verified_lines"]
@@ -378,10 +382,34 @@ fn a_copy_in_another_repository_shares_the_day_but_not_the_practice() {
     let state = tempfile::tempdir().expect("state folder");
     practise(&repo, &docker, state.path());
 
+    // Nothing here shows that practice, so the refusal has to say where the
+    // answer may have been given.
     assert_eq!(verified_lines(&copy.path(), state.path()), 0);
     let again = drill(&copy.path(), &docker, state.path(), &[], "'3 bolts'\n");
-    assert!(!again.status.success());
-    assert!(text(&again.stderr).contains("already has a graded answer today"));
+    let message = text(&again.stderr);
+    assert!(
+        !again.status.success() && message.contains("today, here or in another copy of this code."),
+        "{message}"
+    );
+}
+
+/// What `look` sees while this user may not open `path`.
+fn while_closed<T>(path: &Path, look: impl FnOnce() -> T) -> T {
+    let allow = |mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("permissions");
+    };
+    allow(0o000);
+    let seen = look();
+    // Opened again, so that the scratch folder can be deleted.
+    allow(0o700);
+    seen
+}
+
+fn only_entry(dir: &Path) -> PathBuf {
+    let mut entries = std::fs::read_dir(dir).expect("a folder");
+    let entry = entries.next().expect("one entry").expect("an entry");
+    assert!(entries.next().is_none(), "{}", dir.display());
+    entry.path()
 }
 
 /// Fogline looks for practice in the folders of every checkout. One run with
@@ -397,16 +425,64 @@ fn a_closed_folder_of_another_repository_does_not_hide_practice() {
     let revision = other.join("0".repeat(40));
     std::fs::create_dir_all(&revision).expect("another repository's folder");
     for closed in [&revision, &other] {
-        let allow = |mode| {
-            std::fs::set_permissions(closed, std::fs::Permissions::from_mode(mode))
-                .expect("permissions");
-        };
-        allow(0o000);
-        let lines = verified_lines(&repo.path(), state.path());
-        // Opened again, so that the scratch folder can be deleted.
-        allow(0o700);
+        let lines = while_closed(closed, || verified_lines(&repo.path(), state.path()));
         assert!(lines > 0, "{}", closed.display());
     }
+}
+
+/// The same for a single record or revision, beside practice that counts.
+#[test]
+fn a_closed_record_hides_only_itself() {
+    let full = two_commits();
+    let shallow = shallow_clone(&full);
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    practise(&shallow, &docker, state.path());
+    // What the full clone shows: practised lines, and tests seen to work.
+    let shown = || {
+        let report = Command::new(env!("CARGO_BIN_EXE_fogline"))
+            .args(["coverage", "--json", "--repo"])
+            .arg(full.path())
+            .env("FOGLINE_STATE_DIR", state.path())
+            .output()
+            .expect("run fogline coverage");
+        let report: serde_json::Value =
+            serde_json::from_slice(&report.stdout).expect("a JSON report");
+        let tests = report["edges"].as_array().map_or(0, Vec::len);
+        (verified_lines(&full.path(), state.path()), tests)
+    };
+    let all = shown();
+    assert!(all.0 > 0 && all.1 > 0, "{all:?}");
+
+    // The shallow clone wrote each family into one folder, for one revision.
+    for family in ["proofs", "coverage"] {
+        let folder = only_entry(&state.path().join(family));
+        let record = only_entry(&folder).join("closed.json");
+        std::fs::write(&record, "not a record").expect("a record");
+        let revision = folder.join("0".repeat(40));
+        std::fs::create_dir(&revision).expect("another revision");
+        for closed in [&record, &revision] {
+            assert_eq!(while_closed(closed, shown), all, "{}", closed.display());
+        }
+    }
+}
+
+/// In the checkout's own folder it must not vanish without a word.
+#[test]
+fn a_closed_record_of_this_checkout_is_reported() {
+    let repo = fixture("Count the items.");
+    let docker = FakeDocker::new(PASS).expect("stand-in Docker");
+    let state = tempfile::tempdir().expect("state folder");
+    practise(&repo, &docker, state.path());
+    let revision = only_entry(&only_entry(&state.path().join("proofs")));
+    let record = only_entry(&revision);
+    let told = while_closed(&record, || {
+        // Root can open everything.
+        std::fs::File::open(&record).is_ok()
+            || text(&who(&repo.path(), state.path()).stderr)
+                .contains("could not read local exercise receipts")
+    });
+    assert!(told);
 }
 
 #[test]

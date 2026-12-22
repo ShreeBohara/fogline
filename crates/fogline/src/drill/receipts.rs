@@ -1,7 +1,8 @@
 //! Each passed session publishes one immutable receipt. Legacy region-keyed
 //! receipts remain valid observations at their last recorded timestamp.
 use super::mission::{Edit, MAX_ASSERTION_BYTES, Mission};
-use super::{schedule, state};
+use super::schedule;
+use super::state::{self, Folder};
 use fogline_core::{
     files::{FileEntry, Files},
     repo::Repository,
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::Read;
+use std::path::Path;
 
 const MAX_RECEIPT_BYTES: u64 = 65_536;
 
@@ -156,14 +158,15 @@ fn read_record(path: &std::path::Path) -> Result<Option<Receipt>, String> {
 /// this checkout cannot name its repository, the identical files decide alone.
 pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
     let here = state::first_commit(repo)?;
-    let all = state::read_folders(repo, "proofs", |folder| read_folder(folder, repo))?;
+    let mut all = Vec::new();
+    for folder in state::folders(repo, "proofs")? {
+        all.append(&mut folder.or_skip(read_folder(&folder, repo))?);
+    }
     // The same commit is the same repository.
     let (mut events, mut other): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|r| r.head == repo.head);
     other.retain(|r| {
         r.test_blob.is_some()
-            && super::snapshot::safe_path(&r.test)
-            && super::snapshot::safe_path(&r.path)
             && (r.first_commit.is_none() || here.is_none() || r.first_commit == here)
     });
     if !other.is_empty() {
@@ -193,9 +196,9 @@ pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
 }
 
 /// The receipts in one folder, from every revision it holds.
-fn read_folder(folder: &std::path::Path, repo: &Repository) -> Result<Vec<Receipt>, String> {
+fn read_folder(folder: &Folder, repo: &Repository) -> Result<Vec<Receipt>, String> {
     let mut found = Vec::new();
-    for item in fs::read_dir(folder).map_err(|e| e.to_string())? {
+    for item in fs::read_dir(&folder.path).map_err(|e| e.to_string())? {
         let item = item.map_err(|e| e.to_string())?;
         let name = item.file_name();
         let Some(head) = name.to_str() else { continue };
@@ -203,13 +206,14 @@ fn read_folder(folder: &std::path::Path, repo: &Repository) -> Result<Vec<Receip
             && head.bytes().all(|b| b.is_ascii_hexdigit())
             && item.file_type().map_err(|e| e.to_string())?.is_dir()
         {
-            found.append(&mut read_dir(&item.path(), head)?);
+            found.append(&mut folder.or_skip(read_revision(folder, &item.path(), head))?);
         }
     }
     Ok(found)
 }
 
-fn read_dir(dir: &std::path::Path, head: &str) -> Result<Vec<Receipt>, String> {
+/// The receipts of one revision, in its subfolder `dir`.
+fn read_revision(folder: &Folder, dir: &Path, head: &str) -> Result<Vec<Receipt>, String> {
     let mut result = Vec::new();
     for item in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let item = item.map_err(|e| e.to_string())?;
@@ -218,11 +222,15 @@ fn read_dir(dir: &std::path::Path, head: &str) -> Result<Vec<Receipt>, String> {
         {
             continue;
         }
-        if let Some(receipt) = read_record(&item.path())?
+        if let Some(receipt) = folder.or_skip(read_record(&item.path()))?
             && receipt.head == head
             && receipt.passed_tests > 0
             && receipt.first > 0
             && receipt.last >= receipt.first
+            // Git stops with an error on a path that leads out of the
+            // repository, and one odd receipt would hide all the others.
+            && super::snapshot::safe_path(&receipt.path)
+            && super::snapshot::safe_path(&receipt.test)
         {
             result.push(receipt);
         }
@@ -314,6 +322,15 @@ mod tests {
         }
     }
 
+    /// The receipts in `dir`, read as this checkout's own folder.
+    fn stored(dir: &Path, head: &str) -> Vec<Receipt> {
+        let own = Folder {
+            path: dir.to_owned(),
+            own: true,
+        };
+        read_revision(&own, dir, head).unwrap()
+    }
+
     #[test]
     fn receipt_size_and_assertion_limits_apply_when_reading_and_retrying() {
         let dir = tempfile::tempdir().unwrap();
@@ -326,16 +343,16 @@ mod tests {
         let mut bytes = fs::read(&file).unwrap();
         bytes.resize(MAX_RECEIPT_BYTES as usize, b' ');
         fs::write(&file, &bytes).unwrap();
-        assert_eq!(read_dir(dir.path(), &receipt.head).unwrap().len(), 1);
+        assert_eq!(stored(dir.path(), &receipt.head).len(), 1);
         append(dir.path(), &receipt).unwrap();
         bytes.push(b' ');
         fs::write(&file, bytes).unwrap();
-        assert!(read_dir(dir.path(), &receipt.head).unwrap().is_empty());
+        assert!(stored(dir.path(), &receipt.head).is_empty());
         assert!(append(dir.path(), &receipt).is_err());
 
         receipt.assertion.as_mut().unwrap().push('x');
         fs::write(&file, serde_json::to_vec(&receipt).unwrap()).unwrap();
-        assert!(read_dir(dir.path(), &receipt.head).unwrap().is_empty());
+        assert!(stored(dir.path(), &receipt.head).is_empty());
         assert!(append(dir.path(), &receipt).is_err());
     }
 
@@ -358,11 +375,11 @@ mod tests {
             }
         });
         let target = example(&format!("{:032x}", 0), day);
-        let stored = read_dir(dir.path(), &target.head).unwrap();
-        assert_eq!(stored.len(), 4);
-        let expected_due = schedule::next_date(&stored[..1], &target, day * 86_400).unwrap();
+        let receipts = stored(dir.path(), &target.head);
+        assert_eq!(receipts.len(), 4);
+        let expected_due = schedule::next_date(&receipts[..1], &target, day * 86_400).unwrap();
         assert_eq!(
-            schedule::next_date(&stored, &target, day * 86_400).unwrap(),
+            schedule::next_date(&receipts, &target, day * 86_400).unwrap(),
             expected_due
         );
         let mut conflicting = target;
@@ -373,11 +390,11 @@ mod tests {
         assert!(append(dir.path(), &retried).is_err());
         retried.assertion = None;
         append(dir.path(), &retried).unwrap();
-        let prior = read_dir(dir.path(), &retried.head).unwrap();
+        let prior = stored(dir.path(), &retried.head);
         assert!(prior.iter().all(|r| r.recorded_at == day * 86_400));
         retried.session_id = Some("e".repeat(32));
         append(dir.path(), &retried).unwrap();
-        let continued = read_dir(dir.path(), &retried.head).unwrap();
+        let continued = stored(dir.path(), &retried.head);
         assert_eq!(continued.len(), 5);
         assert_ne!(
             schedule::next_date(&continued, &retried, retried.recorded_at).unwrap(),

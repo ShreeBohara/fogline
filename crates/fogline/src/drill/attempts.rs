@@ -76,8 +76,10 @@ fn slot(base: &Path, function: &str, day: u64) -> PathBuf {
 }
 
 fn refusal(day: u64) -> Result<String, String> {
+    // "Another copy" explains the refusal to someone who sees no practice
+    // here: the answer can come from another project with the same function.
     Ok(format!(
-        "This function already has a graded answer today. It can be graded again on {} UTC.",
+        "This function already has a graded answer today, here or in another copy of this code. It can be graded again on {} UTC.",
         schedule::iso_date(day + 1)?
     ))
 }

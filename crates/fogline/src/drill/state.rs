@@ -103,18 +103,31 @@ pub(super) fn shared(repo: &Repository, family: &str) -> Result<PathBuf, String>
     checked(location()?.join(family), repo)
 }
 
-/// Reads every folder with records of one family, each with one subfolder per
-/// revision. Any of them can hold practice that counts here: its name does
-/// not say which repository wrote it, so the records themselves decide.
-///
-/// A folder that cannot be read is an error only when it is this checkout's
-/// own. Otherwise one run with `sudo` in one repository could hide the
-/// practice in all of them.
-pub(super) fn read_folders<T>(
-    repo: &Repository,
-    family: &str,
-    read: impl Fn(&Path) -> Result<Vec<T>, String>,
-) -> Result<Vec<T>, String> {
+/// A folder with records of one family, with one subfolder per revision.
+pub(super) struct Folder {
+    pub(super) path: PathBuf,
+    /// Whether this checkout writes to it.
+    pub(super) own: bool,
+}
+
+impl Folder {
+    /// Decides about a part of the folder that could not be read. In this
+    /// checkout's own folder that is an error, or its practice would vanish
+    /// without a word. In any other folder only that part is skipped, or one
+    /// run with `sudo` in one repository could hide the practice in all.
+    pub(super) fn or_skip<T: Default>(&self, read: Result<T, String>) -> Result<T, String> {
+        if self.own {
+            read
+        } else {
+            Ok(read.unwrap_or_default())
+        }
+    }
+}
+
+/// Every folder with records of one family. Any of them can hold practice
+/// that counts here: its name does not say which repository wrote it, so the
+/// records themselves decide.
+pub(super) fn folders(repo: &Repository, family: &str) -> Result<Vec<Folder>, String> {
     let own = own_folder(repo)?;
     let entries = match fs::read_dir(checked(location()?.join(family), repo)?) {
         Ok(entries) => entries,
@@ -124,13 +137,11 @@ pub(super) fn read_folders<T>(
     let mut found = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|e| e.to_string())?;
-        if !entry.file_type().map_err(|e| e.to_string())?.is_dir() {
-            continue;
-        }
-        match read(&entry.path()) {
-            Ok(records) => found.extend(records),
-            Err(_) if entry.file_name() != own.as_str() => {}
-            Err(e) => return Err(e),
+        if entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            found.push(Folder {
+                path: entry.path(),
+                own: entry.file_name() == own.as_str(),
+            });
         }
     }
     Ok(found)

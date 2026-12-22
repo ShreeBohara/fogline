@@ -525,3 +525,70 @@ fn old_receipts_from_other_folders_count_where_source_and_test_are_identical() {
         assert_eq!(found, expected, "{why}");
     }
 }
+
+/// Git stops with an error on a path that leads out of the repository. One
+/// such receipt, in any folder, must not hide the others.
+#[test]
+fn a_receipt_with_a_path_outside_the_repository_is_skipped() {
+    let builder = RepoBuilder::new().unwrap();
+    builder
+        .write("total.py", "def total(a, b):\n    return a + b\n")
+        .unwrap();
+    builder
+        .write(
+            "test_total.py",
+            "def test_total():\n    assert total(2, 3) == 5\n",
+        )
+        .unwrap();
+    let author = Identity {
+        name: "Fixture",
+        email: "fixture@example.invalid",
+    };
+    let head = builder.commit(author, 1_700_000_000, "Add total").unwrap();
+    let fixture = builder.finish().unwrap();
+    let blob = |path: &str| fixture.git(["rev-parse", &format!("HEAD:{path}")]).unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let write = |folder: &Path, receipt: &Value| {
+        fs::create_dir_all(folder).unwrap();
+        fs::write(
+            folder.join("receipt.json"),
+            serde_json::to_vec(receipt).unwrap(),
+        )
+        .unwrap();
+    };
+    let good = json!({
+        "session_id": "a".repeat(32), "first_commit": head, "head": head,
+        "path": "total.py", "blob": blob("total.py"), "symbol": "total", "first": 1, "last": 2,
+        "kind": "predict", "test": "test_total.py", "test_blob": blob("test_total.py"),
+        "selector": "test_total", "passed_tests": 1, "recorded_at": 1_700_000_300,
+        "image": "sha256:fixture"
+    });
+    write(&receipts_for(state.path(), &head, &head), &good);
+    for field in ["path", "test"] {
+        // The last one leads out on Windows only.
+        for path in ["/etc/passwd", "../total.py", "", "a\0b.py", "C:/total.py"] {
+            let mut odd = good.clone();
+            odd["session_id"] = json!("b".repeat(32));
+            odd["symbol"] = json!("odd");
+            odd[field] = json!(path);
+            write(&receipts_for(state.path(), "another", &head), &odd);
+            let output = Command::new(env!("CARGO_BIN_EXE_fogline"))
+                .args(["reviews", "--all", "--json", "--repo"])
+                .arg(fixture.path())
+                .env("FOGLINE_STATE_DIR", state.path())
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{field} {path:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let queue: Value = serde_json::from_slice(&output.stdout).unwrap();
+            let reviews = queue["reviews"].as_array().unwrap();
+            assert!(
+                reviews.iter().any(|review| review["symbol"] == "total"),
+                "{field} {path:?}: {queue}"
+            );
+        }
+    }
+}
