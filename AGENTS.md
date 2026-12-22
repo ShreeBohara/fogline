@@ -2,7 +2,7 @@
 
 This file is for any AI coding agent that works on Fogline: Codex, Cursor, Claude Code (through `CLAUDE.md`), Copilot, Gemini and the rest. It is the one place for the rules. People can read it too.
 
-Fogline is a local-first tool that maps which parts of a codebase arrived in agent-attributed commits, and later which parts have evidence that a person understands them. A Rust engine reads git and writes a bundle of JSON files, and a browser viewer draws the map. It is pre-alpha: Phase 1 of ten is being built.
+Fogline is a local-first tool that maps which parts of a codebase arrived in agent-attributed commits, and later which parts have evidence that a person understands them. A Rust engine reads git and writes a bundle of JSON files, and a browser viewer draws the map. It is pre-alpha: Phase 1 of ten is not closed, and parts of Phases 2 to 5 are already on `main` (`STATUS.md` says which).
 
 ## Get oriented first
 
@@ -10,7 +10,7 @@ Read these in order:
 
 1. `STATUS.md`: where the work stands, what comes next, and what waits on the maintainer.
 2. `docs/plan.md`: why the product exists, what it is, and the ten phases.
-3. `docs/specs/phase-1.md`: what is being built now, task by task, with each decision and its evidence.
+3. `docs/specs/phase-1.md`: the first phase, task by task, with each decision and its evidence. Later work has its own specs in `docs/specs/`.
 4. `docs/ui.md`: the bar the viewer has to meet.
 5. `docs/adr/` for decisions that would be expensive to reverse, and `CHANGELOG.md` for what changed.
 
@@ -58,7 +58,9 @@ If `notes/maintainer.md` exists, it is the maintainer's private log. Git ignores
 
 - For every commit Codex creates, including a squash commit, end the message with a blank line and the trailer `Co-authored-by: Codex <codex@openai.com>`. Fogline recognises this exact trailer.
 - Work on short-lived branches from `main` and open pull requests. Squash merges, with conventional-commit subjects.
-- Commit, push, merge, or change a repository setting only when the maintainer says so. That means one direct question for each pull request, not one yes for everything. Never turn on auto-merge unless asked.
+- An agent may commit and push to its own branch and open a draft pull request without asking. The maintainer decided this on 2026-12-21.
+- Marking a pull request ready, merging it, publishing or releasing, changing a repository setting, and anything that costs money still need the maintainer's word. For merges that means one direct question for each pull request, not one yes for everything.
+- Never push to `main`, never force-push unless asked, and never turn on auto-merge unless asked.
 - CI is required on `main`, but branch protection is not on yet, so a merge does not wait for the checks by itself. Look at the checks once, merge only when every one has passed, and pin the merge to the tested commit: `gh pr merge <n> --squash --match-head-commit <sha>`.
 - When a pull request conflicts with `main`, merge `main` into the branch and push normally. No rebase with a forced push unless asked.
 - Every pull request says how it was verified, with numbers a test or a command can reproduce.
