@@ -336,15 +336,20 @@ async function checkSameCamera(browser) {
       const { w, h, pixels, fields, toScreen, stage } = window.__kenmapLand.measure();
       const missed = [];
       let checked = 0;
-      for (const f of fields)
+      // Without a graphics card the fog is drawn in coarse pixels. Closer to the edge of a field
+      // than this, such a pixel may rightly belong to the hedge.
+      const near = 1.5 * Math.max(stage.w / w, stage.h / h);
+      for (const f of fields) {
+        const [left, top] = toScreen(f.x, f.y);
+        const [right, bottom] = toScreen(f.x + f.w, f.y + f.h);
+        const a = Math.max(0.12, near / (right - left));
+        const b = Math.max(0.12, near / (bottom - top));
         for (const [i, j] of [
-          [0.12, 0.12],
-          [0.88, 0.12],
-          [0.12, 0.88],
-          [0.88, 0.88],
+          [a, b],
+          [1 - a, b],
+          [a, 1 - b],
+          [1 - a, 1 - b],
         ]) {
-          const [left, top] = toScreen(f.x, f.y);
-          const [right, bottom] = toScreen(f.x + f.w, f.y + f.h);
           const [x, y] = toScreen(f.x + i * f.w, f.y + j * f.h);
           if (right - left < 40 || bottom - top < 40) continue;
           if (x < 5 || y < 5 || x > stage.w - 5 || y > stage.h - 5) continue;
@@ -353,6 +358,7 @@ async function checkSameCamera(browser) {
           const alpha = pixels[4 * (row * w + Math.floor((x / stage.w) * w)) + 3];
           if (alpha < 200) missed.push([f.parcel.path, i, j, alpha]);
         }
+      }
       return { missed, checked };
     });
     assert(missed.checked > 20, `only ${missed.checked} places checked`);
