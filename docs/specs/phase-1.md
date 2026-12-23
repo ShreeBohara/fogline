@@ -1,6 +1,8 @@
 # Phase 1 spec — reset and tracer bullet
 
-Status: scan-to-map implementation under review · Updated 2026-12-02 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Fogline**
+Status: scan to map is on `main`; the experiments, the release and the engine gate are open · Updated 2026-12-22 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Fogline**
+
+Later phases have since changed the viewer, the local server and the bundle. Where they differ from this page, their specs in this folder and the code are current.
 
 How to read this:
 
@@ -69,6 +71,8 @@ Checked on 2026-11-15.
 
 The maintainer chose Fogline as the final name on 2026-12-02. The npm scope `@fogline` could not be checked without an account. If it is taken, the platform packages use unscoped names.
 
+Checked again on 2026-12-22: npm and PyPI were still free, but [`fogline` on crates.io](https://crates.io/crates/fogline) has been another tool with a similar aim since 2026-12-16, so the name becomes final before the first publish.
+
 ---
 
 ## 4. The slice
@@ -114,7 +118,7 @@ STATUS.md              where the work stands and what comes next, updated with e
 
 Toolchain: Rust 1.100.0 (edition 2024), Node 26 LTS, pnpm 12, TypeScript 7, Vite 8, React 19.3, Vitest 5, Playwright 1.65, Biome 2.6.
 
-The scan uses clap for its CLI, serde and serde_json for the bundle encoding, sha2 for its checksums and thiserror for typed errors. The developer-only schema command enables the optional schemars feature. Rust dependencies are pinned in `Cargo.lock`. The loopback server uses Hyper for HTTP/1, hyper-util to adapt Tokio sockets, http-body-util for immutable response bodies, Tokio for loopback I/O and getrandom for a new URL token. Playwright tests the built viewer in Chromium.
+The scan uses clap for its CLI, serde and serde_json for the bundle encoding, sha2 for its checksums and thiserror for typed errors. The developer-only schema command enables the optional schemars feature. Rust dependencies are pinned in `Cargo.lock`. The loopback server uses Hyper for HTTP/1, hyper-util to adapt Tokio sockets, http-body-util for immutable response bodies, Tokio for loopback I/O and getrandom for a new URL token. Playwright tests the built viewer in Chromium, Firefox and WebKit.
 
 A Rust-only build supports `scan` and `version`. Build the viewer before compiling a binary that supports `open` and `export`.
 
@@ -154,7 +158,7 @@ Illustrative output of `fogline` on a large repository with no agent signatures:
 fogline 0.1.0 · django @ f24f38c (main)
   files     7,102 (1,122,175 lines, 1,379 binary)
   history   35,123 commits (591 merges), 3,426,961 lines added, 2,301,419 deleted
-  agents    no agent signatures found; showing churn instead
+  agents    no agent signatures found
   map       http://127.0.0.1:53412/9f3c…/      Ctrl-C to stop
 ```
 
@@ -167,7 +171,7 @@ fogline 0.0.1 · codebaseqa @ f857867 (detached)
   agents    at least 17 agent-attributed commits out of 51 (Claude Code 17), with an estimated 14% of added lines
 ```
 
-The `agents` line names each tool with the commits that carry its mark. Its wording follows §5.2: the commit count reads "at least" and the share of lines reads "estimated". With no agent-attributed commit it reads `no agent signatures found`; "showing churn instead" is added by `open`, which has a map to show. A line `bots      30 commits by bots` follows when bots made commits. With `--history none` there is no `agents` line, because attribution comes from the history.
+The `agents` line names each tool with the commits that carry its mark. Its wording follows §5.2: the commit count reads "at least" and the share of lines reads "estimated". With no agent-attributed commit it reads `no agent signatures found`. A line `bots      30 commits by bots` follows when bots made commits. With `--history none` there is no `agents` line, because attribution comes from the history.
 
 The summary does not depend on `--jobs` unless timings are requested. `scan --json` writes the exact bytes of `manifest.json` to stdout, including its final line break, and leaves the summary on stderr. It creates a bundle on disk only with `--out`. `--timings` adds discovery, files, history, bundle and total milliseconds, and the history worker count, to the summary on stderr. It uses the same figures as `run.json` when writing a bundle. The history timing is zero when history is skipped, and the bundle timing is zero when neither `--json` nor `--out` is present. Total includes preparing the summary and excludes writing output.
 
@@ -453,11 +457,13 @@ Rules:
 - Binds `127.0.0.1` on a port chosen by the OS; `--port` overrides.
 - `<token>` is 128 random bits, new on every run.
 - A request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` gets 403. This blocks DNS-rebinding attacks from web pages.
-- GET and HEAD only. No CORS headers. `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and a Content-Security-Policy that allows same-origin resources and `blob:` workers only.
+- GET and HEAD only, apart from the POSTs under `drill/` that start and grade a [Phase 5](phase-5.md) exercise. No CORS headers. `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and a Content-Security-Policy that allows same-origin resources and `blob:` workers only.
 - The static export uses the same relative URLs, so the viewer has one data path.
 - The CLI uses Hyper’s HTTP/1 server on a current-thread Tokio runtime and `getrandom` for each run’s token. The handler dispatches a fixed set of paths directly. A general-purpose router added a dependency outside the repository’s existing license allowlist. At build time it embeds the compiled viewer’s index and supported assets with `include_bytes!`. Published binaries require a successful viewer build. The desktop launcher calls the platform’s default URL opener. Set `FOGLINE_REQUIRE_VIEWER=1` to make the build fail if the viewer assets are missing.
 
 ### 5.7 Viewer v0
+
+The [Phase 4 atlas](phase-4.md) has since replaced this viewer. A map with history now opens on evidence, and there are more layers. The list below is what Phase 1 set out to build.
 
 MUST:
 
@@ -605,7 +611,7 @@ The riskiest part goes first, while the binary is still trivial.
 | Contract (black box) | Runs the binary named by `FOGLINE_BIN` on each fixture and compares the bundle with a golden file. Also: exit codes, stdout and stderr discipline, determinism, and "the repository is byte-for-byte unchanged after a scan". The golden bundles of F1, F2 and F3 are in `tests/contract/`, and `FOGLINE_BLESS=1 cargo test -p fogline --test contract` writes them again. Only the engine's version, and the caveat that a git older than 2.41 adds, may differ from them. |
 | Differential | The parallel workers against one `git log --numstat` process; the line counts against a counter that reads the blobs; the line statistics against the smallest possible change, computed from both versions of each changed file: git may count more, by the same number of lines on both sides (§5.2), and on the fixtures it counts not one more, except on the large file; each file's history across its renames against a second implementation that reads the commits oldest first, and on fixtures F1 and F3 against `git log --follow` for that file. Git follows a file into a copy too, which the scan does not detect, so that comparison holds only where no file starts as a copy. |
 | Viewer unit (Vitest) | Bundle decoding, hierarchy building, color scales, formatters |
-| Viewer end-to-end (Playwright, Chromium on Linux) | The static golden bundle checks ready, WebGL2 and Canvas 2D, theme and keyboard interaction, camera resize, paging focus, bad bundles and request boundaries. A Git fixture scanned by the release binary checks ready, drawn cells, layer switching, tooltip, caveats and the JavaScript budget. |
+| Viewer end-to-end (Playwright on Linux) | The static golden bundle checks ready, WebGL2 and Canvas 2D, theme and keyboard interaction, camera resize, paging focus, bad bundles and request boundaries, in Chromium, Firefox and WebKit. A Git fixture scanned by the release binary checks ready, drawn cells, layer switching, tooltip, caveats and the JavaScript budget, in Chromium. |
 | Launcher (`node:test`) | Platform table, missing package message, exit code and signal pass-through |
 | Pack script (`node:test`) | The version source, the generated manifests, missing binaries, a wrong version or target in the host's binary, the refusal to write into a folder that has files, a checkout reached through a symlink, and the five targets repeated in the workflows and `deny.toml` |
 | Pack smoke, release smoke | §8 |

@@ -10,6 +10,8 @@ Once v0.1.0 is published, run this from a Git work tree with Git 2.25 or newer i
 npx --yes fogline@0.1.0
 ```
 
+For a repository you do not trust, start Fogline from a folder outside it and pass the path, as in `npx --yes fogline@0.1.0 path/to/repository`; [SECURITY.md](https://github.com/ShreeBohara/fogline/blob/main/SECURITY.md) explains why.
+
 Fogline opens a local map in your browser. Select a file to inspect its history, or choose **About this data** to see how the estimates are calculated. Press Ctrl-C in the terminal to stop serving. For a source build or a static export, see the [project README](https://github.com/ShreeBohara/fogline#build-and-test).
 
 ## How this package works

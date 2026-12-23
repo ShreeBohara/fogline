@@ -16,6 +16,8 @@ Once v0.1.0 is published, run this from a Git work tree with npm and Git 2.25 or
 npx --yes fogline@0.1.0
 ```
 
+For a repository you do not trust, start Fogline from a folder outside it and pass the path, as in `npx --yes fogline@0.1.0 path/to/repository`; [SECURITY.md](SECURITY.md) explains why.
+
 Fogline scans the repository and opens its map in your default browser. Choose **About this data** to see the scan’s caveats. Press Ctrl-C in the terminal to stop serving. To try the map before publication, follow the source build below.
 
 ## What exists today
