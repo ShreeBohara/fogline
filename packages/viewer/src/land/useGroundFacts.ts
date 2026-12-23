@@ -16,7 +16,8 @@ export interface GroundState {
 
 /**
  * Fetches what the ground shows, after the land itself. `land.json` knows every line. Bundles
- * without it have at least the agent-attributed lines of every file, which is enough for the fog.
+ * without it, or with a damaged one, have at least the agent-attributed lines of every file, which
+ * is enough for the fog.
  */
 export function useGroundFacts({ files, manifest }: Bundle, bundleUrl: URL): GroundState {
   const [state, setState] = useState<GroundState | null>(null);
@@ -41,7 +42,12 @@ export function useGroundFacts({ files, manifest }: Bundle, bundleUrl: URL): Gro
       const land = await loadLand(bundleUrl, files, signal);
       return { facts: factsFromLand(files, land), land, reading: false, failed: false };
     };
-    (byLine ? lines().catch(counts) : counts())
+    // The counts per file are true as well. They only know less, and the words around the map say so.
+    const countsInstead = async (): Promise<GroundState> => {
+      const state = await counts();
+      return { ...state, facts: { ...state.facts, datesLost: true } };
+    };
+    (byLine ? lines().catch(countsInstead) : counts())
       .catch((): GroundState => ({ facts: known, land: null, reading: false, failed: true }))
       .then((next) => {
         if (!signal.aborted) setState(next);

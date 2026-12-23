@@ -53,9 +53,9 @@ export function LandInfo({
           )}
           <dt>Haze</dt>
           <dd>
-            {facts.source === "counts"
-              ? "The commit has no agent’s mark. This bundle holds no dates, so older code can’t be told apart."
-              : "The commit is from that day or later and has no agent’s mark. Many tools leave none, so nobody can tell."}
+            {facts.source !== "counts"
+              ? "The commit has no agent’s mark and is from that day or later, or its date can’t be read. Many tools leave no mark, so nobody can tell."
+              : `The commit has no agent’s mark. ${facts.datesLost ? "The dates in this bundle could not be read" : "This bundle holds no dates"}, so older code can’t be told apart.`}
           </dd>
           <dt>Fog</dt>
           <dd>

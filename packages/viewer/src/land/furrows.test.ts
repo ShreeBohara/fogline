@@ -4,7 +4,7 @@ import { layOut } from "./layout";
 import { plant } from "./parcels";
 import { filesOf, landOf } from "./sample";
 
-const shape = (lines: Array<[number, number]>) => btoa(String.fromCharCode(...lines.flat()));
+const widths = (lines: Array<[number, number]>) => Uint8Array.from(lines.flat());
 
 describe("the tables of furrows", () => {
   const files = filesOf([
@@ -15,7 +15,7 @@ describe("the tables of furrows", () => {
   const land = landOf([
     {
       spans: [2, 3, 1, 2, 1, 0],
-      shape: shape([
+      widths: widths([
         [0, 10],
         [4, 30],
         [0, 0],

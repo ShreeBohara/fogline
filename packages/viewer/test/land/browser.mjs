@@ -686,9 +686,23 @@ async function checkGroundEnds(browser) {
   await page.close();
 }
 
+/** Waits for a sentence at the top. If it never comes, the errors of the page say why. */
+async function waitForSentence(page, expected) {
+  const sentence = page.locator("header [role=status]").filter({ hasText: expected });
+  await sentence.waitFor().catch((error) => {
+    throw Error(
+      `"${expected}" never came. Errors of the page: ${page.problems.join("\n") || "none"}`,
+      {
+        cause: error,
+      },
+    );
+  });
+}
+
 /** Bundles with less in them still say the truth. */
 async function checkOtherBundles(browser) {
   const small = manyFiles(60);
+  const open = (bundle) => openLand(browser, bundle, { reducedMotion: "reduce" });
   const cases = [
     [{ options: { land: false } }, /^\d+% of this code .* The rest carries no mark\.$/],
     [
@@ -697,17 +711,39 @@ async function checkOtherBundles(browser) {
     ],
   ];
   for (const [how, expected] of cases) {
-    const page = await openLand(browser, landBundle(small, how), { reducedMotion: "reduce" });
-    await page.locator("header [role=status]").filter({ hasText: expected }).waitFor();
+    const page = await open(landBundle(small, how));
+    await waitForSentence(page, expected);
     assert.deepEqual(page.problems, []);
     await page.close();
   }
-  // A land.json that can't be right is refused, and the counts per file take its place.
-  const damaged = landBundle(small);
-  damaged["land.json"] = damaged["land.json"].replace('"class":[0,0,2]', '"class":[0,0,9]');
-  const page = await openLand(browser, damaged, { reducedMotion: "reduce" });
-  await page.locator("header [role=status]").filter({ hasText: "carries no mark" }).waitFor();
-  await page.close();
+  // A land.json that can't be right is refused. The counts per file take its place, and the words
+  // say what is missing.
+  const damage = (change) => {
+    const bundle = landBundle(small);
+    const land = JSON.parse(bundle["land.json"]);
+    change(land);
+    return { ...bundle, "land.json": JSON.stringify(land) };
+  };
+  const damaged = [
+    damage((land) => land.commits.class.splice(2, 1, 9)),
+    damage(({ files: [first] }) => {
+      first.shape = `*${first.shape.slice(1)}`;
+    }),
+    damage((land) => land.files.fill(null)),
+    { ...landBundle(small), "land.json": "{" },
+    { ...landBundle(small), "land.json": undefined },
+  ];
+  for (const bundle of damaged) {
+    const page = await open(bundle);
+    await waitForSentence(
+      page,
+      /^\d+% of this code .* The dates of the lines could not be read\.$/,
+    );
+    await settled(page);
+    await page.getByRole("button", { name: "How to read this map" }).click();
+    await page.getByText("The dates in this bundle could not be read").waitFor();
+    await page.close();
+  }
 }
 
 /** Without the switch nothing of the new map is even loaded. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLand, offersLand } from "./data";
+import { offersLand, readLand } from "./data";
 import { CLEAR, FOG, factsFromCounts, factsFromLand, groundOf, HAZE, isDrawn } from "./ground";
 import { BEFORE, filesOf, landOf } from "./sample";
 
@@ -65,13 +65,26 @@ describe("facts", () => {
 });
 
 describe("land.json", () => {
-  const lines = [3, 0, 2];
-  const good = () => landOf([{ spans: [1, 0, 2, 3], shape: "AAECAwQF" }, { spans: [] }, null]);
+  const files = filesOf([
+    { path: "a.ts", lines: 3 },
+    { path: "empty.ts", lines: 0 },
+    { path: "made.ts", lines: 2, flags: 2 },
+  ]);
+  const good = () => ({
+    ...landOf([]),
+    files: [{ spans: [1, 0, 2, 3], shape: "AAECAwQF" }, { spans: [] }, null] as unknown[],
+  });
 
   it("is accepted when it fits the files", () => {
-    expect(isLand(good(), lines)).toBe(true);
+    const land = readLand(good(), files);
+    expect(land.files[0]).toEqual({
+      spans: [1, 0, 2, 3],
+      widths: Uint8Array.from([0, 1, 2, 3, 4, 5]),
+    });
+    expect(land.files[2]).toBeNull();
   });
   it("is refused when anything in it can't be right", () => {
+    const first = (file: unknown) => ({ ...good(), files: [file, null, null] });
     const broken: unknown[] = [
       null,
       { ...good(), schema: "kenmap.land/9" },
@@ -79,13 +92,18 @@ describe("land.json", () => {
       { ...good(), commits: { at: [1], class: [0, 1] } },
       { ...good(), commits: { at: [1, 2, 3, 4], class: [0, 0, 0, 7] } },
       { ...good(), files: good().files.slice(1) },
-      { ...good(), files: [{ spans: [1, 0] }, null, null] },
-      { ...good(), files: [{ spans: [3, 9] }, null, null] },
-      { ...good(), files: [{ spans: [3] }, null, null] },
-      { ...good(), files: [{ spans: [-1, 0, 4, 0] }, null, null] },
-      { ...good(), files: [{ spans: [3, 0], shape: "AAEC" }, null, null] },
+      first({ spans: [1, 0] }),
+      first({ spans: [3, 9] }),
+      first({ spans: [3] }),
+      first({ spans: [-1, 0, 4, 0] }),
+      first({ spans: [3, 0], shape: "AAEC" }),
+      // The right length, but a letter that base64 doesn't have.
+      first({ spans: [3, 0], shape: "*AECAwQF" }),
+      // Nothing about a file that the map draws.
+      first(null),
     ];
-    for (const value of broken) expect(isLand(value, lines), JSON.stringify(value)).toBe(false);
+    for (const value of broken)
+      expect(() => readLand(value, files), JSON.stringify(value)).toThrow();
   });
   it("is only fetched when the manifest announces it", () => {
     expect(offersLand({ land: true })).toBe(true);

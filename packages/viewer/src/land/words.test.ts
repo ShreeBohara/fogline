@@ -58,6 +58,11 @@ describe("the sentence at the top", () => {
     expect(say(factsFromCounts({ ...files, surviving_agent: [0] }))).toBe(
       "No line of this code comes from a commit marked by an AI agent.",
     );
+    // The bundle should have them, but its land.json is damaged.
+    const lost = { ...factsFromCounts({ ...files, surviving_agent: [4] }), datesLost: true };
+    expect(say(lost)).toBe(
+      "40% of this code came from commits marked by an AI agent. The rest carries no mark. The dates of the lines could not be read.",
+    );
   });
   it("says what is missing instead of a number", () => {
     const facts = of([0, 10, 0]);

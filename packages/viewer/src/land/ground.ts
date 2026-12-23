@@ -29,6 +29,8 @@ export interface GroundFacts {
    * none: nothing is known about origins.
    */
   source: "lines" | "counts" | "none";
+  /** The bundle should know the dates of the lines, but `land.json` could not be read. */
+  datesLost?: boolean;
   /** One per file, in the order of files.json. */
   files: Tally[];
   /** Over the files the map draws. */

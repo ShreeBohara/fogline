@@ -48,11 +48,11 @@ export function sentence(facts: GroundFacts, when: Circumstances): Sentence {
 
   // Without dates nobody can say what is older than Copilot, only what carries a mark.
   if (facts.source === "counts") {
-    if (fog === 0) return plain("No line of this code comes from a commit marked by an AI agent.");
-    return share(
-      fog,
-      ` of this code came from commits marked by an AI agent.${fog < all ? " The rest carries no mark." : ""}`,
-    );
+    const lost = facts.datesLost ? " The dates of the lines could not be read." : "";
+    if (fog === 0)
+      return plain(`No line of this code comes from a commit marked by an AI agent.${lost}`);
+    const rest = fog < all ? " The rest carries no mark." : "";
+    return share(fog, ` of this code came from commits marked by an AI agent.${rest}${lost}`);
   }
   // Fog leads as soon as it is a large part of the picture. Otherwise the larger of the two others leads.
   if (fog >= 0.2 * all || (fog >= clear && fog >= haze))

@@ -78,15 +78,15 @@ export function plantFurrows(
     const padded = Math.ceil(lines / STEP) * STEP;
     if (sums.length < 5 * padded) sums = new Float32Array(5 * padded);
     sums.fill(0, 0, 5 * padded);
-    const shape = entry.shape === undefined ? null : decode(entry.shape);
+    const { widths } = entry;
     const even = evenEnd(file);
     let line = 0;
     for (let k = 0; k < entry.spans.length; k += 2) {
       const ground = ofCommit[entry.spans[k + 1] ?? 0] ?? HAZE;
       for (let n = entry.spans[k] ?? 0; n > 0; n--, line++) {
         const o = 5 * line;
-        const start = shape ? (shape[2 * line] ?? 0) : 0;
-        const end = shape ? (shape[2 * line + 1] ?? 0) : even;
+        const start = widths ? (widths[2 * line] ?? 0) : 0;
+        const end = widths ? (widths[2 * line + 1] ?? 0) : even;
         // An empty line hardly counts, or the furrows above and below it would grow thin.
         const weight = end > 0 ? 1 : 0.02;
         sums[o] = start * weight;
@@ -116,11 +116,4 @@ export function plantFurrows(
     }
   });
   return { bytes, rows, starts, finest };
-}
-
-function decode(base64: string): Uint8Array {
-  const text = atob(base64);
-  const bytes = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-  return bytes;
 }
