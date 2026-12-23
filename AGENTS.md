@@ -1,8 +1,8 @@
 # Working in this repository
 
-This file is for any AI coding agent that works on Fogline: Codex, Cursor, Claude Code (through `CLAUDE.md`), Copilot, Gemini and the rest. It is the one place for the rules. People can read it too.
+This file is for any AI coding agent that works on Kenmap: Codex, Cursor, Claude Code (through `CLAUDE.md`), Copilot, Gemini and the rest. It is the one place for the rules. People can read it too.
 
-Fogline is a local-first tool that maps which parts of a codebase arrived in agent-attributed commits, and later which parts have evidence that a person understands them. A Rust engine reads git and writes a bundle of JSON files, and a browser viewer draws the map. It is pre-alpha: Phase 1 of ten is not closed, and parts of Phases 2 to 5 are already on `main` (`STATUS.md` says which).
+Kenmap is a local-first tool that maps which parts of a codebase arrived in agent-attributed commits, and later which parts have evidence that a person understands them. A Rust engine reads git and writes a bundle of JSON files, and a browser viewer draws the map. It is pre-alpha: Phase 1 of ten is not closed, and parts of Phases 2 to 5 are already on `main` (`STATUS.md` says which).
 
 ## Get oriented first
 
@@ -28,12 +28,12 @@ If `notes/maintainer.md` exists, it is the maintainer's private log. Git ignores
 
 - `cargo xtask ci` runs everything CI runs. Run it before pushing. `--skip-viewer` leaves out the Node checks.
 - `cargo xtask bench scan [--corpus-dir DIR] [REPOSITORY]` times a warm release scan against the full local history at a pinned commit. Setup is in `bench/README.md`.
-- `FOGLINE_BLESS=1 cargo test -p fogline --test contract` regenerates golden expectations after a deliberate contract change. Review the resulting diff.
-- `cargo test -p fogline --test contract` runs the black-box contract tests. Set `FOGLINE_BIN` to point them at another binary.
-- `FOGLINE_HISTORY_REPO=<path> cargo test --release -p fogline-core --test history -- --ignored --nocapture` checks the history of any repository against one `git log` process and against other numbers of workers, and each file's history across renames against a second implementation. It prints the totals, the agent-attributed commits among them. Django takes about half a minute.
-- `cargo test -p fogline-core --test signatures -- --ignored --nocapture` reads from GitHub the public commit behind every mark in the table of agent signatures and checks that the mark is on it. It needs the network and `gh`, signed in.
-- `pnpm --filter @fogline/viewer dev` starts the viewer's dev server.
-- `node scripts/npm-pack.mjs --dry-run` lists the npm packages a release would publish. `node scripts/pack-smoke.mjs target/release/fogline` installs them into an empty project and runs the result.
+- `KENMAP_BLESS=1 cargo test -p kenmap --test contract` regenerates golden expectations after a deliberate contract change. Review the resulting diff.
+- `cargo test -p kenmap --test contract` runs the black-box contract tests. Set `KENMAP_BIN` to point them at another binary.
+- `KENMAP_HISTORY_REPO=<path> cargo test --release -p kenmap-core --test history -- --ignored --nocapture` checks the history of any repository against one `git log` process and against other numbers of workers, and each file's history across renames against a second implementation. It prints the totals, the agent-attributed commits among them. Django takes about half a minute.
+- `cargo test -p kenmap-core --test signatures -- --ignored --nocapture` reads from GitHub the public commit behind every mark in the table of agent signatures and checks that the mark is on it. It needs the network and `gh`, signed in.
+- `pnpm --filter @kenmap/viewer dev` starts the viewer's dev server.
+- `node scripts/npm-pack.mjs --dry-run` lists the npm packages a release would publish. `node scripts/pack-smoke.mjs target/release/kenmap` installs them into an empty project and runs the result.
 - Rust comes from `rust-toolchain.toml` through rustup. Node comes from `.nvmrc` (`nvm use`); pnpm's version comes from `packageManager` in `package.json`.
 - Git 2.25 is the oldest git the scan supports, and CI's "rust (git 2.25)" job tests with it. To do the same locally, use Docker's `ubuntu:20.04` with the package pinned to `git=1:2.25.1-1ubuntu3`. Run the image for your machine's own processor: under x86 emulation on Apple silicon, three tests fail with "program not found".
 
@@ -56,7 +56,7 @@ If `notes/maintainer.md` exists, it is the maintainer's private log. Git ignores
 
 ## Git and pull requests
 
-- For every commit Codex creates, including a squash commit, end the message with a blank line and the trailer `Co-authored-by: Codex <codex@openai.com>`. Fogline recognises this exact trailer.
+- For every commit Codex creates, including a squash commit, end the message with a blank line and the trailer `Co-authored-by: Codex <codex@openai.com>`. Kenmap recognises this exact trailer.
 - Work on short-lived branches from `main` and open pull requests. Squash merges, with conventional-commit subjects.
 - An agent may commit and push to its own branch and open a draft pull request without asking. The maintainer decided this on 2026-12-21.
 - Marking a pull request ready, merging it, publishing or releasing, changing a repository setting, and anything that costs money still need the maintainer's word. For merges that means one direct question for each pull request, not one yes for everything.

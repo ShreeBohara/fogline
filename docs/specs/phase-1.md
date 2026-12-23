@@ -1,6 +1,6 @@
 # Phase 1 spec — reset and tracer bullet
 
-Status: scan to map is on `main`; the experiments, the release and the engine gate are open · Updated 2026-12-22 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Fogline**
+Status: scan to map is on `main`; the experiments, the release and the engine gate are open · Updated 2026-12-22 · Implements the [plan](../plan.md) §8, Phase 1 · Release name **Kenmap**, decided 2026-12-22
 
 Later phases have since changed the viewer, the local server and the bundle. Where they differ from this page, their specs in this folder and the code are current.
 
@@ -14,7 +14,7 @@ How to read this:
 
 ## 1. Outcome
 
-When Phase 1 closes, anyone can run `npx fogline` inside a git repository and, a few seconds later, look at a zoomable map of the codebase colored by how much of each file arrived in commits that carry an AI-agent signature. CI builds and publishes the binary for five targets across macOS, Linux and Windows. Two open decisions are closed with evidence: which renderer draws the map, and whether the engine stays in Rust.
+When Phase 1 closes, anyone can run `npx kenmap` inside a git repository and, a few seconds later, look at a zoomable map of the codebase colored by how much of each file arrived in commits that carry an AI-agent signature. CI builds and publishes the binary for five targets across macOS, Linux and Windows. Two open decisions are closed with evidence: which renderer draws the map, and whether the engine stays in Rust.
 
 | It proves | It does not attempt |
 |---|---|
@@ -41,7 +41,7 @@ Rows marked ⟲ change something the plan said.
 | D6 ⟲ | Say **"agent-attributed"**. Commit counts are a lower bound; line shares are estimates that can err both ways. | A signed commit can contain hand-written lines, and an unsigned one can be agent-written. An earlier draft of the plan called the line share "a lower bound". That was wrong. |
 | D7 ⟲ | Ship through npm as a small launcher plus **one package per platform**, built on native runners by a hand-written release workflow. Revisit cargo-dist in Phase 3. | Verified: Biome ships this way. All five targets have native GitHub-hosted runners, so nothing is cross-compiled. cargo-dist's npm installer fetches the binary after install and authenticates with a stored token. |
 | D8 | The scan **writes nothing** unless `--out` is given, and never inside the scanned repository. | Design rule 7 in the plan. Results are served from memory. |
-| D9 | Engine behavior is pinned by **black-box contract tests** that run whatever binary `FOGLINE_BIN` names. | If the language gate (§10) says switch, the tests and golden files carry over unchanged. |
+| D9 | Engine behavior is pinned by **black-box contract tests** that run whatever binary `KENMAP_BIN` names. | If the language gate (§10) says switch, the tests and golden files carry over unchanged. |
 | D10 | The renderer is chosen by a **two-day spike with criteria fixed in advance** (§9). | Avoids choosing whichever candidate was built first. |
 
 ---
@@ -52,7 +52,7 @@ Rows marked ⟲ change something the plan said.
 
 | What | Needed by | Notes |
 |---|---|---|
-| Release name | Decided 2026-12-02 | Fogline. See §3.2. |
+| Release name | Decided 2026-12-22 | Kenmap. See §3.2. |
 | Create the public GitHub repository | Task 1.1 | |
 | npm: an account with 2FA, the scope, the first publish, the trusted publishers | Task 2.6 | npm sets up a trusted publisher from an existing package's settings page, so the first publish of each package is done by hand. No long-lived token is ever stored. |
 | crates.io first publish | Task 7.3 (SHOULD) | Per the crates.io RFC, a trusted publisher can only be added after one manual publish. |
@@ -71,15 +71,15 @@ Checked on 2026-11-15.
 
 The maintainer chose Fogline as the final name on 2026-12-02. The npm scope `@fogline` could not be checked without an account. If it is taken, the platform packages use unscoped names.
 
-Checked again on 2026-12-22: npm and PyPI were still free, but [`fogline` on crates.io](https://crates.io/crates/fogline) has been another tool with a similar aim since 2026-12-16, so the name becomes final before the first publish.
+Checked again on 2026-12-22: npm and PyPI were still free, but [`fogline` on crates.io](https://crates.io/crates/fogline) has been another tool with a similar aim since 2026-12-16. The maintainer chose Kenmap on 2026-12-22 ([ADR-0010](../adr/0010-rename-to-kenmap.md)).
 
 ---
 
 ## 4. The slice
 
 ```
-npx fogline                       npm launcher (a small script with no dependencies)
-  └─ fogline                      Rust binary for this platform
+npx kenmap                       npm launcher (a small script with no dependencies)
+  └─ kenmap                      Rust binary for this platform
        scan   ── git plumbing, read-only ──▶ facts in memory
                                               │
                                         bundle v0 (three JSON files)
@@ -95,15 +95,15 @@ Repository layout. Only what Phase 1 uses; `apps/site`, `plugins/`, `action/` an
 ```
 Cargo.toml  rust-toolchain.toml  deny.toml  package.json  pnpm-workspace.yaml  biome.json  .nvmrc
 crates/
-  fogline-core/        scan, attribution, bundle types and writer; never prints, never exits
+  kenmap-core/        scan, attribution, bundle types and writer; never prints, never exits
     src/signatures.rs  the table of agent signatures, as Rust data (§5.4)
-  fogline/             the binary: CLI, local server, browser launch, export
+  kenmap/             the binary: CLI, local server, browser launch, export
     assets/            built viewer (ignored by git) and a committed stub page
-    tests/contract.rs  black-box tests that run the binary named by FOGLINE_BIN
-  fogline-testkit/     fixture repositories and golden-file helpers
+    tests/contract.rs  black-box tests that run the binary named by KENMAP_BIN
+  kenmap-testkit/     fixture repositories and golden-file helpers
 xtask/                 developer commands: ci, viewer, schema, synth, bench
 packages/viewer/       React package and standalone shell; spike/ holds the renderer candidates
-npm/fogline/           launcher package; its lib/platforms.js is the one table of platforms
+npm/kenmap/           launcher package; its lib/platforms.js is the one table of platforms
 scripts/npm-pack.mjs   turns release binaries into publishable npm folders
 scripts/pack-smoke.mjs installs those folders into an empty project and runs the result
 schemas/bundle-v0/     one generated schema per bundle file
@@ -129,11 +129,11 @@ A Rust-only build supports `scan` and `version`. Build the viewer before compili
 ### 5.1 Command line
 
 ```
-fogline [PATH]                          same as: fogline open PATH
-fogline open   [PATH] [--port <n>] [--no-browser] [--json]
-fogline scan   [PATH] [--out <dir>] [--json]   prints a summary; --out also writes the bundle
-fogline export [PATH] --out <dir>       static folder: viewer + bundle          (SHOULD)
-fogline version [--json]                also: --version
+kenmap [PATH]                          same as: kenmap open PATH
+kenmap open   [PATH] [--port <n>] [--no-browser] [--json]
+kenmap scan   [PATH] [--out <dir>] [--json]   prints a summary; --out also writes the bundle
+kenmap export [PATH] --out <dir>       static folder: viewer + bundle          (SHOULD)
+kenmap version [--json]                also: --version
 
 scan options (accepted by open and export too):
   --history <all|none>    default all
@@ -149,23 +149,23 @@ Rules:
 3. Exit codes: `0` success · `1` unexpected failure · `2` usage error, including a `PATH` that does not exist or is not a folder · `3` not a git repository, no commits yet, or a partial clone that lacks objects the scan needs · `4` git not found, or older than 2.25.
 4. The scan never writes inside the repository, writes nowhere at all unless `--out` is given, and makes no network requests. Tests enforce all three (§7).
 5. `open` prints the map URL on stderr, opens the default browser unless `--no-browser` or the `CI` variable is set, and serves until Ctrl-C. With `--json`, stdout carries a single object with the string field `url`.
-6. An error says what happened and what to do next. Example: `fogline: /tmp/x is not inside a git repository. Run it from a project folder, or pass a path.`
+6. An error says what happened and what to do next. Example: `kenmap: /tmp/x is not inside a git repository. Run it from a project folder, or pass a path.`
 7. `--out <dir>` writes the bundle (§5.5) to a new or empty folder outside the scanned work tree, Git directory and shared Git directory. Symbolic links and case-insensitive names are resolved before the containment check. For a non-bare repository, pass a path in the work tree with `--out` so the scan knows which work tree to protect. An invalid destination or a scan started in a non-bare Git directory exits with 2 before reading the files and history. The scan stages the four files in a temporary folder beside the destination and publishes them together. A completed bundle stays intact if you give its folder to a later scan. Use a new folder for that scan. The summary ends with `bundle    written to <folder>`. Export uses the same destination checks and stages the compiled site and bundle together.
 
-Illustrative output of `fogline` on a large repository with no agent signatures:
+Illustrative output of `kenmap` on a large repository with no agent signatures:
 
 ```
-fogline 0.1.0 · django @ f24f38c (main)
+kenmap 0.1.0 · django @ f24f38c (main)
   files     7,102 (1,122,175 lines, 1,379 binary)
   history   35,123 commits (591 merges), 3,426,961 lines added, 2,301,419 deleted
   agents    no agent signatures found
   map       http://127.0.0.1:53412/9f3c…/      Ctrl-C to stop
 ```
 
-What `fogline scan` prints today for a repository with agent signatures, CodebaseQA v1 at `f857867`:
+What `kenmap scan` prints today for a repository with agent signatures, CodebaseQA v1 at `f857867`:
 
 ```
-fogline 0.0.1 · codebaseqa @ f857867 (detached)
+kenmap 0.0.1 · codebaseqa @ f857867 (detached)
   files     244 (53,352 lines, 14 binary)
   history   51 commits, 60,356 lines added, 7,004 deleted
   agents    at least 17 agent-attributed commits out of 51 (Claude Code 17), with an estimated 14% of added lines
@@ -185,7 +185,7 @@ The summary does not depend on `--jobs` unless timings are requested. `scan --js
 |---|---|
 | `bytes` | Blob size |
 | `lines` | Number of line terminators, plus one if the file is not empty and does not end with one. −1 for binary files. Binary means what git means: a NUL byte in the first 8,000 bytes, or marked binary in `.gitattributes`. |
-| `lang` | From a table of file extensions and a few whole file names (`crates/fogline-core/src/classify.rs`); otherwise unknown. One extension has one language. |
+| `lang` | From a table of file extensions and a few whole file names (`crates/kenmap-core/src/classify.rs`); otherwise unknown. One extension has one language. |
 | `flags` | binary · generated (lockfiles by name, `*.min.*`, average line longer than 500 bytes, or a `parser.c` beside `tree_sitter/parser.h`) · vendored (`vendor/`, `third_party/`, `node_modules/` in the path) · symlink |
 
 **History.** All commits reachable from HEAD.
@@ -216,7 +216,7 @@ A file's *agent-attributed share* is the added lines from agent-attributed commi
 
 **Wording rule for every surface.** Say "agent-attributed", never "AI-written". Commit counts are stated as "at least N". Line shares are estimates: they undercount when agents leave no signature and overcount when a signed commit includes hand-written lines. CodebaseQA's history shows the first effect: 17 of its first 51 commits carry a Claude co-author trailer, while the project's own notes describe AI assistance throughout.
 
-**Caveats.** The manifest lists the ones that apply, by id and in the order of this table. The viewer shows the text. They are defined once, in `crates/fogline-core/src/caveats.rs`, which also decides which of them a scan carries.
+**Caveats.** The manifest lists the ones that apply, by id and in the order of this table. The viewer shows the text. They are defined once, in `crates/kenmap-core/src/caveats.rs`, which also decides which of them a scan carries.
 
 | id | Shown as | Applies when |
 |---|---|---|
@@ -232,7 +232,7 @@ A file's *agent-attributed share* is the added lines from agent-attributed commi
 | `history_off` | History was not read (`--history none`). | History was not read |
 | `surviving_lines` | Each surviving line takes the class of its last-changing commit in the available history. Unsigned lines can include unmarked agent work. When a deleted file has several identical successors, the trace follows the rename Git pairs. | History was read |
 
-The summary of `fogline scan` prints a note, in its own words, for the three that come from the clone or from the machine's git: `shallow_clone`, `lossy_paths` and `attributes_from_work_tree`. The others hold for every scan of their kind, and the viewer lists them.
+The summary of `kenmap scan` prints a note, in its own words, for the three that come from the clone or from the machine's git: `shallow_clone`, `lossy_paths` and `attributes_from_work_tree`. The others hold for every scan of their kind, and the viewer lists them.
 
 ### 5.3 How git is called
 
@@ -259,9 +259,9 @@ Rules:
 - Every call also passes `-c core.bigFileThreshold=512m`. Git counts a file larger than that setting as binary, without its lines. 512 MiB is git's own default, so the pin only undoes a smaller value in the user's configuration. Measured on Django at `f24f38c6b2` with git 2.52 before this rule existed: `core.bigFileThreshold = 100k` in `~/.gitconfig` made 29 more files binary, lowered the lines at HEAD from 1,122,175 to 999,536, and lowered the lines added over the history from 3,426,961 to 2,952,123.
 - `git log` gets `--no-show-signature`. With the setting `log.showSignature` on, git prints lines about a signed commit's signature into the output before the commit. Measured with git 2.52 and one commit signed with an SSH key: the line `No signature` appeared in front of the commit's id, and the record grew from 121 to 134 bytes.
 - Every call removes `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` and `GIT_NAMESPACE`. Each would make git read a repository other than the one the scan was pointed at, and git sets some of them itself while it runs hooks.
-- Git gets the `PATH` without the entries that are not full paths, and the scan looks for git itself in what is left. Git runs in the scanned folder, and on Unix such an entry leads into that folder: `.`, an empty one, or the `./node_modules/.bin` that `pnpm exec` puts in front. On Windows it leads into the folder Fogline was started in, often the same one. Measured with pnpm 10.28.2 before this rule existed: `pnpm exec fogline scan <folder>` started the file `node_modules/.bin/git` of a plain clone, and on macOS the summary was still correct, so nothing showed it. A `PATH` of full paths alone is passed on as it is. If no full path is left, the scan says that git was not found.
-- Known limit: a full path into the scanned folder still counts. Some people have one for good reasons, such as a home folder that is a repository and has git in its `.local/bin`. `npx` adds some too: the `node_modules/.bin` of the folder it is started in and of each folder above. Measured with npm 10.8.2 and a clone that holds a file named `git` there: started inside the clone, the scan ran that file, and started from a folder outside, it did not. `npx` itself runs the clone's own copy of a package when that has the right version, so `SECURITY.md` tells people to start Fogline from outside a repository they do not trust.
-- Known limit: on Windows, when the shortened `PATH` holds no git, Rust's standard library goes on to the one Fogline was started with (`search_paths` in `library/std/src/sys/process/windows.rs` at 1.100.0). There, an entry that is not a full path still counts for someone who has no other git.
+- Git gets the `PATH` without the entries that are not full paths, and the scan looks for git itself in what is left. Git runs in the scanned folder, and on Unix such an entry leads into that folder: `.`, an empty one, or the `./node_modules/.bin` that `pnpm exec` puts in front. On Windows it leads into the folder Kenmap was started in, often the same one. Measured with pnpm 10.28.2 before this rule existed: `pnpm exec kenmap scan <folder>` started the file `node_modules/.bin/git` of a plain clone, and on macOS the summary was still correct, so nothing showed it. A `PATH` of full paths alone is passed on as it is. If no full path is left, the scan says that git was not found.
+- Known limit: a full path into the scanned folder still counts. Some people have one for good reasons, such as a home folder that is a repository and has git in its `.local/bin`. `npx` adds some too: the `node_modules/.bin` of the folder it is started in and of each folder above. Measured with npm 10.8.2 and a clone that holds a file named `git` there: started inside the clone, the scan ran that file, and started from a folder outside, it did not. `npx` itself runs the clone's own copy of a package when that has the right version, so `SECURITY.md` tells people to start Kenmap from outside a repository they do not trust.
+- Known limit: on Windows, when the shortened `PATH` holds no git, Rust's standard library goes on to the one Kenmap was started with (`search_paths` in `library/std/src/sys/process/windows.rs` at 1.100.0). There, an entry that is not a full path still counts for someone who has no other git.
 - "Not a git repository" is recognised by that phrase in git's error message, which `LC_ALL=C` keeps in English. Any other failure is reported with git's own message and exit code 1.
 - `<head>` is the commit id that discovery read, never the name `HEAD`. Every command of a scan then reads the same commit, even if someone commits while it runs.
 - `<empty-tree>` is the id printed by `git hash-object -t tree --stdin` on empty input. That command computes the id without writing an object.
@@ -270,20 +270,20 @@ Rules:
 - Known limit: when the commit's `.gitattributes` gives a file a diff driver by name (`*.dat diff=mine`), a user's setting `diff.mine.binary=true` still makes that file binary. Measured with git 2.52. The driver's other settings are covered: `--no-textconv`, `--no-ext-diff` and `--diff-algorithm` are given on the command line. The last one is needed although `myers` is the name of git's default. Measured with git 2.52: with `*.txt diff=mine` in `.gitattributes` and a user's setting `diff.mine.algorithm=minimal`, which git has had since 2.40.0, a plain `git diff-tree --numstat` counted 1,172 added lines for a change that it counts as 1,174 without the setting, and as 1,174 again with `--diff-algorithm=myers`. The setting `diff.algorithm` is another matter: `git log` and `git diff` read it, and `git diff-tree` does not. Measured on the same change: `-c diff.algorithm=minimal` made `git log --numstat` count 1,172 and left `git diff-tree --numstat` at 1,174. No test of the numbers notices when the option is missing, because nothing sets a driver there, so a unit test checks that the command has it.
 - A partial clone, made with `git clone --filter`, leaves objects on its remote, and git downloads one whenever a command asks for it. That is a network request and a write into the repository, and the repository's own configuration can name the program that makes the connection. So the scan stops it in more than one way. Measured with git 2.52 before this rule existed: `ls-tree -r -l` in a blobless clone with no checkout downloaded three blobs and added three packs.
   - Every call sets `GIT_NO_LAZY_FETCH=1`. Git has honoured it since 2.45.0: its own `environment.h` names the variable at the v2.45.0 tag and not at v2.44.0. Six maintenance releases of older lines honour it too: git's `promisor-remote.c` reads the variable at the v2.39.4, v2.40.2, v2.41.1, v2.42.2, v2.43.4 and v2.44.1 tags, and not at the release before each. A git without it, such as 2.25.1, ignores the variable, so the scan does not rely on it.
-  - Every call sets `GIT_ALLOW_PROTOCOL=/`. The only protocol git may then use is one named `/`. Git has none, so it refuses every connection, one to a folder on the same machine included. The repository's `protocol.*` settings cannot change that. It is needed because discovery reads HEAD before it knows whether anything is missing. Measured with git 2.25.1 before this rule existed: when HEAD's commit was the missing object, `fogline scan` started the program that the configuration named. Git 2.25 to 2.28 connect from the command that misses the object, and this setting stops them. An empty value is weaker: it allows a protocol with an empty name, and git then looks in the `PATH` for a program named `git-remote-`. Measured with git 2.25.1, the empty value and a `PATH` with `.` in it: the scan started a file of that name in the scanned folder. No file can be named `git-remote-/`. An alias can: since 2.54.0 git takes any text as the name of an alias (its `alias.c` reads the new form at the v2.54.0 tag and not at v2.53.0), so `[alias "remote-/"]` makes a repository define the protocol after all. The scan still starts nothing there, because `GIT_NO_LAZY_FETCH=1` above and `fetch.parallel=-1` below stop such a git before it connects.
+  - Every call sets `GIT_ALLOW_PROTOCOL=/`. The only protocol git may then use is one named `/`. Git has none, so it refuses every connection, one to a folder on the same machine included. The repository's `protocol.*` settings cannot change that. It is needed because discovery reads HEAD before it knows whether anything is missing. Measured with git 2.25.1 before this rule existed: when HEAD's commit was the missing object, `kenmap scan` started the program that the configuration named. Git 2.25 to 2.28 connect from the command that misses the object, and this setting stops them. An empty value is weaker: it allows a protocol with an empty name, and git then looks in the `PATH` for a program named `git-remote-`. Measured with git 2.25.1, the empty value and a `PATH` with `.` in it: the scan started a file of that name in the scanned folder. No file can be named `git-remote-/`. An alias can: since 2.54.0 git takes any text as the name of an alias (its `alias.c` reads the new form at the v2.54.0 tag and not at v2.53.0), so `[alias "remote-/"]` makes a repository define the protocol after all. The scan still starts nothing there, because `GIT_NO_LAZY_FETCH=1` above and `fetch.parallel=-1` below stop such a git before it connects.
   - Every call passes `-c fetch.parallel=-1`. From 2.29.0 on, git starts `git fetch` for a missing object: its `promisor-remote.c` starts a process at the v2.29.0 tag and not at v2.28.1. A fetch has ways to start a program that the list of protocols does not cover, and the alias above is one that the list lets through. A negative number is an error, so `git fetch` stops while it reads its settings. No other command is affected: git's sources read the setting only in `builtin/fetch.c`, at v2.25.1, v2.43.0 and v2.56.1.
   - Every call passes `-c log.mailmap=false`. By default `git log` reads `.mailmap`, also when it prints no names, and in a bare repository it reads the one at HEAD. Discovery asks `git log` for HEAD's date before the scan has looked for missing objects. Measured in a clone made with `--bare --filter=blob:none` of a project that has a `.mailmap`, with the settings above and without this one: git 2.25.1 ended the scan with "transport 'file' not allowed" and git 2.43.0 with "fetch.parallel cannot be negative". The scan takes names as the commits record them, so it never needs the file.
   - Discovery reads the configuration for a promisor remote (`git config -z --get-regexp` for `extensions.partialclone`, `remote.*.promisor` and `remote.*.partialclonefilter`, each of which is enough for git). In such a clone the scan first runs `git rev-list --objects --no-object-names --missing=print --no-walk <head>`, which lists missing objects instead of downloading them. Its code turns downloading off, and already did at v2.25.0, so this is safe on every supported git. If anything is missing, the scan stops with exit code 3 and says that it never downloads.
   - Counting the lines of history needs every version of every file, and the usual partial clone holds only the newest. So before history is read the same command runs without `--no-walk`, over every commit. Measured with git 2.52 in a clone made with `--filter=blob:none`: nothing missing for the commit, and three earlier versions missing for a ten-commit history. With `GIT_NO_LAZY_FETCH` unset, which is how a git that does not know the variable behaves, the workers downloaded them and added three packs. The scan stops with exit code 3 and names `--history none`, which scans the files alone.
   - A partial clone that has everything the scan needs is scanned as usual.
 - No command that writes is ever used: no `status`, no `mktree`, nothing that refreshes the index.
-- A repository can name programs for git to start, in its configuration, its attributes and its hooks. No git command of Fogline starts one, in the later phases either. Check a new command against this list:
+- A repository can name programs for git to start, in its configuration, its attributes and its hooks. No git command of Kenmap starts one, in the later phases either. Check a new command against this list:
   - A program for a connection, such as `core.sshCommand`: stopped on every call, by the rules for a partial clone above.
   - A file in the scanned folder that is named `git`, or like a program that git looks for: git gets a `PATH` of full paths alone, by the rule above.
   - A file system monitor: `core.fsmonitor` is empty on every call.
   - A text conversion or an external diff: `--no-textconv` and `--no-ext-diff`, on every command that shows the contents of files and has the option. Without them, `git blame` converts text, and so do `git diff` and `git log` when they show a patch.
   - A program that checks signatures: `--no-show-signature` on every `git log`, and no format that asks for a signature.
-  - Filters, merge drivers, hooks, an editor and a pager: git starts them only to convert, merge or write something, or for a terminal. Fogline never asks for that, and it reads git's output through a pipe.
+  - Filters, merge drivers, hooks, an editor and a pager: git starts them only to convert, merge or write something, or for a terminal. Kenmap never asks for that, and it reads git's output through a pipe.
 
 Output shapes, verified today by reading the raw bytes:
 
@@ -310,7 +310,7 @@ The K processes are started one after another. Starting a process needs several 
 
 ### 5.4 Agent signatures
 
-The table lives in `crates/fogline-core/src/signatures.rs`, is part of the binary, and carries its own version (`2026.11.1`), which the manifest records.
+The table lives in `crates/kenmap-core/src/signatures.rs`, is part of the binary, and carries its own version (`2026.11.1`), which the manifest records.
 
 It is Rust data, not a file that is parsed at run time, and its rules use no pattern language. A mistake in it is then a compile error or a failing test and never a scan that goes wrong. The engine needs neither a TOML parser nor a regular-expression engine. And every rule the table needs is one of four plain comparisons. The first draft of this spec put the table in `data/signatures.toml` with regular expressions; that file format comes back, with a parser, if users ever bring their own signatures.
 
@@ -330,7 +330,7 @@ Matching:
 - A trailer is any line of the form `Key: value`, anywhere in the message, where the key is made of letters, digits and hyphens. Spaces around the line are ignored. Squash merges copy the trailers of the commits they squash into the middle of their message, often indented: a real commit, `mattermost/mattermost` at `d99a529b`, has dozens of `Co-authored-by: Cursor` lines that way.
 - Letters are compared without regard to case, in keys, names, addresses and texts. Tools do not agree on `Co-Authored-By`.
 - An agent match beats an automation match, so an agent's bot account is an agent. Every agent whose mark is found is recorded, in the order of the table, and the commit counts once.
-- No mark ships without a real commit behind it. For every mark the table stores a public repository, a commit id and the line as it stands in that commit. A unit test checks each rule against its own line, and `cargo test -p fogline-core --test signatures -- --ignored` reads every one of those commits from GitHub again.
+- No mark ships without a real commit behind it. For every mark the table stores a public repository, a commit id and the line as it stands in that commit. A unit test checks each rule against its own line, and `cargo test -p kenmap-core --test signatures -- --ignored` reads every one of those commits from GitHub again.
 - Every mark names the commit of fixture F2 that carries it, and a test holds the two together.
 
 The table, version 2026.11.1:
@@ -394,8 +394,8 @@ Known limits:
 
 ```json
 {
-  "schema": "fogline.bundle/0",
-  "engine": { "name": "fogline", "version": "0.1.0", "signatures": "2026.11.1" },
+  "schema": "kenmap.bundle/0",
+  "engine": { "name": "kenmap", "version": "0.1.0", "signatures": "2026.11.1" },
   "repo": {
     "name": "example",
     "head": { "sha": "3f9c2a…", "ref": "main", "committed_at": 1794700000 },
@@ -435,7 +435,7 @@ Known limits:
 
 Rules:
 
-- Integers only. Key order and number formatting are fixed, so equal inputs give equal bytes. Each file is compact JSON with a line break at the end, and its keys come in the order shown here, which is the order of the fields of the types in `crates/fogline-core/src/bundle.rs`. Every list has one order: files by path, `langs` by name, months oldest first, signatures and caveats in the order of their tables.
+- Integers only. Key order and number formatting are fixed, so equal inputs give equal bytes. Each file is compact JSON with a line break at the end, and its keys come in the order shown here, which is the order of the fields of the types in `crates/kenmap-core/src/bundle.rs`. Every list has one order: files by path, `langs` by name, months oldest first, signatures and caveats in the order of their tables.
 - `committed_at` is the committer's date of the commit that was scanned. `ref` is null when HEAD is detached.
 - The checksums in the manifest are SHA-256 of the exact bytes of each file.
 - With `--history none` every number about history is 0, in the totals and in the history columns of `files.json`, `timeline.json` has no months, and `options.history` is `none`, which the caveat `history_off` explains. `first_at` and `last_at` are 0 for any file without history, such as one that only a merge commit added.
@@ -459,7 +459,7 @@ Rules:
 - A request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` gets 403. This blocks DNS-rebinding attacks from web pages.
 - GET and HEAD only, apart from the POSTs under `drill/` that start and grade a [Phase 5](phase-5.md) exercise. No CORS headers. `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and a Content-Security-Policy that allows same-origin resources and `blob:` workers only.
 - The static export uses the same relative URLs, so the viewer has one data path.
-- The CLI uses Hyper’s HTTP/1 server on a current-thread Tokio runtime and `getrandom` for each run’s token. The handler dispatches a fixed set of paths directly. A general-purpose router added a dependency outside the repository’s existing license allowlist. At build time it embeds the compiled viewer’s index and supported assets with `include_bytes!`. Published binaries require a successful viewer build. The desktop launcher calls the platform’s default URL opener. Set `FOGLINE_REQUIRE_VIEWER=1` to make the build fail if the viewer assets are missing.
+- The CLI uses Hyper’s HTTP/1 server on a current-thread Tokio runtime and `getrandom` for each run’s token. The handler dispatches a fixed set of paths directly. A general-purpose router added a dependency outside the repository’s existing license allowlist. At build time it embeds the compiled viewer’s index and supported assets with `include_bytes!`. Published binaries require a successful viewer build. The desktop launcher calls the platform’s default URL opener. Set `KENMAP_REQUIRE_VIEWER=1` to make the build fail if the viewer assets are missing.
 
 ### 5.7 Viewer v0
 
@@ -475,7 +475,7 @@ MUST:
 6. Header: repository name, short SHA, files, lines, commits scanned, and "at least N agent-attributed commits".
 7. "About this data" lists every caveat in the manifest in plain language, one click away at all times.
 8. A legend with units, a colorblind-safe ramp, a distinct "no data" color, and light or dark from the OS setting.
-9. `window.__fogline.ready` and a `fogline:ready` event, for tests and benchmarks.
+9. `window.__kenmap.ready` and a `kenmap:ready` event, for tests and benchmarks.
 10. Provide a keyboard-accessible file table with the same facts and selection as the map. When a page change disables the focused paging button, move focus to the first file on the new page. The default ordering surfaces the files with the most agent-attributed added lines. When history was skipped, show that state and label history metrics as unavailable.
 
 SHOULD: the monthly sparkline, included in the current viewer. Persistent layer and focus URLs arrive with the Phase 4 gallery. A fresh local scan creates a new token each time.
@@ -487,24 +487,24 @@ Engineering rules:
 - The spike uses a shared adapter interface for setup, data, colors, camera, picking and cleanup. The production map owns its layout, selection and camera. WebGL2 supplies instanced fills and Canvas 2D supplies labels and fallback fills.
 - Camera state lives outside React.
 - The page requests nothing except its own assets and the bundle. A Playwright assertion checks it.
-- Styling is one hand-written stylesheet with tokens as custom properties under a `.fogline` root. The styling system for an embeddable viewer is a Phase 4 decision.
+- Styling is one hand-written stylesheet with tokens as custom properties under a `.kenmap` root. The styling system for an embeddable viewer is a Phase 4 decision.
 - JavaScript budget: 700 kB gzipped (target; depends on the renderer).
 
 ### 5.8 npm packaging
 
-- **`fogline`** — `bin/fogline.js` (CommonJS, no dependencies, Node 18 or newer), and `optionalDependencies` pinning the five platform packages to the same exact version. No install scripts, so `--ignore-scripts` works.
-- **`@fogline/cli-<os>-<cpu>`** — one executable and a `package.json` with `os` and `cpu`, so npm installs only the matching one. It has no `bin` entry: the launcher owns the `fogline` command.
-- **One source for each fact** — the version is written only in `Cargo.toml`. The launcher and the pack script read the platforms from one table, `npm/fogline/lib/platforms.js`. The launcher's `package.json` in the repository is a template: it is marked private and has no version, so that folder cannot be published by mistake. `scripts/npm-pack.mjs` writes the published manifests from those two sources, so the six packages cannot disagree. The workflow matrices and `deny.toml` cannot read the table, so they repeat the five targets, and a test fails when a copy differs from it.
-- **Launcher logic** — honor `FOGLINE_BINARY` if set; otherwise resolve the platform package; spawn it with inherited stdio; pass SIGINT, SIGTERM and SIGHUP on to it; exit with its code. If no package matches (unsupported platform, or `--omit=optional`), list the supported platforms and the other ways to install, and exit 1. A binary that cannot be started also exits 1.
+- **`kenmap`** — `bin/kenmap.js` (CommonJS, no dependencies, Node 18 or newer), and `optionalDependencies` pinning the five platform packages to the same exact version. No install scripts, so `--ignore-scripts` works.
+- **`@kenmap/cli-<os>-<cpu>`** — one executable and a `package.json` with `os` and `cpu`, so npm installs only the matching one. It has no `bin` entry: the launcher owns the `kenmap` command.
+- **One source for each fact** — the version is written only in `Cargo.toml`. The launcher and the pack script read the platforms from one table, `npm/kenmap/lib/platforms.js`. The launcher's `package.json` in the repository is a template: it is marked private and has no version, so that folder cannot be published by mistake. `scripts/npm-pack.mjs` writes the published manifests from those two sources, so the six packages cannot disagree. The workflow matrices and `deny.toml` cannot read the table, so they repeat the five targets, and a test fails when a copy differs from it.
+- **Launcher logic** — honor `KENMAP_BINARY` if set; otherwise resolve the platform package; spawn it with inherited stdio; pass SIGINT, SIGTERM and SIGHUP on to it; exit with its code. If no package matches (unsupported platform, or `--omit=optional`), list the supported platforms and the other ways to install, and exit 1. A binary that cannot be started also exits 1.
 - **When a signal ends the binary** — the launcher ends by the same signal if it is one that only stops a program (SIGINT, SIGTERM, SIGHUP, SIGKILL), so a shell sees what happened. Any other signal means the binary crashed. Raising it again would make Node write a core dump about itself, so the launcher prints which signal it was and exits with 128 plus the signal's number.
 
 | Target | Runner label | Package |
 |---|---|---|
-| `aarch64-apple-darwin` | `macos-latest` | `@fogline/cli-darwin-arm64` |
-| `x86_64-apple-darwin` | `macos-15-intel` | `@fogline/cli-darwin-x64` |
-| `x86_64-unknown-linux-musl` | `ubuntu-latest` | `@fogline/cli-linux-x64` |
-| `aarch64-unknown-linux-musl` | `ubuntu-24.04-arm` | `@fogline/cli-linux-arm64` |
-| `x86_64-pc-windows-msvc` | `windows-latest` | `@fogline/cli-win32-x64` |
+| `aarch64-apple-darwin` | `macos-latest` | `@kenmap/cli-darwin-arm64` |
+| `x86_64-apple-darwin` | `macos-15-intel` | `@kenmap/cli-darwin-x64` |
+| `x86_64-unknown-linux-musl` | `ubuntu-latest` | `@kenmap/cli-linux-x64` |
+| `aarch64-unknown-linux-musl` | `ubuntu-24.04-arm` | `@kenmap/cli-linux-arm64` |
+| `x86_64-pc-windows-msvc` | `windows-latest` | `@kenmap/cli-win32-x64` |
 
 - Linux binaries are static musl builds, so one binary runs on every distribution, Alpine included, with no glibc version floor.
 - The Windows binary links the C runtime statically, so no Visual C++ redistributable is needed.
@@ -512,7 +512,7 @@ Engineering rules:
 
 Traps to design for: GitHub's artifact upload drops the executable bit, so archive the binaries or `chmod` before packing. Windows cannot record that bit at all, so the Unix packages are packed on macOS or Linux, and the pack script refuses otherwise. Publish the platform packages before the launcher. Make the publish step safe to re-run.
 
-Known limit: Rust 1.100.0 cannot strip binaries on macOS. Its bundled `rust-objcopy` fails to load `libLLVM.dylib`, so `strip = true` only produces a warning there and the two macOS binaries ship about 200 KB larger. Measured on 2026-11-15 for `aarch64-apple-darwin`: `cargo build --release -p fogline` gives 879,624 bytes, and running the system `strip` on a copy gives 680,128. The nightly toolchain already has the fix. Nothing is worked around; the limit goes away when `rust-toolchain.toml` moves to a release that has it.
+Known limit: Rust 1.100.0 cannot strip binaries on macOS. Its bundled `rust-objcopy` fails to load `libLLVM.dylib`, so `strip = true` only produces a warning there and the two macOS binaries ship about 200 KB larger. Measured on 2026-11-15 for `aarch64-apple-darwin`: `cargo build --release -p kenmap` gives 879,624 bytes, and running the system `strip` on a copy gives 680,128. The nightly toolchain already has the fix. Nothing is worked around; the limit goes away when `rust-toolchain.toml` moves to a release that has it.
 
 ---
 
@@ -533,8 +533,8 @@ Each task ends with a check that is a command or an observable fact.
 | # | Task | Check |
 |---|---|---|
 | 1.1 ✓ | New public repository with the layout in §4, MIT licence, an honest pre-alpha README, `CLAUDE.md`, and the plan and this spec under `docs/` | The first commits hold the docs and the skeleton |
-| 1.2 ✓ | `fogline version`; a `scan` that fails with "not implemented"; a viewer shell that renders "no bundle". Embedding the viewer in the binary moved to task 5.2, where `open` first serves it. | `cargo run -p fogline -- version --json` |
-| 1.3 ✓ | Test kit: a fixture builder with pinned dates and identities, the contract harness driven by `FOGLINE_BIN`, fixture F1 | The fixture's HEAD SHA equals the recorded constant on all three OSes |
+| 1.2 ✓ | `kenmap version`; a `scan` that fails with "not implemented"; a viewer shell that renders "no bundle". Embedding the viewer in the binary moved to task 5.2, where `open` first serves it. | `cargo run -p kenmap -- version --json` |
+| 1.3 ✓ | Test kit: a fixture builder with pinned dates and identities, the contract harness driven by `KENMAP_BIN`, fixture F1 | The fixture's HEAD SHA equals the recorded constant on all three OSes |
 | 1.4 | `ci.yml` (§8) | A pull request shows every job green; branch protection requires them |
 | 1.5 ✓ | ADR-0001: repository, name, versioning, conventions | Merged |
 
@@ -546,10 +546,10 @@ The riskiest part goes first, while the binary is still trivial.
 |---|---|---|
 | 2.1 ✓ | Launcher package with `node:test` tests: platform table, missing package, exit code, signal | Pass on Node 18 and 26 |
 | 2.2 ✓ | `scripts/npm-pack.mjs`: artifacts in, six publishable folders out. It checks that versions match, sets the executable bit, and runs `version` on the host's binary. | `node scripts/npm-pack.mjs --dry-run`, and `node --test scripts/npm-pack.test.mjs` |
-| 2.3 ✓ | CI job `pack-smoke` on the five runners: build, pack, install the tarballs into an empty project, run `npx fogline version` | Green on all five |
+| 2.3 ✓ | CI job `pack-smoke` on the five runners: build, pack, install the tarballs into an empty project, run `npx kenmap version` | Green on all five |
 | 2.4 ✓ | `release.yml` (§8) with a dry-run mode | A dry run yields five binaries, six npm tarballs, and five archives with their checksums |
-| 2.5 ✓ | **Name lock** (maintainer). Rename the repository if needed. `repository.url` is written once, in `npm/fogline/package.json`, and the pack script copies it into every package. | — |
-| 2.6 | Bootstrap. The maintainer publishes 0.0.1 by hand from the tarballs of a dry run, then adds a trusted publisher to each of the six packages: this repository, the workflow `release.yml`, the environment `npm`. Tag `v0.0.2`; CI publishes with no token. The publisher setting expires unless a publish succeeds within two days. | `npm view fogline@0.0.2 dist.attestations` is present; the release smoke job is green on five runners |
+| 2.5 ✓ | **Name lock** (maintainer). Rename the repository if needed. `repository.url` is written once, in `npm/kenmap/package.json`, and the pack script copies it into every package. | — |
+| 2.6 | Bootstrap. The maintainer publishes 0.0.1 by hand from the tarballs of a dry run, then adds a trusted publisher to each of the six packages: this repository, the workflow `release.yml`, the environment `npm`. Tag `v0.0.2`; CI publishes with no token. The publisher setting expires unless a publish succeeds within two days. | `npm view kenmap@0.0.2 dist.attestations` is present; the release smoke job is green on five runners |
 | 2.7 | ADR-0004: distribution | Merged |
 
 ### M3 · Scan — 2.5 days
@@ -608,7 +608,7 @@ The riskiest part goes first, while the binary is still trivial.
 |---|---|
 | Unit | Parsers for `ls-tree`, numstat (rename records included) and log records; trailer extraction; signature matching; the file classifier; rename resolution |
 | Seeded, in place of property tests | The parser of the workers' output reads its real input damaged in 20,000 fixed ways and never crashes; cutting the work loses no commit and keeps the order for every count of commits and of runs up to 40; the history is the same for 1 to 1,000 jobs. A fixed sequence of numbers makes a failure repeat. This avoids the proptest dependency; it comes back if these stop finding bugs. |
-| Contract (black box) | Runs the binary named by `FOGLINE_BIN` on each fixture and compares the bundle with a golden file. Also: exit codes, stdout and stderr discipline, determinism, and "the repository is byte-for-byte unchanged after a scan". The golden bundles of F1, F2 and F3 are in `tests/contract/`, and `FOGLINE_BLESS=1 cargo test -p fogline --test contract` writes them again. Only the engine's version, and the caveat that a git older than 2.41 adds, may differ from them. |
+| Contract (black box) | Runs the binary named by `KENMAP_BIN` on each fixture and compares the bundle with a golden file. Also: exit codes, stdout and stderr discipline, determinism, and "the repository is byte-for-byte unchanged after a scan". The golden bundles of F1, F2 and F3 are in `tests/contract/`, and `KENMAP_BLESS=1 cargo test -p kenmap --test contract` writes them again. Only the engine's version, and the caveat that a git older than 2.41 adds, may differ from them. |
 | Differential | The parallel workers against one `git log --numstat` process; the line counts against a counter that reads the blobs; the line statistics against the smallest possible change, computed from both versions of each changed file: git may count more, by the same number of lines on both sides (§5.2), and on the fixtures it counts not one more, except on the large file; each file's history across its renames against a second implementation that reads the commits oldest first, and on fixtures F1 and F3 against `git log --follow` for that file. Git follows a file into a copy too, which the scan does not detect, so that comparison holds only where no file starts as a copy. |
 | Viewer unit (Vitest) | Bundle decoding, hierarchy building, color scales, formatters |
 | Viewer end-to-end (Playwright on Linux) | The static golden bundle checks ready, WebGL2 and Canvas 2D, theme and keyboard interaction, camera resize, paging focus, bad bundles and request boundaries, in Chromium, Firefox and WebKit. A Git fixture scanned by the release binary checks ready, drawn cells, layer switching, tooltip, caveats and the JavaScript budget, in Chromium. |
@@ -616,7 +616,7 @@ The riskiest part goes first, while the binary is still trivial.
 | Pack script (`node:test`) | The version source, the generated manifests, missing binaries, a wrong version or target in the host's binary, the refusal to write into a folder that has files, a checkout reached through a symlink, and the five targets repeated in the workflows and `deny.toml` |
 | Pack smoke, release smoke | §8 |
 
-Fixture repositories are built at test time by `fogline-testkit` with fixed dates, names and settings, so their SHAs are the same everywhere.
+Fixture repositories are built at test time by `kenmap-testkit` with fixed dates, names and settings, so their SHAs are the same everywhere.
 
 | Fixture | Contains |
 |---|---|
@@ -628,9 +628,9 @@ Fixture repositories are built at test time by `fogline-testkit` with fixed date
 | Generated | About fifty commits made by a fixed sequence of numbers: lines that repeat, edits at random places, renames, deletions, binary files, a merge every seventh step. Built inside the history tests. |
 | Large file | One file of 3,000 lines, half of it rewritten: a change that git's default diff counts as 1,151 added and 1,464 deleted lines, 8 more on each side than the smallest possible change. A test records those numbers, so it notices if the engine ever asks git for another diff, and if a git ever counts this change differently. |
 
-The differential checks also run on any repository, for the ones too large to build in a test: `FOGLINE_HISTORY_REPO=<path> cargo test --release -p fogline-core --test history -- --ignored --nocapture`.
+The differential checks also run on any repository, for the ones too large to build in a test: `KENMAP_HISTORY_REPO=<path> cargo test --release -p kenmap-core --test history -- --ignored --nocapture`.
 
-The [benchmark corpus](../../bench/corpus.toml) pins these repositories by full commit ID. See the [setup and measurement method](../../bench/README.md). Measured on 2026-11-19 with `fogline scan` and table 2026.11.1. The commit counts are lower bounds, as always:
+The [benchmark corpus](../../bench/corpus.toml) pins these repositories by full commit ID. See the [setup and measurement method](../../bench/README.md). Measured on 2026-11-19 with `kenmap scan` and table 2026.11.1. The commit counts are lower bounds, as always:
 
 | Repository | Role | Commits | At least this many agent-attributed | Tools |
 |---|---|---|---|---|
@@ -649,11 +649,11 @@ The same command as for the differential checks prints these numbers for a clone
 
 | Job | Runs on | Does |
 |---|---|---|
-| `rust` | Linux, macOS, Windows | rustfmt, clippy with warnings as errors, cargo-nextest. The black-box contract tests run here: they are integration tests of the `fogline` crate. |
+| `rust` | Linux, macOS, Windows | rustfmt, clippy with warnings as errors, cargo-nextest. The black-box contract tests run here: they are integration tests of the `kenmap` crate. |
 | `rust-old-git` | Linux, in an Ubuntu 20.04 container | The Rust tests again, with git 2.25.1 in place of a current git. 2.25 is the oldest git the scan supports (§5.3). The job stops before the tests if the git it installed is not 2.25. |
 | `viewer` | Linux | Biome, type check, Vitest, build; Playwright from M5 |
 | `launcher` | Linux on Node 18 and 26, Windows on Node 26 | The launcher's tests. Node 18 is the oldest version it supports. |
-| `pack-smoke` | The five runners in §5.8 | Build the release binary, run the pack script's tests, then `scripts/pack-smoke.mjs`: pack, install the tarballs into an empty project with install scripts off, and compare `npx fogline version --json` with what the binary prints when run directly. The Linux rows also check that the binary is static. From M3, one fixture scan. |
+| `pack-smoke` | The five runners in §5.8 | Build the release binary, run the pack script's tests, then `scripts/pack-smoke.mjs`: pack, install the tarballs into an empty project with install scripts off, and compare `npx kenmap version --json` with what the binary prints when run directly. The Linux rows also check that the binary is static. From M3, one fixture scan. |
 | `schema-drift` | Linux | Regenerates the schema and the TypeScript types; fails on any diff |
 | `deny` | Linux | cargo-deny: advisories, licences, and a ban on HTTP client crates in the engine |
 | `workflows` | Linux | zizmor and actionlint on the workflows |
@@ -670,7 +670,7 @@ The job installs one exact build of git: the package `1:2.25.1-1ubuntu3`, which 
 4. `attest` — a build-provenance attestation for each archive, so a download can be checked with `gh attestation verify`. npm adds its own provenance to each package in the next step.
 5. `publish-npm` — publish the five platform packages, then the launcher, through npm trusted publishing. It asks the registry whether each version exists. One that exists is skipped only if the registry's checksum is this run's tarball, which is what a run started again after a failure finds. A different file under the same version stops the release, because carrying on would mix two builds.
 6. `github-release` — a pre-release with the archives and checksums.
-7. `smoke` ×5 — on clean runners: `npx --yes fogline@<version> version`, then a fixture scan from M3. It retries while the registry catches up, each time with an empty npm cache, so an install made too early is not reused.
+7. `smoke` ×5 — on clean runners: `npx --yes kenmap@<version> version`, then a fixture scan from M3. It retries while the registry catches up, each time with an empty npm cache, so an install made too early is not reused.
 
 Native packaging jobs build the viewer before compiling the binary and require the built assets. The npm tarball smoke uses the installed launcher to verify a real scan as well as the version.
 
@@ -695,10 +695,10 @@ Facts this section relies on, checked today:
 | cargo-dist 0.34.0 is maintained. Its npm package "will fetch your prebuilt archives" after install, and it publishes with an `NPM_TOKEN` secret. | [dist book](https://axodotdev.github.io/cargo-dist/book/installers/npm.html) |
 | A crates.io trusted publisher "can only be created after an initial manual publishing of a crate" | [RFC 3691](https://rust-lang.github.io/rfcs/3691-trusted-publishing-cratesio.html) |
 | Current action majors: checkout 7, setup-node 7, upload-artifact 7, download-artifact 8, attest 4, pnpm/action-setup 6. `attest-build-provenance` 4 is now a wrapper around `actions/attest`, and its README sends new workflows there. | GitHub releases |
-| An install with only the launcher and one platform tarball succeeds while the other four platform packages do not exist on the registry: npm treats an optional dependency it cannot find as skipped. | `node scripts/pack-smoke.mjs target/release/fogline`, run on 2026-11-15 with npm 11.20.0 |
+| An install with only the launcher and one platform tarball succeeds while the other four platform packages do not exist on the registry: npm treats an optional dependency it cannot find as skipped. | `node scripts/pack-smoke.mjs target/release/kenmap`, run on 2026-11-15 with npm 11.20.0 |
 | In a clone made with `git clone --filter=blob:none --no-checkout`, `GIT_NO_LAZY_FETCH=1 git ls-tree -r -l HEAD` downloads every missing file with Ubuntu 20.04's git package at `1:2.25.1-1ubuntu3`. At `1:2.25.1-1ubuntu3.14` it downloads nothing and warns "lazy fetching disabled". `git rev-list --objects --missing=print --no-walk HEAD` downloads with neither. | Run on 2026-11-19 in the `ubuntu:20.04` image |
 | With the search for missing objects taken out of the code that lists the files, listing such a clone of fixture F1 succeeds on the first of those builds: git has downloaded all six files. On the second it fails without a download, because `git ls-tree` prints `BAD` where a size belongs. With the search in place, the tests pass on both. | The tests, run on 2026-11-19 in the `ubuntu:20.04` image with each build |
-| The history tests expect the same counts from every git, to the line, and pass on git 2.25.1. That includes the large rewrite of §7: 1,151 added and 1,464 deleted lines there, as on git 2.52. | `cargo test -p fogline-core --test history`, run on 2026-11-20 in the `ubuntu:20.04` image with the first of those builds |
+| The history tests expect the same counts from every git, to the line, and pass on git 2.25.1. That includes the large rewrite of §7: 1,151 added and 1,464 deleted lines there, as on git 2.52. | `cargo test -p kenmap-core --test history`, run on 2026-11-20 in the `ubuntu:20.04` image with the first of those builds |
 
 ---
 
@@ -760,13 +760,13 @@ Facts this section relies on, checked today:
 |---|---|---|---|
 | E1 gitoxide history | Implement the same statistics with `gix` 0.90 (`blob-diff` feature, `line_counts`). Output must equal the reference on the fixtures with renames off, where git's default diff is the smallest one (§7); the large file is left out, because another implementation need not give up its search where git does. Time it on Django. | 2.3 s (11 git processes, the pinned command) | 6 h |
 | E2 blame | `gix-blame` 0.20 against `git blame --porcelain` on the same 200 Django files: per-line agreement and wall time | 33.4 s sequential; 5.2 s with 10 processes | 3 h |
-| E3 startup | `fogline version` against `node -e 0`, 50 runs each, median and 95th percentile | — | 1 h |
+| E3 startup | `kenmap version` against `node -e 0`, 50 runs each, median and 95th percentile | — | 1 h |
 
 Gate, decided in task 7.1 and written up as ADR-0002:
 
 | | Criterion | If not met |
 |---|---|---|
-| G1 | `npx fogline` works on all five targets from an automated, token-free release | Switch |
+| G1 | `npx kenmap` works on all five targets from an automated, token-free release | Switch |
 | G2 | The engine tasks in M3 took at most 1.5× their estimates, and the Rust CI jobs finish within 10 minutes with a warm cache | Switch |
 | G3 | The maintainer can explain, without notes, how the scan moves data between processes and threads, how errors travel, and why the bundle is deterministic, and has reviewed every Rust change | Switch |
 | G4 | The E1–E3 numbers are recorded | Informs Phase 2; no veto |
@@ -794,14 +794,14 @@ Measured today on Django at `f24f38c6b2`: 7,102 files, 1,122,175 text lines, 1,3
 
 The two rows about the pinned command were measured again on 2026-11-20, when the command changed from the minimal diff to git's default (§5.2). The command of §5.3, with its environment, read `git rev-list --no-merges --topo-order <head>`, whole for one process and cut by `split -l 3140` into 11 runs of neighbours for 11, and wrote to `/dev/null`: the median of three runs and of five, on a machine that was not idle. On 2026-11-15, with the minimal diff and before the command had `GIT_ATTR_SOURCE`, the two rows were 12.6 s and 2.1 s.
 
-Measured again on 2026-11-20 with `fogline scan` itself, for the commit before the change to git's default diff (`6db1fc3`) and for the change: release builds, git 2.52, 11 cores, the two builds run in turn, median of seven runs (three for `--jobs 4` and `--jobs 1`, five for `--history none`). The machine was not idle. On 2026-11-19, on a quieter machine, the build with the minimal diff took 2.5 s, 4.2 s, 12.5 s and 0.26 s.
+Measured again on 2026-11-20 with `kenmap scan` itself, for the commit before the change to git's default diff (`6db1fc3`) and for the change: release builds, git 2.52, 11 cores, the two builds run in turn, median of seven runs (three for `--jobs 4` and `--jobs 1`, five for `--history none`). The machine was not idle. On 2026-11-19, on a quieter machine, the build with the minimal diff took 2.5 s, 4.2 s, 12.5 s and 0.26 s.
 
 | Command | Minimal diff, before | Default diff, now |
 |---|---|---|
-| `fogline scan`, which here means 11 jobs | 2.84 s | 2.82 s |
-| `fogline scan --jobs 4` | 4.32 s | 4.27 s |
-| `fogline scan --jobs 1` | 13.25 s | 12.78 s |
-| `fogline scan --history none` | 0.37 s | 0.39 s |
+| `kenmap scan`, which here means 11 jobs | 2.84 s | 2.82 s |
+| `kenmap scan --jobs 4` | 4.32 s | 4.27 s |
+| `kenmap scan --jobs 1` | 13.25 s | 12.78 s |
+| `kenmap scan --history none` | 0.37 s | 0.39 s |
 
 It reports 35,123 commits, 591 merges, 3,426,961 lines added and 2,301,419 deleted, in 154,174 changes to 11,797 paths, 2,398 of them renames. The history is the same for 1, 4 and 11 jobs, and it is what one `git log --numstat` process reports, commit for commit. The command at the end of §7 repeats that check and prints these counts.
 
@@ -811,7 +811,7 @@ Measured on 2026-11-20 on codegraph at `69bbb38978`, the repository that showed 
 
 | | Minimal diff, before | Default diff, now |
 |---|---|---|
-| `fogline scan` | 261 s (one run) | 2.5 s (median of five) |
+| `kenmap scan` | 261 s (one run) | 2.5 s (median of five) |
 | Lines added and deleted | 5,602,721 and 2,242,877 | 5,740,755 and 2,380,911 |
 | Commit `8c38b80c` alone: `grammars/scala/parser.c`, 1,199,088 lines before it | 227.0 s | 1.1 s |
 | Commit `7efa65b6` alone: `grammars/swift/parser.c`, 615,258 lines | 49.9 s | 0.8 s |
@@ -860,7 +860,7 @@ Budgets for this phase (all targets):
 
 | Risk | Response |
 |---|---|
-| The npm scope or name is unavailable at name lock | Unscoped platform package names; Kenmap as the fallback name |
+| The npm scope or name is unavailable at name lock | Unscoped platform package names for a taken scope. Another name would need a new decision record |
 | The first publish and trusted-publisher setup take longer than planned | It is a one-time manual runbook (task 2.6). A short-lived token used once and deleted is the fallback. |
 | Windows surprises: paths, encodings, process spawning | Contract tests run on Windows from M1; M6 holds a half-day for it |
 | The spike is inconclusive | The decision rule in §9 always yields an answer; B is the default |
@@ -874,7 +874,7 @@ Budgets for this phase (all targets):
 
 ## 13. Definition of done
 
-- [ ] `npx --yes fogline@0.1.0` runs on all five targets; the release smoke job is green.
+- [ ] `npx --yes kenmap@0.1.0` runs on all five targets; the release smoke job is green.
 - [ ] The release was published by CI with no stored token, and the packages carry provenance.
 - [ ] Django at `f24f38c6b2`: scan and end-to-end times are measured and written into the phase report next to their targets.
 - [ ] `codebaseqa` at `f857867` reports 17 agent-attributed commits out of 51.

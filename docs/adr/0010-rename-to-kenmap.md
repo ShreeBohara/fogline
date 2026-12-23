@@ -16,9 +16,10 @@ The GitHub repository is renamed too, from `ShreeBohara/fogline` to `ShreeBohara
 
 The old name stays in:
 
-- dated results under `bench/results/` and `packages/viewer/spike/results/`, whose commands belong to the commit they were measured at;
+- dated results under `bench/results/`, whose commands belong to the commit they were measured at;
 - the string `fogline-availability-v1`, which decides which functions the availability sample picks, so that the committed numbers can be repeated;
-- ADR-0001, this record and the changelog entry about the rename.
+- the records of how the name was chosen: ADR-0001, the name check in the Phase 1 spec, and section 12 of the plan;
+- this record and the changelog entry about the rename.
 
 "Fog" as a picture of the map, as in living fog, describes how it looks and is not the name.
 

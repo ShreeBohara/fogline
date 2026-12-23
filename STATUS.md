@@ -1,16 +1,18 @@
 # Status
 
-Where Fogline stands and what comes next. Whoever finishes a piece of work updates this file in the same pull request. It is written by hand, so check it against git and GitHub (the commands are in `AGENTS.md`). History is not kept here: see the pull requests, `CHANGELOG.md` and `docs/adr/`.
+Where Kenmap stands and what comes next. Whoever finishes a piece of work updates this file in the same pull request. It is written by hand, so check it against git and GitHub (the commands are in `AGENTS.md`). History is not kept here: see the pull requests, `CHANGELOG.md` and `docs/adr/`.
 
 Last updated 2026-12-22.
 
 ## Now
 
-On `main`: the line-origin engine, the directory atlas with its moving fog, exercises graded by project tests (in the map, the terminal and a coding-agent skill) and a local review queue. [PR 23](https://github.com/ShreeBohara/fogline/pull/23) · [PR 24](https://github.com/ShreeBohara/fogline/pull/24) · [PR 25](https://github.com/ShreeBohara/fogline/pull/25)
+The project is called Kenmap since 2026-12-22 ([ADR-0010](docs/adr/0010-rename-to-kenmap.md)).
 
-Since then, practice carries between shallow and full clones ([PR 31](https://github.com/ShreeBohara/fogline/pull/31), [ADR-0009](docs/adr/0009-local-review-schedule.md)). Closing an exercise in the map no longer loses a finished test's verdict or leaves a container behind ([PR 34](https://github.com/ShreeBohara/fogline/pull/34)). A scan starts no program that the repository brings along, except through a full path in your `PATH` that leads into it ([SECURITY.md](SECURITY.md), [PR 36](https://github.com/ShreeBohara/fogline/pull/36)).
+On `main`: the line-origin engine, the directory atlas with its moving fog, exercises graded by project tests (in the map, the terminal and a coding-agent skill) and a local review queue. [PR 23](https://github.com/ShreeBohara/kenmap/pull/23) · [PR 24](https://github.com/ShreeBohara/kenmap/pull/24) · [PR 25](https://github.com/ShreeBohara/kenmap/pull/25)
 
-Exercises are scarce. The 2026-12-03 benchmark runs issued one for 74 of 650 sampled functions. Under the current rules, 15 of those 74 still get one and 10 can get an ordering, measured on 2026-12-21 before `main` was merged into [PR 33](https://github.com/ShreeBohara/fogline/pull/33). [Replay](bench/results/2026-12-21/orderings/README.md)
+Since then, practice carries between shallow and full clones ([PR 31](https://github.com/ShreeBohara/kenmap/pull/31), [ADR-0009](docs/adr/0009-local-review-schedule.md)). Closing an exercise in the map no longer loses a finished test's verdict or leaves a container behind ([PR 34](https://github.com/ShreeBohara/kenmap/pull/34)). A scan starts no program that the repository brings along, except through a full path in your `PATH` that leads into it ([SECURITY.md](SECURITY.md), [PR 36](https://github.com/ShreeBohara/kenmap/pull/36)).
+
+Exercises are scarce. The 2026-12-03 benchmark runs issued one for 74 of 650 sampled functions. Under the current rules, 15 of those 74 still get one and 10 can get an ordering, measured on 2026-12-21 before `main` was merged into [PR 33](https://github.com/ShreeBohara/kenmap/pull/33). [Replay](bench/results/2026-12-21/orderings/README.md)
 
 ## Next
 
@@ -22,7 +24,7 @@ Also to do for the exercises: re-run the availability sample under the current r
 
 | # | Phase | Release | State |
 |---|---|---|---|
-| 1 | Reset and tracer bullet: scan, bundle, a first map through `npx fogline` | | in progress |
+| 1 | Reset and tracer bullet: scan, bundle, a first map through `npx kenmap` | | in progress |
 | 2 | Engine: line-level history, provenance, structure | | line origins, records and five parser families merged |
 | 3 | Evidence model, CLI report, first study | Alpha 1 | scoring and sensitivity measured, file reports available, study designed |
 | 4 | The map: visual identity, semantic zoom, layers, a gallery | Alpha 2 | local atlas, living fog, ten-map gallery and revision comparison on main |
@@ -37,7 +39,7 @@ Goals, effort and the stop-and-check rule at each release: `docs/plan.md`, secti
 
 ## Waiting on the maintainer
 
-A yes for each [open pull request](https://github.com/ShreeBohara/fogline/pulls) before it is marked ready or merged. Whether fewer exercises, each much harder to guess, is the right trade. The G3 walkthrough, release settings and publication remain maintainer decisions. Firsthand evidence checks from people familiar with codegraph and Django remain open.
+A yes for each [open pull request](https://github.com/ShreeBohara/kenmap/pulls) before it is marked ready or merged. Whether fewer exercises, each much harder to guess, is the right trade. The G3 walkthrough, release settings and publication remain maintainer decisions; the name is only safe once something is published under it. Firsthand evidence checks from people familiar with codegraph and Django remain open.
 
 ## Open questions
 
