@@ -106,7 +106,7 @@ vec3 around(vec2 uv, float blur) {
 // outside, over the hedge.
 vec3 ownCover(vec4 here, float rag) {
   vec3 own = here.rgb / max(here.a, 0.01);
-  vec2 step = (2.3 + 4.0 * rag) * uDpr / uView;
+  vec2 step = (1.5 + 2.4 * rag) * uDpr / uView;
   for (int i = 0; i < 4; i++) {
     vec4 next = textureLod(uCover, vUv + step * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1), 0.0);
     if (next.a > 0.6) own.r = min(own.r, next.r / next.a);

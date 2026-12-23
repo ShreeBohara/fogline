@@ -7,6 +7,7 @@
 // - a field without such lines has fog on it (more than 3% of the field, which is its soft edge),
 // - such a field gets fog on the way down, where the clouds may cross all other borders,
 // - a field with only such lines is covered by less than 85%,
+// - any other field has over 20 points more or less fog than its share,
 // - fields with a larger share have less fog than fields with a smaller one (by over 2 points),
 // - a field without hazy lines gets more than 10% of haze from its neighbours,
 // - fields with only hazy lines have less than 35% on average, so that nobody would notice it,
@@ -73,7 +74,10 @@ const lookAt = (page) =>
       // On the way down most fields lie outside the picture.
       if (!seen) return [];
       const lines = clear + haze + fog;
-      return [{ share: fog / lines, cover: sum / seen, hazy: haze / lines, mist: mist / seen }];
+      const { path } = f.parcel;
+      return [
+        { path, share: fog / lines, cover: sum / seen, hazy: haze / lines, mist: mist / seen },
+      ];
     });
   });
 
@@ -90,6 +94,7 @@ for (const [name, bundle] of jobs)
   for (const [width, height] of [
     [1440, 900],
     [390, 844],
+    [2560, 1440],
   ]) {
     const page = await openLand(browser, bundle, { viewport: { width, height } });
     await settled(page);
@@ -122,6 +127,19 @@ for (const [name, bundle] of jobs)
     console.log(`\n${name}, ${width}x${height}: ${fields.length} fields of 14 px or more`);
     const off = fields.map((f) => Math.abs(f.cover - f.share)).sort((a, b) => a - b);
     console.log(`Half of them are at most ${(100 * off[off.length >> 1]).toFixed(1)} points off.`);
+    // Fields with a bit of everything. How far off is the worst one?
+    const mixed = fields.filter((f) => f.share > 0 && f.share < 1);
+    const error = (f) => Math.abs(f.cover - f.share);
+    mixed.sort((a, b) => error(b) - error(a));
+    const [worst] = mixed;
+    if (worst) {
+      const lies = mixed.filter((f) => error(f) > 0.2);
+      failed ||= lies.length > 0;
+      const points = (x) => (100 * x).toFixed(0);
+      console.log(
+        `Of ${mixed.length} fields with a bit of both, ${lies.length} are over 20 points off. The worst: ${worst.path}, ${points(worst.share)}% of the lines, ${points(worst.cover)}% fog.${lies.length ? "  WRONG" : ""}`,
+      );
+    }
     console.log("share of lines   fields   fog on them   least   most");
     let before = -1;
     groups.forEach((group, i) => {

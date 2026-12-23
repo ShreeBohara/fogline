@@ -35,15 +35,16 @@ vec2 fogAndHaze(vec4 f) {
   return vec2(float(both >> 4), float(both & 15)) / 15.0;
 }
 // Fog and haze here. Lines are read in blocks of about "block" pixels. If even the largest block
-// is smaller, the file's own share is the honest answer.
-vec2 groundHere(Line l, float block) {
+// is smaller, "whole" is the answer: what is known about the file as a whole. "roomy" is 0 in a field
+// that has no room for several blocks, where they would say nothing about places either.
+vec2 groundHere(Line l, float block, vec2 whole, float roomy) {
   float level = clamp(log2(block / l.high), 0.0, 7.0);
   float blockHigh = l.high * exp2(floor(level));
-  float detail = smoothstep(0.42, 0.8, min(blockHigh, l.wide) / block) * step(0.001, uKnown);
-  if (detail <= 0.0) return vShare.xy;
+  float detail = smoothstep(0.42, 0.8, min(blockHigh, l.wide) / block) * step(0.001, uKnown) * roomy;
+  if (detail <= 0.0) return whole;
   float f = fract(level);
   vec2 lines = mix(fogAndHaze(furrow(l.at, int(level))), fogAndHaze(furrow(l.at, min(int(level) + 1, 7))), smoothstep(0.3, 0.7, f));
-  return mix(vShare.xy, lines, detail);
+  return mix(whole, lines, detail);
 }
 vec2 landPerPixel() {
   return max(vec2(length(vec2(dFdx(vAt.x), dFdy(vAt.x))), length(vec2(dFdx(vAt.y), dFdy(vAt.y)))), 1e-9);
@@ -56,9 +57,37 @@ vec2 landPerPixel() {
  */
 export const COVER_FRAGMENT = `${COMMON}${LINES}
 uniform float uCoverDpr;      // pixels of this small picture per CSS pixel
+// A small field has room for two or three clouds, so with noise alone its fog would be a matter of
+// luck. Instead one bank of fog lies over one side of it and covers just its share. Every field has
+// its own side. "size" is the field's size in CSS pixels.
+float bankOver(float share, vec2 size) {
+  if (share <= 0.0 || share >= 1.0) return share;
+  float seed = vLook.y;
+  vec2 at = vAt / vRect.zw;
+  if (fract(seed * 7.0) < 0.5) at.x = 1.0 - at.x;
+  if (fract(seed * 13.0) < 0.5) at.y = 1.0 - at.y;
+  // How far away the bank's corner is: a mix of across and down. The places in between are more
+  // frequent than the ends, so turn it into a rank. Then a third of the field ranks below a third.
+  float part = 0.2 + 0.6 * fract(seed * 29.0), few = min(part, 1.0 - part), most = 1.0 - few;
+  float far = mix(at.x, at.y, part);
+  float rank = far < few ? far * far / (2.0 * few * most)
+    : far > most ? 1.0 - (1.0 - far) * (1.0 - far) / (2.0 * few * most)
+    : (far - few * 0.5) / most;
+  // Two whole waves along the edge, so that it isn't straight. They give and take the same.
+  rank += 0.07 * sin(12.566 * (part > 0.5 ? at.x : at.y) + seed * 40.0);
+  // The fog keeps a little distance to fields with less (see ownCover). This makes up for it.
+  float covered = share + 0.8 / min(size.x, size.y);
+  float soft = min(0.30, min(share, 1.0 - share));
+  float bank = smoothstep(-soft, soft, covered - rank);
+  // A hole for the last few percent would only be a crumb.
+  return mix(bank, share, smoothstep(0.85, 1.0, share));
+}
 void main() {
   vec2 per = landPerPixel();
-  vec2 g = groundHere(lineAt(per), 15.0 * uCoverDpr);
+  vec2 size = vRect.zw / per / uCoverDpr;
+  float side = sqrt(size.x * size.y);                 // of a square as large as the field
+  float bank = mix(bankOver(vShare.x, size), vShare.x, smoothstep(80.0, 160.0, side));
+  vec2 g = groundHere(lineAt(per), 15.0 * uCoverDpr, vec2(bank, vShare.y), smoothstep(45.0, 90.0, side));
   colour = vec4(g, vShare.z, 1.0);
 }`;
 
