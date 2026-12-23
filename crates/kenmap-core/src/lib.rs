@@ -26,6 +26,7 @@ pub mod files;
 mod generated;
 pub mod git;
 pub mod history;
+pub mod land;
 mod numstat;
 pub mod origins;
 pub mod records;

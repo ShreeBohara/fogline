@@ -200,6 +200,7 @@ mod tests {
                     parents,
                     shallow_boundary: false,
                     author_time: 1_770_000_000,
+                    commit_time: 0,
                     author_name: "Ada Example".to_owned(),
                     author_email: "ada@example.com".to_owned(),
                     message: "A change\n".to_owned(),

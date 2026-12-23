@@ -3,6 +3,7 @@
 //! agent-attributed, and with `--out` writes all of it as a bundle.
 
 mod line_cache;
+mod line_facts;
 
 use crate::drill::terminal::{inert_json_text, terminal_text};
 use std::env;
@@ -26,6 +27,7 @@ use kenmap_core::{evidence, records, structure, surviving};
 use crate::cli::HistoryChoice;
 use crate::out;
 use crate::{EXIT_FAILURE, EXIT_GIT_UNUSABLE, EXIT_NOT_A_REPOSITORY, EXIT_USAGE, Failure};
+use line_facts::LineFacts;
 
 /// Without `--jobs`, history is read by one git process for each processor
 /// core, and by no more than this many (spec section 5.1).
@@ -99,16 +101,35 @@ pub fn run(
             .map_err(|err| Failure::new(EXIT_FAILURE, err.to_string()))?,
         None => Default::default(),
     };
+    // The viewer's maps read the origin of every line through this. A scan
+    // without a viewer needs only the two counts, and keeps nothing on disk.
+    let found = Arc::new(found);
+    let files = Arc::new(files);
+    let classes = history
+        .as_ref()
+        .filter(|_| viewer)
+        .map(|h| Arc::new(surviving::commit_index(h)));
+    let facts = classes.as_ref().map(|classes| {
+        Arc::new(LineFacts::new(
+            Arc::clone(&found),
+            Arc::clone(&files),
+            Arc::clone(classes),
+            jobs,
+        ))
+    });
     let bundle = if viewer || out.is_some() || json {
         let layer = match &history {
             None => bundle::LineLayer::Unavailable,
             Some(_) if found.shallow => bundle::LineLayer::Unavailable,
             Some(_) if live => bundle::LineLayer::Live,
-            Some(history) => {
-                bundle::LineLayer::Ready(surviving::count(&found, &files, history, jobs).map_err(
-                    |err| Failure::new(EXIT_FAILURE, format!("could not trace lines: {err}")),
-                )?)
-            }
+            Some(history) => bundle::LineLayer::Ready(
+                match &facts {
+                    Some(facts) => facts.surviving(),
+                    None => surviving::count(&found, &files, history, jobs)
+                        .map_err(|err| err.to_string()),
+                }
+                .map_err(untraced)?,
+            ),
         };
         let recorded = (viewer && history.is_some()).then(|| {
             let head_note = notes.get(&found.head).and_then(|id| {
@@ -130,6 +151,7 @@ pub fn run(
         });
         let options = viewer.then_some(bundle::ViewerOptions {
             recorded: recorded.as_deref(),
+            land: facts.is_some(),
             source: matches!(
                 mode,
                 Mode::Open { .. }
@@ -219,17 +241,12 @@ pub fn run(
                 // Where the browser's private page may go: never inside the
                 // repository, even when the temporary folder is set there.
                 let scratch = crate::out::outside_repository(&std::env::temp_dir(), &found).ok();
-                let found = Arc::new(found);
-                let files = Arc::new(files);
-                let classes = history
-                    .as_ref()
-                    .map(|h| Arc::new(surviving::commit_index(h)));
                 drop(history);
                 let drill = crate::drill::Service::new(Arc::clone(&found), Arc::clone(&files));
                 let source = crate::source::SourceReader::new(
                     Arc::clone(&found),
                     Arc::clone(&files),
-                    classes.clone(),
+                    classes,
                     notes,
                     trace,
                 );
@@ -238,13 +255,19 @@ pub fn run(
                     let files = Arc::clone(&files);
                     Box::new(move || structure_json(&found, &files))
                 };
-                let trace: Option<crate::viewer::Trace> = classes.filter(|_| live).map(|classes| {
-                    Box::new(move || line_cache::read(&found, &files, &classes, jobs))
-                        as crate::viewer::Trace
+                let trace = facts.clone().filter(|_| live).map(|facts| {
+                    Box::new(move || {
+                        serde_json::to_vec(&facts.surviving()?).map_err(|err| err.to_string())
+                    }) as crate::viewer::Trace
                 });
+                // Reading the source over loopback is allowed, so the live
+                // map has shapes too.
+                let land =
+                    facts.map(|facts| Box::new(move || facts.land(true)) as crate::viewer::Trace);
                 let data = crate::viewer::Data {
                     drill,
                     trace,
+                    land,
                     structure,
                     source,
                 };
@@ -256,18 +279,18 @@ pub fn run(
                 let dir = out.as_deref().expect("export has an output folder");
                 let structure = structure_json(&found, &files)
                     .map_err(|err| Failure::new(EXIT_FAILURE, err))?;
-                let source = include_source.then(|| {
-                    crate::source::SourceReader::new(
-                        Arc::new(found),
-                        Arc::new(files),
-                        history
-                            .as_ref()
-                            .map(|h| Arc::new(surviving::commit_index(h))),
-                        notes,
-                        trace,
-                    )
-                });
-                out::write_export(dir, &bundle, &run_json, &structure, source.as_ref(), jobs)?;
+                let land = facts
+                    .map(|facts| facts.land(include_source))
+                    .transpose()
+                    .map_err(untraced)?;
+                let source = include_source
+                    .then(|| crate::source::SourceReader::new(found, files, classes, notes, trace));
+                let made = out::Made {
+                    structure: &structure,
+                    land: land.as_deref(),
+                    source: source.as_ref(),
+                };
+                out::write_export(dir, &bundle, &run_json, made, jobs)?;
                 text.push_str(&format!("  export    written to {}\n", shown(dir)));
             }
             Mode::Scan { json, .. } => {
@@ -297,6 +320,10 @@ pub fn run(
         .lock()
         .write_all(terminal_text(&text).as_bytes());
     Ok(())
+}
+
+fn untraced(err: String) -> Failure {
+    Failure::new(EXIT_FAILURE, format!("could not trace lines: {err}"))
 }
 
 fn structure_json(found: &Repository, files: &Files) -> Result<Vec<u8>, String> {
@@ -641,6 +668,7 @@ mod tests {
             parents,
             shallow_boundary: false,
             author_time: 1_770_000_000,
+            commit_time: 0,
             author_name: "Ada Example".to_owned(),
             author_email: "ada@example.com".to_owned(),
             message: "A change\n".to_owned(),

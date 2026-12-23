@@ -53,6 +53,23 @@ export interface Import {
   targets: number[];
 }
 
+export interface Land {
+  before: number;
+  commits: LandCommits;
+  files: (LandFile | null)[];
+  schema: "kenmap.land/0";
+}
+
+export interface LandCommits {
+  at: number[];
+  class: number[];
+}
+
+export interface LandFile {
+  shape?: string;
+  spans: number[];
+}
+
 export interface Link {
   href: string;
   sha256: string;
@@ -72,6 +89,7 @@ export interface Manifest {
 export interface Options {
   diff: string;
   history: string;
+  land?: boolean;
   live_origins?: boolean;
   renames: string;
   source?: boolean;

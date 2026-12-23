@@ -6,17 +6,15 @@ use crate::attribution::{self, Class};
 use crate::bundle::SurvivingCounts;
 use crate::files::Files;
 use crate::history::History;
-use crate::origins;
+use crate::land;
 use crate::repo::Repository;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
-    Replay(#[from] origins::Error),
+    Trace(#[from] land::Error),
     #[error("surviving-line totals require complete history")]
     ShallowHistory,
-    #[error("line origins disagree with the pinned history or file listing")]
-    InconsistentSnapshot,
 }
 
 /// Both inputs must come from the same pinned repository. The file listing
@@ -34,6 +32,8 @@ pub fn count(
 /// reader. It can discard complete commit messages and author identities.
 pub struct OriginCommit {
     pub class: Class,
+    /// The committer's date in seconds since 1970.
+    pub at: i64,
     pub shallow_boundary: bool,
     /// Process-local grouping key. Each file renumbers its authors before
     /// serialization. This key and the grouping email must never be exported.
@@ -56,6 +56,7 @@ pub fn commit_index(history: &History) -> CommitIndex {
                 c.id.clone(),
                 OriginCommit {
                     class: attribution::of(c).class,
+                    at: c.commit_time,
                     shallow_boundary: c.shallow_boundary,
                     author_group: author_group.filter(|_| !c.shallow_boundary),
                 },
@@ -64,10 +65,11 @@ pub fn commit_index(history: &History) -> CommitIndex {
         .collect()
 }
 
+/// The counts of [`count`], for a caller that has the index already.
 pub fn count_classes(
     repo: &Repository,
     files: &Files,
-    classes: &CommitIndex,
+    commits: &CommitIndex,
     jobs: usize,
 ) -> Result<SurvivingCounts, Error> {
     // The two published counts imply that all remaining lines are unsigned.
@@ -75,66 +77,35 @@ pub fn count_classes(
     if repo.shallow {
         return Err(Error::ShallowHistory);
     }
-    // Every origin is a reachable commit. If all reachable commits have
-    // the same class, its count follows exactly from each HEAD line count.
-    // Keep the full replay for mixed histories and for exact commit queries.
-    if let Some(only) = classes.values().next().map(|c| c.class)
-        && classes.values().all(|c| c.class == only)
-    {
-        let counts_for = |class| {
-            files
-                .entries
-                .iter()
-                .map(|f| {
-                    if only == class {
-                        f.lines.max(0) as u64
-                    } else {
-                        0
-                    }
-                })
-                .collect()
-        };
-        return Ok(SurvivingCounts {
-            surviving_agent: counts_for(Class::AgentAttributed),
-            surviving_automation: counts_for(Class::Automation),
-        });
+    if let Some(counts) = without_tracing(files, commits) {
+        return Ok(counts);
     }
-    let origins = origins::replay(repo, &files.entries, jobs)?;
-    let indexed = origins
-        .commits
-        .iter()
-        .map(|id| {
-            classes
-                .get(id.as_str())
-                .map(|commit| commit.class)
-                .ok_or(Error::InconsistentSnapshot)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if origins.lines.len() != files.entries.len() {
-        return Err(Error::InconsistentSnapshot);
+    Ok(land::trace(repo, files, commits, jobs)?.counts())
+}
+
+/// Every origin is a reachable commit. If all reachable commits have the
+/// same class, its count follows exactly from each HEAD line count, and
+/// nothing has to be traced. `None` for a history with several classes.
+pub fn without_tracing(files: &Files, commits: &CommitIndex) -> Option<SurvivingCounts> {
+    let only = commits.values().next()?.class;
+    if commits.values().any(|commit| commit.class != only) {
+        return None;
     }
-    let mut counts = SurvivingCounts {
-        surviving_agent: Vec::with_capacity(files.entries.len()),
-        surviving_automation: Vec::with_capacity(files.entries.len()),
+    let counts_for = |class| {
+        files
+            .entries
+            .iter()
+            .map(|file| {
+                if only == class {
+                    file.lines.max(0) as u64
+                } else {
+                    0
+                }
+            })
+            .collect()
     };
-    for (file, lines) in files.entries.iter().zip(origins.lines) {
-        if lines.len() as u64 != file.lines.max(0) as u64 {
-            return Err(Error::InconsistentSnapshot);
-        }
-        let mut agent = 0;
-        let mut bot = 0;
-        for id in lines {
-            match indexed
-                .get(id as usize)
-                .ok_or(Error::InconsistentSnapshot)?
-            {
-                Class::AgentAttributed => agent += 1,
-                Class::Automation => bot += 1,
-                Class::Unsigned => {}
-            }
-        }
-        counts.surviving_agent.push(agent);
-        counts.surviving_automation.push(bot);
-    }
-    Ok(counts)
+    Some(SurvivingCounts {
+        surviving_agent: counts_for(Class::AgentAttributed),
+        surviving_automation: counts_for(Class::Automation),
+    })
 }

@@ -195,6 +195,7 @@ mod tests {
             parents: 1,
             shallow_boundary: false,
             author_time: 0,
+            commit_time: 0,
             author_name: name.to_owned(),
             author_email: email.to_owned(),
             message: message.to_owned(),

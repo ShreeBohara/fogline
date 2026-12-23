@@ -20,6 +20,7 @@ try {
   execFileSync(binary, ["export", repo, "--history", "none", "--out", out], {
     stdio: ["ignore", "pipe", "pipe"],
   });
+  assert(!(await readdir(join(out, "bundle"))).includes("land.json"), "no history, no land");
   const assets = await readdir(join(out, "assets"));
   assert(assets.some((name) => name.endsWith(".js")));
   assert(assets.some((name) => name.endsWith(".css")));
@@ -208,8 +209,21 @@ try {
     !(await readdir(join(exported, "bundle"))).includes("source"),
     "default export omits source",
   );
+  // An export without source has no outlines of the source either.
+  const plainLand = JSON.parse(await readFile(join(exported, "bundle", "land.json")));
+  assert.equal(plainLand.schema, "kenmap.land/0");
+  assert.deepEqual(plainLand.commits.class, [0, 0]);
+  assert(plainLand.files.every((file) => file.spans.length === 2 && !("shape" in file)));
+  assert.equal(
+    JSON.parse(await readFile(join(exported, "bundle", "manifest.json"))).options.land,
+    true,
+  );
   const sourceLines = (await readFile(join(fixture, "sample.js"), "utf8")).trimEnd().split("\n");
   sourceLines.push(nestedLine, traceSecret);
+  // No published file names a person or repeats a message. The first commit
+  // is in none of them; the manifest names HEAD.
+  sourceLines.push("private@example.invalid", "fixture@example.invalid", "add nested text");
+  sourceLines.push("seed the scan fixture", sampleOrigin);
   const timeline = JSON.parse(await readFile(join(exported, "bundle", "timeline.json")));
   assert.equal(timeline.regions[0].agent_lines, 1);
   assert.equal(timeline.regions[0].human_lines, 0);
@@ -235,6 +249,8 @@ try {
       stdio: "pipe",
     },
   );
+  const landFile = await readFile(join(included, "bundle", "land.json"));
+  assert(JSON.parse(landFile).files.every((file) => typeof file.shape === "string"));
   const sourceFile = await readFile(join(included, "bundle", "source", "0.json"));
   const child = spawn(
     binary,
@@ -336,6 +352,11 @@ try {
         surviving_automation: saved.surviving_automation,
       });
     }
+    // The live land has the shapes, and is the file an export with source has.
+    assert.equal(manifest.options.land, true);
+    const land = await fetch(new URL("bundle/land.json", url));
+    assert.equal(land.status, 200);
+    assert.deepEqual(Buffer.from(await land.arrayBuffer()), landFile);
     const head = await fetch(dest, { method: "HEAD" });
     assert.equal(head.headers.get("content-length"), results[0].headers.get("content-length"));
     assert.equal((await head.arrayBuffer()).byteLength, 0);

@@ -314,6 +314,7 @@ mod tests {
             author_name: "Fixture Author".into(),
             author_email: "author@example.invalid".into(),
             author_time: 1_800_000_000,
+            commit_time: 0,
             message: msg.into(),
             changes: vec![],
         }

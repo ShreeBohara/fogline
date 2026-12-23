@@ -173,6 +173,7 @@ mod tests {
             parents,
             shallow_boundary: false,
             author_time: day * SECONDS_PER_DAY as i64,
+            commit_time: 0,
             author_name: "Private Name".to_owned(),
             author_email: author.to_owned(),
             message: String::new(),

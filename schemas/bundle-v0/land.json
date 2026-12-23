@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "LandCommits": {
+      "description": "One entry per commit that still owns a line at HEAD, oldest first.",
+      "properties": {
+        "at": {
+          "description": "The committer's date in seconds since 1970, or 0 when git cannot\nread it.",
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "class": {
+          "description": "0 no mark, 1 bot, 2 agent-attributed, 3 unknown: the line is from\nthis commit or an older one that a shallow clone does not hold.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "at",
+        "class"
+      ],
+      "type": "object"
+    },
+    "LandFile": {
+      "properties": {
+        "shape": {
+          "description": "Base64 of two bytes per line: the first column with text, and the\ncolumn after the last one. A tab counts as 4 columns, both numbers\nstop at 255, and a line without text is 0, 0. Missing in an export\nwithout source, for generated and vendored files, and above 20,000\nlines.",
+          "type": "string"
+        },
+        "spans": {
+          "description": "Pairs: a number of lines, and an index into the commits. The numbers\nof lines add up to the file's lines.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "spans"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "before": {
+      "description": "2021-06-29T00:00:00Z in seconds since 1970, the day of the preview of\nGitHub Copilot.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "commits": {
+      "$ref": "#/$defs/LandCommits"
+    },
+    "files": {
+      "description": "One entry per file, in the order of files.json. Null for a file\nwithout lines: binary, empty, or a symbolic link.",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LandFile"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "kenmap.land/0",
+      "description": "The name and version of this format."
+    }
+  },
+  "required": [
+    "schema",
+    "before",
+    "commits",
+    "files"
+  ],
+  "title": "Land",
+  "type": "object"
+}
