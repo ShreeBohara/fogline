@@ -414,7 +414,7 @@ async function checkWholePictures(browser) {
 }
 
 /**
- * While the map moves, names stay calm. The page's clock only moves when this check tells it to, so
+ * While the map moves, down and up again, names stay calm. The page's clock only moves when this check tells it to, so
  * a busy computer changes nothing.
  */
 async function checkNamesInMotion(browser) {
@@ -437,17 +437,18 @@ async function checkNamesInMotion(browser) {
   const live = new Map();
   /** When the last text of a file or folder went away. */
   const gone = new Map();
-  const found = { flashes: [], jumps: [], returns: [], doubles: new Set() };
+  const found = { flashes: [], jumps: [], returns: [], cuts: [], doubles: new Set() };
   let now = 0;
   const watch = async (frames) => {
     for (let i = 0; i < frames; i++) {
       await page.clock.runFor(ms);
       now += ms;
-      const names = await evaluate(page, () =>
-        [...window.__kenmapLand.painter.shown.values()].map(({ wish, text, alpha }) => ({
+      const { names, moving } = await evaluate(page, () => ({
+        moving: window.__kenmapLand.mover.isBusy(),
+        names: [...window.__kenmapLand.painter.shown.values()].map(({ wish, text, alpha }) => ({
           ...{ wish, text, alpha },
         })),
-      );
+      }));
       const before = new Set([...live.values()].map((name) => name.wish));
       const readable = new Set();
       for (const { wish, text, alpha } of names) {
@@ -461,6 +462,7 @@ async function checkNamesInMotion(browser) {
         const old = live.get(key);
         // A text that can be read in its first frame took the place of another one at once.
         if (!old && before.has(wish) && alpha > 0.5) found.jumps.push(key);
+        if (!old && moving && text.endsWith("…")) found.cuts.push(key);
         if (!old && !before.has(wish) && now - (gone.get(wish) ?? -1e9) < 1000)
           found.returns.push(key);
         const chosen = (old?.chosen ?? 0) + (alpha === 1 || alpha > (old?.alpha ?? 0) ? ms : 0);
@@ -486,11 +488,155 @@ async function checkNamesInMotion(browser) {
     await watch(2);
   }
   await watch(20);
-  const { flashes, jumps, returns, doubles } = found;
+  const deep = await evaluate(page, () => window.__kenmapLand.mover.camera.z);
+  // Whoever turns round sees again what has just left the window. That is no flicker.
+  gone.clear();
+  for (let i = 0; i < 60; i++) {
+    await page.mouse.wheel(0, 20);
+    await watch(2);
+  }
+  await watch(40);
+  assert(deep - (await evaluate(page, () => window.__kenmapLand.mover.camera.z)) > 1, "no way up");
+  const { flashes, jumps, returns, cuts, doubles } = found;
+  assert.deepEqual(cuts, [], "names are cut while the map moves");
   assert.deepEqual([...doubles], [], "names stand on the map twice");
   assert.deepEqual(jumps, [], "names change or vanish at once while they can be read");
   assert.deepEqual(flashes, [], "names only flash up");
   assert.deepEqual(returns, [], "names come back right after they vanished");
+  await page.close();
+}
+
+/** Whatever fails, the page shows a map or says in a sentence that it can't. */
+async function checkTrouble(browser) {
+  // Makes one shader fail: the one of the land, or the one of the fog, which is compiled later.
+  const shaders = {
+    land: () => {
+      const link = WebGL2RenderingContext.prototype.getProgramParameter;
+      WebGL2RenderingContext.prototype.getProgramParameter = function (program, key) {
+        return key === this.LINK_STATUS ? false : link.call(this, program, key);
+      };
+    },
+    fog: () => {
+      const { shaderSource } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.shaderSource = function (shader, text) {
+        const broken = text.includes("uLantern") ? `${text}\nbroken` : text;
+        return shaderSource.call(this, shader, broken);
+      };
+    },
+  };
+  for (const [name, before] of Object.entries(shaders)) {
+    const page = await openLand(browser, mixed, { before });
+    await page.getByText("still picture").waitFor();
+    await settled(page);
+    assert(await stillHasLand(page), `nothing is drawn when the shader of the ${name} fails`);
+    await checkNames(page, `without the shader of the ${name}`, 5);
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  }
+  const sorry = "The map could not be drawn";
+  const incomplete = await openLand(browser, mixed, { missing: /Land-.*\.js$/ });
+  await incomplete.getByText(sorry).waitFor();
+  await incomplete.close();
+  const failing = await openLand(browser, mixed);
+  await settled(failing);
+  await evaluate(failing, () => {
+    window.__kenmapLand.scene.draw = () => {
+      throw Error("a failure between two frames");
+    };
+    window.__kenmapLand.wake();
+  });
+  await failing.getByText(sorry).waitFor();
+  await failing.close();
+}
+
+/** When the map lowers its quality, no frame is black, and names don't jump in. */
+async function checkQualitySteps(browser) {
+  const page = await openLand(browser, mixed, { deviceScaleFactor: 2 });
+  await settled(page);
+  const frames = await evaluate(
+    page,
+    () =>
+      new Promise((done) => {
+        const engine = window.__kenmapLand;
+        const ground = document.querySelector(".land-ground");
+        const small = document.createElement("canvas");
+        small.width = small.height = 40;
+        const c = small.getContext("2d", { willReadFrequently: true });
+        // Start at the best level, and pretend that every frame takes 40 milliseconds.
+        engine.pace.level = 0;
+        engine.pace.settled = false;
+        const { add } = engine.pace;
+        engine.pace.add = () => add.call(engine.pace, 40);
+        const frames = [];
+        const look = () => {
+          engine.wake();
+          c.drawImage(ground, 0, 0, 40, 40);
+          const { data } = c.getImageData(0, 0, 40, 40);
+          let light = 0;
+          for (let i = 0; i < data.length; i += 4) light += data[i] + data[i + 1] + data[i + 2];
+          frames.push({ level: ground.dataset.quality, light: light / 4800 });
+          if (frames.length < 100) requestAnimationFrame(look);
+          else done(frames);
+        };
+        engine.wake();
+        requestAnimationFrame(look);
+      }),
+  );
+  assert(new Set(frames.map(({ level }) => level)).size > 1, "the quality did not change");
+  const lights = frames.map(({ light }) => light);
+  assert(Math.min(...lights) > 0.8 * Math.max(...lights), `a dark frame: ${Math.min(...lights)}`);
+  await page.close();
+}
+
+/** Things that change while the map is open, and a repository with a very long name. */
+async function checkSurprises(browser) {
+  const name = "a-repository-whose-name-is-far-too-long-for-the-line-at-the-top".repeat(3);
+  const page = await openLand(browser, landBundle(manyFiles(60), { name }));
+  await settled(page);
+  for (const width of [720, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [title, corner] = await evaluate(page, () => [
+      document.querySelector("h1").getBoundingClientRect().right,
+      document.querySelector(".land-corner").getBoundingClientRect().left,
+    ]);
+    assert(title < corner, `the name of the repository is under the buttons at ${width} pixels`);
+  }
+  await atRest(page);
+
+  // The release of the mouse button never arrives.
+  const camera = () => evaluate(page, () => JSON.stringify(window.__kenmapLand.mover.camera));
+  const before = await camera();
+  await evaluate(page, () => {
+    const ground = document.querySelector(".land-ground");
+    ground.setPointerCapture = () => {};
+    const send = (type, clientX, buttons) => {
+      const event = { bubbles: true, pointerId: 1, pointerType: "mouse", clientX, clientY: 400 };
+      ground.dispatchEvent(new PointerEvent(type, { ...event, button: 0, buttons }));
+    };
+    send("pointerdown", 600, 1);
+    for (let x = 620; x < 900; x += 20) send("pointermove", x, 0);
+  });
+  assert.equal(await camera(), before, "the land sticks to the pointer");
+
+  // Reduced motion is switched on during a flight.
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, -300);
+  await page.mouse.wheel(0, -300);
+  await atRest(page);
+  await page.keyboard.press("0");
+  await page.waitForTimeout(100);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => window.__kenmapLand.mover.isHome(), null, { timeout: 500 });
+
+  // The window moves to a sharper screen and keeps its size.
+  await atRest(page);
+  await evaluate(page, () => {
+    Object.defineProperty(window, "devicePixelRatio", { value: 2 });
+    window.__kenmapLand.wake();
+  });
+  const pixels = await evaluate(page, () => document.querySelector(".land-names").width);
+  assert.equal(pixels, 2880, "the names stay blurred on a sharper screen");
+  assert.deepEqual(page.problems, []);
   await page.close();
 }
 
@@ -783,6 +929,9 @@ for (const engine of asked.length ? asked : Object.keys(engines)) {
       await run("a steady finger", () => checkSteadyFinger(browser));
       await run("whole pictures of names", () => checkWholePictures(browser));
       await run("names in motion", () => checkNamesInMotion(browser));
+      await run("trouble", () => checkTrouble(browser));
+      await run("steps of quality", () => checkQualitySteps(browser));
+      await run("surprises", () => checkSurprises(browser));
       await run("a lost context", () => checkLostContext(browser));
       await run("a context that comes late", () => checkLateContext(browser));
       await run("one camera", () => checkSameCamera(browser));

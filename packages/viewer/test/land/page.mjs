@@ -19,9 +19,11 @@ export const bundleFolder = (folder) => (name) => readFile(join(folder, name));
 
 /**
  * `bundle` is what landBundle() returns, or bundleFolder(). `hold` can delay a file: it gets the
- * name and may return a promise. `before` runs in the page before anything else. Errors of the page are collected in `page.problems`.
+ * name and may return a promise. Files whose name matches `missing` are not found. `before` runs in
+ * the page before anything else. Errors of the page are collected in `page.problems`.
  */
-export async function openLand(browser, bundle, { hold, before, look = "land", ...context } = {}) {
+export async function openLand(browser, bundle, options = {}) {
+  const { hold, missing, before, look = "land", ...context } = options;
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...context });
   if (before) await page.addInitScript(before);
   page.problems = [];
@@ -32,6 +34,7 @@ export async function openLand(browser, bundle, { hold, before, look = "land", .
     if (!url.href.startsWith(base)) return route.abort();
     const name = url.pathname.slice("/token/".length) || "index.html";
     try {
+      if (missing?.test(name)) throw Error("missing");
       const inBundle = name.startsWith("bundle/") && name.slice("bundle/".length);
       if (inBundle) await hold?.(inBundle);
       const body = !inBundle
