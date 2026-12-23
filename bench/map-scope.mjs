@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { tree } from "../packages/viewer/src/map/layout.ts";
 
-const binary = resolve(process.argv[2] ?? "target/release/fogline");
+const binary = resolve(process.argv[2] ?? "target/release/kenmap");
 const corpus = resolve(process.argv[3] ?? "bench/repos");
 const pins = readFileSync(new URL("./corpus.toml", import.meta.url), "utf8");
-const tmp = mkdtempSync(join(tmpdir(), "fogline-map-scope-"));
+const tmp = mkdtempSync(join(tmpdir(), "kenmap-map-scope-"));
 try {
   for (const [, name, head] of pins.matchAll(/^(\w+) = "([a-f0-9]{40})"/gm)) {
     const out = join(tmp, name);

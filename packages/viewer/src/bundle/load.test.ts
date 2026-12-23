@@ -32,8 +32,8 @@ describe("loadManifest", () => {
   });
 
   it("refuses a bundle in another format and names that format", async () => {
-    const result = await loadManifest(bundleUrl, answering(200, { schema: "fogline.bundle/9" }));
-    expect(result).toEqual({ kind: "unsupported", schema: "fogline.bundle/9" });
+    const result = await loadManifest(bundleUrl, answering(200, { schema: "kenmap.bundle/9" }));
+    expect(result).toEqual({ kind: "unsupported", schema: "kenmap.bundle/9" });
   });
 
   it("turns a server failure into a message that carries the status", async () => {
@@ -68,7 +68,7 @@ describe("loadManifest", () => {
   it.each([
     ["an empty object", {}],
     ["null", null],
-    ["a string", "fogline.bundle/0"],
+    ["a string", "kenmap.bundle/0"],
     ["a schema that is not text", { schema: 0 }],
   ])("rejects a manifest that is %s", async (_label, body) => {
     const result = await loadManifest(bundleUrl, answering(200, body));

@@ -19,7 +19,7 @@ if (!repo) throw Error("Choose a repository with a curated exercise.");
 const { title, symbol, path, kind } = repo.practice;
 await withServer(resolve(gallery), async (base) => {
   const browser = await chromium.launch();
-  const state = await mkdtemp(join(tmpdir(), "fogline-gallery-proof-"));
+  const state = await mkdtemp(join(tmpdir(), "kenmap-gallery-proof-"));
   let launcher;
   let stopped;
   try {
@@ -43,7 +43,7 @@ await withServer(resolve(gallery), async (base) => {
     assert.deepEqual(unexpected, []);
 
     launcher = spawn(process.execPath, ["bench/showcase/practice.mjs", slug, "--no-browser"], {
-      env: { ...process.env, FOGLINE_STATE_DIR: state },
+      env: { ...process.env, KENMAP_STATE_DIR: state },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let diagnostics = "";

@@ -1,6 +1,6 @@
 // The host selects one checked-in test. Project-wide build hooks and reporters
 // would run additional programs that are unrelated to that test.
 export default {
-  cacheDir: "/tmp/fogline-vite",
+  cacheDir: "/tmp/kenmap-vite",
   test: { environment: "node", passWithNoTests: false, fileParallelism: false, maxWorkers: 1 },
 };

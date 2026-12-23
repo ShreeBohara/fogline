@@ -18,7 +18,7 @@ def get(url, coding, method="GET"):
 
 
 def sample(binary, repo, cache, payload):
-    env = {**os.environ, "FOGLINE_CACHE_DIR": str(cache)}
+    env = {**os.environ, "KENMAP_CACHE_DIR": str(cache)}
     begin = time.monotonic()
     proc = subprocess.Popen([binary, "open", str(repo), "--no-browser", "--json", "--port", "0"],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
@@ -58,13 +58,13 @@ def sample(binary, repo, cache, payload):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bin", default="target/release/fogline")
+    parser.add_argument("--bin", default="target/release/kenmap")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--repo", type=pathlib.Path)
     group.add_argument("--synthetic-files", type=int)
     parser.add_argument("--runs", default=2, type=int)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="fogline-scale-open-") as directory:
+    with tempfile.TemporaryDirectory(prefix="kenmap-scale-open-") as directory:
         root = pathlib.Path(directory)
         if args.repo is None:
             import runpy

@@ -82,7 +82,7 @@ try {
           ["head", head, changed.after],
         ]) {
           await endpoint.click();
-          await page.waitForFunction(() => window.__fogline?.ready);
+          await page.waitForFunction(() => window.__kenmap?.ready);
           assert.equal(new URL(page.url()).pathname, `/${which}/`);
           assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("file"), path);
           await page

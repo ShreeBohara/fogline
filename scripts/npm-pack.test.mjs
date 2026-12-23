@@ -11,7 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import platforms from "../npm/fogline/lib/platforms.js";
+import platforms from "../npm/kenmap/lib/platforms.js";
 import {
   launcherManifest,
   PackError,
@@ -34,18 +34,18 @@ const PACKABLE = ON_WINDOWS ? PLATFORMS.filter((platform) => platform.os === "wi
 const ONE = HOST && PACKABLE.includes(HOST) ? HOST : PACKABLE[0];
 
 const TEMPLATE = {
-  name: "fogline",
+  name: "kenmap",
   private: true,
-  homepage: "https://example.test/fogline",
-  repository: { type: "git", url: "git+https://example.test/fogline.git" },
+  homepage: "https://example.test/kenmap",
+  repository: { type: "git", url: "git+https://example.test/kenmap.git" },
   license: "MIT",
-  bin: { fogline: "bin/fogline.js" },
+  bin: { kenmap: "bin/kenmap.js" },
   scripts: { test: "node --test" },
 };
 
 /** A scratch folder that is removed when the test ends. */
 function scratch(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fogline-pack-test-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kenmap-pack-test-"));
   t.after(() => removeScratch(dir));
   return dir;
 }
@@ -56,7 +56,7 @@ function scratch(t) {
  */
 function fakeArtifacts(dir, wanted) {
   for (const platform of wanted) {
-    const folder = path.join(dir, `fogline-${platform.target}`);
+    const folder = path.join(dir, `kenmap-${platform.target}`);
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, binaryName(platform)), `binary for ${platform.target}\n`, {
       mode: 0o644,
@@ -97,15 +97,15 @@ test("the version comes from [workspace.package] in Cargo.toml", () => {
 test("the published launcher pins every platform package to its own version", () => {
   const manifest = launcherManifest(TEMPLATE, "1.2.3");
 
-  assert.equal(manifest.name, "fogline");
+  assert.equal(manifest.name, "kenmap");
   assert.equal(manifest.version, "1.2.3");
   assert.deepEqual(manifest.bin, TEMPLATE.bin);
   assert.deepEqual(manifest.optionalDependencies, {
-    "@fogline/cli-darwin-arm64": "1.2.3",
-    "@fogline/cli-darwin-x64": "1.2.3",
-    "@fogline/cli-linux-x64": "1.2.3",
-    "@fogline/cli-linux-arm64": "1.2.3",
-    "@fogline/cli-win32-x64": "1.2.3",
+    "@kenmap/cli-darwin-arm64": "1.2.3",
+    "@kenmap/cli-darwin-x64": "1.2.3",
+    "@kenmap/cli-linux-x64": "1.2.3",
+    "@kenmap/cli-linux-arm64": "1.2.3",
+    "@kenmap/cli-win32-x64": "1.2.3",
   });
   // What only the copy in the repository needs is left out.
   assert.equal("private" in manifest, false);
@@ -115,13 +115,13 @@ test("the published launcher pins every platform package to its own version", ()
 test("a platform package installs only on its own os and cpu", () => {
   const manifest = platformManifest(findPlatform("linux", "arm64"), TEMPLATE, "1.2.3");
 
-  assert.equal(manifest.name, "@fogline/cli-linux-arm64");
+  assert.equal(manifest.name, "@kenmap/cli-linux-arm64");
   assert.equal(manifest.version, "1.2.3");
   assert.deepEqual(manifest.os, ["linux"]);
   assert.deepEqual(manifest.cpu, ["arm64"]);
   assert.deepEqual(manifest.repository, TEMPLATE.repository);
   assert.equal(manifest.license, "MIT");
-  // The launcher owns the `fogline` command. A second `bin` would fight it.
+  // The launcher owns the `kenmap` command. A second `bin` would fight it.
   assert.equal("bin" in manifest, false);
 });
 
@@ -134,7 +134,7 @@ test("packs the launcher and all five platform packages", { skip: ON_WINDOWS }, 
 
   // Two groups, so a publisher can take the platform packages first.
   assert.deepEqual(fs.readdirSync(out).sort(), ["launcher", "platform"]);
-  assert.deepEqual(fs.readdirSync(path.join(out, "launcher")), ["fogline"]);
+  assert.deepEqual(fs.readdirSync(path.join(out, "launcher")), ["kenmap"]);
   assert.deepEqual(fs.readdirSync(path.join(out, "platform")).sort(), [
     "cli-darwin-arm64",
     "cli-darwin-x64",
@@ -163,11 +163,11 @@ test("packs the launcher and all five platform packages", { skip: ON_WINDOWS }, 
     );
   }
 
-  const launcher = path.join(out, "launcher", "fogline");
+  const launcher = path.join(out, "launcher", "kenmap");
   const manifest = readJson(path.join(launcher, "package.json"));
   assert.equal(manifest.version, VERSION);
   assert.equal(Object.keys(manifest.optionalDependencies).length, 5);
-  assert.ok(isExecutable(path.join(launcher, "bin", "fogline.js")));
+  assert.ok(isExecutable(path.join(launcher, "bin", "kenmap.js")));
   assert.ok(fs.existsSync(path.join(launcher, "lib", "launcher.js")));
   assert.ok(fs.existsSync(path.join(launcher, "lib", "platforms.js")));
   assert.ok(fs.existsSync(path.join(launcher, "README.md")));
@@ -179,7 +179,7 @@ test("packs the launcher and all five platform packages", { skip: ON_WINDOWS }, 
   assert.equal(fs.existsSync(path.join(launcher, "test")), false);
 
   // The input is left as it arrived.
-  const input = path.join(artifacts, `fogline-${PLATFORMS[0].target}`, binaryName(PLATFORMS[0]));
+  const input = path.join(artifacts, `kenmap-${PLATFORMS[0].target}`, binaryName(PLATFORMS[0]));
   assert.equal(isExecutable(input), false);
 });
 
@@ -191,11 +191,11 @@ test("packs only what is present when missing binaries are allowed", (t) => {
   const result = pack({ artifacts, out, allowMissing: true, ask: asExpected });
 
   assert.deepEqual(fs.readdirSync(path.join(out, "platform")), [`cli-${ONE.os}-${ONE.cpu}`]);
-  assert.deepEqual(fs.readdirSync(path.join(out, "launcher")), ["fogline"]);
+  assert.deepEqual(fs.readdirSync(path.join(out, "launcher")), ["kenmap"]);
   assert.match(result.report, /Wrote 2 packages to /);
-  assert.match(result.report, /skipped: no fogline-/);
+  assert.match(result.report, /skipped: no kenmap-/);
   // The launcher still names all five, so it is the same file a release ships.
-  const manifest = readJson(path.join(out, "launcher", "fogline", "package.json"));
+  const manifest = readJson(path.join(out, "launcher", "kenmap", "package.json"));
   assert.equal(Object.keys(manifest.optionalDependencies).length, 5);
 });
 
@@ -210,7 +210,7 @@ test("a missing binary is an error unless it is allowed", (t) => {
     (error) =>
       error instanceof PackError &&
       error.message.includes("are missing") &&
-      error.message.includes(`fogline-${absent.target}/${binaryName(absent)}`),
+      error.message.includes(`kenmap-${absent.target}/${binaryName(absent)}`),
   );
   assert.equal(fs.existsSync(out), false);
 });
@@ -222,7 +222,7 @@ test("a folder with no binary at all is an error even when missing ones are allo
 
   assert.throws(
     () => pack({ artifacts, out: path.join(dir, "out"), allowMissing: true, ask: asExpected }),
-    (error) => error instanceof PackError && error.message.includes("no fogline binary at all"),
+    (error) => error instanceof PackError && error.message.includes("no kenmap binary at all"),
   );
 });
 
@@ -237,7 +237,7 @@ test("a dry run lists the packages and writes nothing", (t) => {
 
   // With no artifacts it still checks the manifests and lists all six.
   const bare = pack({ dryRun: true });
-  for (const name of ["fogline", ...PLATFORMS.map(packageName)]) {
+  for (const name of ["kenmap", ...PLATFORMS.map(packageName)]) {
     assert.ok(bare.report.includes(`  ${name} `), `${name} should be listed`);
   }
   assert.match(bare.report, /no artifacts given/);

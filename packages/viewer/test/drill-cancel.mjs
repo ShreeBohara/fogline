@@ -5,7 +5,7 @@
 // test has already given still counts. If Docker is slow or hangs, the next
 // exercise is refused, and the reason must point at Docker.
 //
-// No Docker is needed: the stand-in from crates/fogline-testkit plays Docker,
+// No Docker is needed: the stand-in from crates/kenmap-testkit plays Docker,
 // and files beside it hold it at the moment a check needs. Unix only (it is
 // `sh`).
 //
@@ -14,7 +14,7 @@
 // moments while Docker creates and starts their containers. It counts every
 // grader container on this computer, so run it while nothing else is grading:
 //
-//   node packages/viewer/test/drill-cancel.mjs target/release/fogline --real-docker
+//   node packages/viewer/test/drill-cancel.mjs target/release/kenmap --real-docker
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -40,7 +40,7 @@ if (!binArg)
 const real = mode === "--real-docker";
 const bin = resolve(binArg);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const scratch = await mkdtemp(join(tmpdir(), "fogline-drill-cancel-"));
+const scratch = await mkdtemp(join(tmpdir(), "kenmap-drill-cancel-"));
 const repo = join(scratch, "repo");
 const docker = join(scratch, "bin");
 const state = join(scratch, "state");
@@ -67,7 +67,7 @@ const release = (stage) => unlink(join(docker, stage));
 const containers = () =>
   execFileSync(
     "docker",
-    ["ps", "--all", "--filter", "name=fogline-drill-", "--format", "{{.Names}}"],
+    ["ps", "--all", "--filter", "name=kenmap-drill-", "--format", "{{.Names}}"],
     {
       encoding: "utf8",
     },
@@ -111,10 +111,10 @@ try {
   git("add", "--all");
   git("commit", "--quiet", "-m", "Add inventory");
 
-  const env = { ...process.env, FOGLINE_STATE_DIR: state };
+  const env = { ...process.env, KENMAP_STATE_DIR: state };
   if (!real) {
     await mkdir(docker);
-    await copyFile(join(root, "crates/fogline-testkit/src/fake-docker.sh"), join(docker, "docker"));
+    await copyFile(join(root, "crates/kenmap-testkit/src/fake-docker.sh"), join(docker, "docker"));
     await chmod(join(docker, "docker"), 0o755);
     await writeFile(join(docker, "pass"), "balance(40) == 39");
     env.PATH = `${docker}:${process.env.PATH}`;
@@ -133,7 +133,7 @@ try {
     fetch(new URL(`drill/${endpoint}`, url), {
       method: "POST",
       signal,
-      headers: { origin, "content-type": "application/json", "x-fogline-drill": "1" },
+      headers: { origin, "content-type": "application/json", "x-kenmap-drill": "1" },
       body: JSON.stringify(body),
     });
   const start = (path, signal) => {

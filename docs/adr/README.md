@@ -4,13 +4,14 @@ One page per decision that would be expensive to reverse: what was decided, what
 
 | # | Decision | Status |
 |---|---|---|
-| [0001](0001-repository-name-versions-conventions.md) | Repository, name, versions and conventions | Accepted |
+| [0001](0001-repository-name-versions-conventions.md) | Repository, name, versions and conventions | Accepted; name superseded by 0010 |
 | [0003](0003-map-renderer.md) | Renderer for the first map | Accepted |
 | [0005](0005-scan-semantics-bundle-v0.md) | Scan semantics and bundle v0 | Accepted |
 | [0006](0006-surviving-line-layer.md) | Current-line counts in bundle v0 | Proposed |
 | [0007](0007-map-visual-direction.md) | Directory atlas, fog and semantic zoom | Accepted |
 | [0008](0008-local-test-grading.md) | Local project-test grading | Proposed |
 | [0009](0009-local-review-schedule.md) | Local review dates from passed exercises | Proposed |
+| [0010](0010-rename-to-kenmap.md) | The name is Kenmap | Accepted |
 
 Still to be written in Phase 1 (section numbers refer to the [Phase 1 spec](../specs/phase-1.md)):
 

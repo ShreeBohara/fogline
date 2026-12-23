@@ -1,7 +1,7 @@
 import type { Bundle, Files } from "./bundle/data";
 import type { Region } from "./bundle/generated";
 
-export const evidenceModel = "fogline.evidence/2";
+export const evidenceModel = "kenmap.evidence/2";
 export const evidenceDefaults = { human: 0.55, review: 0.35, halfLifeDays: 365 } as const;
 type Weights = { human: number; review: number; halfLifeDays: number };
 

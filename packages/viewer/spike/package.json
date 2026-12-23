@@ -1,5 +1,5 @@
 {
-  "name": "@fogline/renderer-spike",
+  "name": "@kenmap/renderer-spike",
   "private": true,
   "type": "module",
   "scripts": {

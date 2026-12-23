@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Developer commands for the Fogline repository."
+description = "Developer commands for the Kenmap repository."
 publish = false
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-fogline-core = { workspace = true, features = ["bundle-schema"] }
+kenmap-core = { workspace = true, features = ["bundle-schema"] }
 serde_json.workspace = true
 
 [lints]

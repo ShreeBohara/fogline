@@ -153,8 +153,8 @@ function bundle(n, seed) {
   const timelineJson = json(timeline);
   const name = `synthetic-${n}-seed-${seed}`;
   const manifest = {
-    schema: "fogline.bundle/0",
-    engine: { name: "fogline-synth", version: "1", signatures: "2026.11.1" },
+    schema: "kenmap.bundle/0",
+    engine: { name: "kenmap-synth", version: "1", signatures: "2026.11.1" },
     repo: {
       name,
       head: {

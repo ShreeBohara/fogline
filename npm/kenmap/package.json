@@ -1,0 +1,32 @@
+{
+  "name": "kenmap",
+  "private": true,
+  "description": "Maps which parts of a codebase arrived in agent-attributed commits.",
+  "keywords": [
+    "git",
+    "codebase",
+    "provenance",
+    "cli"
+  ],
+  "homepage": "https://github.com/ShreeBohara/kenmap#readme",
+  "bugs": "https://github.com/ShreeBohara/kenmap/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShreeBohara/kenmap.git"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": {
+    "kenmap": "bin/kenmap.js"
+  },
+  "files": [
+    "bin/",
+    "lib/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/launcher.test.js"
+  }
+}

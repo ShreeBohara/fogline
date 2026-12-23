@@ -1,6 +1,6 @@
 # ADR-0001: Repository, name, versions and conventions
 
-Status: accepted · 2026-11-15
+Status: accepted · 2026-11-15 · its third decision, the working name, is superseded by [ADR-0010](0010-rename-to-kenmap.md) · 2026-12-22
 
 ## Context
 

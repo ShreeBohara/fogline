@@ -126,7 +126,7 @@ fn ci(args: &[String]) -> Result<(), String> {
     }
     step("viewer: install", pnpm(&["install", "--frozen-lockfile"]))?;
     step("viewer: lint", pnpm(&["run", "lint"]))?;
-    let viewer = |script: &'static str| pnpm(&["--filter", "@fogline/viewer", "run", script]);
+    let viewer = |script: &'static str| pnpm(&["--filter", "@kenmap/viewer", "run", script]);
     step("viewer: type check", viewer("typecheck"))?;
     step("viewer: test", viewer("test"))?;
     step("viewer: build", viewer("build"))?;
@@ -144,7 +144,7 @@ fn ci(args: &[String]) -> Result<(), String> {
     )?;
     step(
         "launcher: test",
-        node(&["--test", "npm/fogline/test/launcher.test.js"]),
+        node(&["--test", "npm/kenmap/test/launcher.test.js"]),
     )?;
     step(
         "packaging: test",
@@ -153,14 +153,14 @@ fn ci(args: &[String]) -> Result<(), String> {
 
     let mut browsers = vec![
         "--filter",
-        "@fogline/viewer",
+        "@kenmap/viewer",
         "exec",
         "playwright",
         "install",
         "firefox",
         "webkit",
     ];
-    if env::var_os("FOGLINE_CHROME").is_none() {
+    if env::var_os("KENMAP_CHROME").is_none() {
         browsers.push("chromium");
     }
     step("viewer: install browsers", pnpm(&browsers))?;
@@ -193,16 +193,16 @@ fn ci(args: &[String]) -> Result<(), String> {
     }
     // This is explicit because preparing a fresh grader downloads an image.
     // The hosted viewer job always runs the same checks on Linux.
-    if env::var_os("FOGLINE_CI_GRADER").as_deref() == Some(std::ffi::OsStr::new("1")) {
+    if env::var_os("KENMAP_CI_GRADER").as_deref() == Some(std::ffi::OsStr::new("1")) {
         let mut setup = Command::new(binary);
         setup.arg("drill-setup").current_dir(&root);
         step("exercises: build the local grader", setup)?;
         for (kind, target, name) in [
-            ("--bin", "fogline", "container_reports_its_isolation"),
-            ("--bin", "fogline", "real_jest_grading"),
-            ("--bin", "fogline", "real_repair_grading"),
-            ("--bin", "fogline", "real_wrapper_grading"),
-            ("--bin", "fogline", "real_constructor_prediction"),
+            ("--bin", "kenmap", "container_reports_its_isolation"),
+            ("--bin", "kenmap", "real_jest_grading"),
+            ("--bin", "kenmap", "real_repair_grading"),
+            ("--bin", "kenmap", "real_wrapper_grading"),
+            ("--bin", "kenmap", "real_constructor_prediction"),
             ("--test", "coverage", "quitting_a_real_exercise"),
         ] {
             step(
@@ -211,7 +211,7 @@ fn ci(args: &[String]) -> Result<(), String> {
                     "test",
                     "--locked",
                     "-p",
-                    "fogline",
+                    "kenmap",
                     kind,
                     target,
                     name,
@@ -239,7 +239,7 @@ fn ci(args: &[String]) -> Result<(), String> {
         let mut comparison = Command::new("python3");
         comparison
             .arg("bench/compare/test.py")
-            .env("FOGLINE_BIN", binary)
+            .env("KENMAP_BIN", binary)
             .current_dir(&root);
         step(
             "comparison: pinned trees and source-free export",

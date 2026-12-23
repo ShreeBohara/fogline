@@ -25,7 +25,7 @@ export function makeFixture(dir) {
   git(["add", "--", "sample.js"]);
   git([
     "-c",
-    "user.name=Fogline Fixture",
+    "user.name=Kenmap Fixture",
     "-c",
     "user.email=fixture@example.invalid",
     "-c",
@@ -39,7 +39,7 @@ export function makeFixture(dir) {
 
 export function checkScan(json) {
   const manifest = JSON.parse(json);
-  assert.equal(manifest.schema, "fogline.bundle/0");
+  assert.equal(manifest.schema, "kenmap.bundle/0");
   const t = manifest.totals;
   assert.deepEqual([t.files, t.lines, t.commits, t.added, t.commits_agent], [1, 2, 1, 2, 0]);
 }

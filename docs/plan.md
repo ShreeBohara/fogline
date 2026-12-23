@@ -1,8 +1,8 @@
-# Fogline — product plan
+# Kenmap — product plan
 
-Status: Phase 1 in progress, specified in [specs/phase-1.md](specs/phase-1.md), with parts of Phases 2 to 5 on `main` too ([STATUS.md](../STATUS.md)) · Written 2026-11-15 · **Fogline** is a working name (§12)
+Status: Phase 1 in progress, specified in [specs/phase-1.md](specs/phase-1.md), with parts of Phases 2 to 5 on `main` too ([STATUS.md](../STATUS.md)) · Written 2026-11-15 · The name is **Kenmap** ([ADR-0010](adr/0010-rename-to-kenmap.md))
 
-Fogline is a ground-up redesign of [CodebaseQA](https://github.com/ShreeBohara/codebaseqa), called v1 below. This plan records why the product changed, what it is now, and the ten phases that build it.
+Kenmap is a ground-up redesign of [CodebaseQA](https://github.com/ShreeBohara/codebaseqa), called v1 below. This plan records why the product changed, what it is now, and the ten phases that build it.
 
 External facts were checked on 2026-11-15 and are linked in §13. Anything marked *target* is a goal to be measured, not a result. Effort figures are estimates.
 
@@ -14,7 +14,7 @@ External facts were checked on 2026-11-15 and are linked in §13. Anything marke
 
 **The decision.** Keep the domain (helping people understand code) and change the product. Everyone built tools that explain code or feed it to agents. Nobody closes the loop on whether a human actually understands it, at the moment agents are writing code faster than people can read it.
 
-**What Fogline is, in one sentence.** An open-source, local-first tool that maps which parts of a codebase have evidence of human understanding and which do not, then closes the gap with exercises whose answers come from the repository's own tests and history, never from an LLM.
+**What Kenmap is, in one sentence.** An open-source, local-first tool that maps which parts of a codebase have evidence of human understanding and which do not, then closes the gap with exercises whose answers come from the repository's own tests and history, never from an LLM.
 
 **The loop.**
 
@@ -85,11 +85,11 @@ Five research passes covered products and startups, open-source repositories, pa
 
 ### 4.1 Thesis
 
-Code used to be understood by whoever wrote it. That link is gone. Fogline makes the gap visible and gives people a way to close it that an LLM cannot do on their behalf.
+Code used to be understood by whoever wrote it. That link is gone. Kenmap makes the gap visible and gives people a way to close it that an LLM cannot do on their behalf.
 
 ### 4.2 Measure (deterministic, free, useful in ten seconds)
 
-- **Provenance per line:** human, agent, mixed or unknown. Read from git-ai / Agent Trace records where they exist (exact), else from commit trailers and known bot authors (commit-level and incomplete, so an estimate that can err both ways, labeled as such), else from Fogline's own editor hooks.
+- **Provenance per line:** human, agent, mixed or unknown. Read from git-ai / Agent Trace records where they exist (exact), else from commit trailers and known bot authors (commit-level and incomplete, so an estimate that can err both ways, labeled as such), else from Kenmap's own editor hooks.
 - **Evidence of understanding per region:** A passed project test supplies direct evidence for the practiced behavior at a pinned function. Explicit human line records and independent reviews supply weaker evidence. Unsigned history alone supplies zero. Some signals decay. The [model card](evidence-model.md) gives the weights, scope and limitations.
 - **Outputs:** the comprehension map; a comprehension-debt figure, raw and risk-weighted; bus factor in classic and evidence-adjusted form; ranked dark hotspots (no evidence × central × frequently changed); reviewers ranked by evidence rather than authorship.
 
@@ -125,7 +125,7 @@ A zoomable map groups files by directory. Moving fog marks little recorded evide
 | Understand-Anything | **Closest on the human side.** No provenance, no evidence model, no verification; tours are unlabeled LLM text and analysis costs tokens. |
 | repowise, CodeScene | **Overlap on raw metrics** (ownership, bus factor, hotspots, blast radius). Both treat authorship as knowledge. Do not rebuild their breadth. |
 | git-pulse, agent-analyzer | **Overlap on one number.** No line-level history, no map, no loop. |
-| DeepWiki, Code Wiki | **Different job.** Fogline's facts are parser-derived and labeled. |
+| DeepWiki, Code Wiki | **Different job.** Kenmap's facts are parser-derived and labeled. |
 | Claude Code learning style | **Complement.** Per-task, no persistence or map. |
 | SWE-bench, SWE-smith | **Borrow the method** (test-validated bugs), point it at people. |
 
@@ -188,9 +188,9 @@ Hosted: static site and showcase bundles on Cloudflare (Workers static assets + 
 - **Engine.** One Rust binary: `scan`, `debt`, `who`, `map`, `drill`, `tour`, `serve`, `mcp`. SQLite is the store, with a documented schema anyone can query.
 - **Bundle.** Exported from SQLite as map tiles plus small columnar shards. The hosted viewer needs no database and paints a skeleton within a second.
 - **Viewer.** A framework-agnostic React package with two data sources behind one interface: static bundle or local server.
-- **Agent loop.** Runs in the browser; tools execute against the local bundle, so with the user's own key the code never touches a Fogline server.
+- **Agent loop.** Runs in the browser; tools execute against the local bundle, so with the user's own key the code never touches a Kenmap server.
 - **Execution.** Exercises run tests on the user's machine or CI, in a container by default.
-- **Privacy.** No file contents leave the machine unless the user publishes a bundle. Personal evidence lives in `~/.fogline`.
+- **Privacy.** No file contents leave the machine unless the user publishes a bundle. Personal evidence lives in `~/.kenmap`.
 
 ---
 
@@ -239,11 +239,11 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 **Goal.** Close v1 cleanly and run the whole pipeline in its thinnest form.
 
 **Build.**
-- Leave v1 intact in its own repository: tag it and keep its live demo. Build Fogline in a new public repository. Full detail in the [Phase 1 spec](specs/phase-1.md).
+- Leave v1 intact in its own repository: tag it and keep its live demo. Build Kenmap in a new public repository. Full detail in the [Phase 1 spec](specs/phase-1.md).
 - New layout: `crates/`, `packages/viewer`, `docs/adr/`; `apps/site`, `plugins/`, `action/` and `evals/` are added by the phase that first needs them.
 - Engine v0: walk the repo, count lines, read the git log for churn and agent trailers, write a bundle.
 - Viewer v0: treemap colored by agent-attributed share.
-- `npx fogline` scans and opens the map.
+- `npx kenmap` scans and opens the map.
 - CI and release pipeline for macOS, Linux and Windows.
 - Compare renderers on the same synthetic 50k-file map. The first map uses WebGL2 rectangles and Canvas 2D labels. [ADR-0003](adr/0003-map-renderer.md)
 
@@ -272,14 +272,14 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 
 ### Phase 3 — Evidence model, CLI report, first study
 
-`main` already has the [evidence model](evidence-model.md), file reports in all three formats and a [Claude Code skill](../.claude/skills/fogline/SKILL.md). The [truck factor comparison](specs/truck-factor.md) and [Study 1 protocol](specs/study-1.md) specify the remaining reproduction and collection work.
+`main` already has the [evidence model](evidence-model.md), file reports in all three formats and a [Claude Code skill](../.claude/skills/kenmap/SKILL.md). The [truck factor comparison](specs/truck-factor.md) and [Study 1 protocol](specs/study-1.md) specify the remaining reproduction and collection work.
 
 **Goal.** The central idea in a form people can run in ten seconds.
 
 **Build.**
 - The evidence model (§4.2) with documented default weights and decay.
 - Comprehension debt, classic and evidence-adjusted truck factor (a port of Avelino et al.), dark hotspots, reviewers ranked by evidence.
-- `fogline debt`, `fogline who <path>`, `fogline dark`, with terminal, JSON and Markdown output.
+- `kenmap debt`, `kenmap who <path>`, `kenmap dark`, with terminal, JSON and Markdown output.
 - A model card: assumptions, limits, sensitivity analysis, ethics position.
 - A thin Claude Code skill wrapping the CLI.
 - **Study 1:** run the engine over 100–200 active open-source repos. Report agent-attributed share over time (signatures undercount, and the report says so), line survival by provenance (Kaplan–Meier and a Cox model), and classic versus adjusted truck factor. Publish the dataset and notebook.
@@ -362,11 +362,11 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 **Goal.** The open wedge: help a newcomer learn a repo, show it, then contribute.
 
 **Build.**
-- Maintainer kit: `fogline init --oss` proposes curated tours, a readiness path and a contribution map.
+- Maintainer kit: `kenmap init --oss` proposes curated tours, a readiness path and a contribution map.
 - Issue to "read these first", using the Phase 7 ranker.
 - A first-timer Action: a welcome comment with the path, and a context card for reviewers.
 - A readiness receipt, clearly labeled as self-attestation.
-- Team onboarding: `fogline plan --for <area>` prioritizes unknown regions for a new hire; an aggregate view shows bus-factor risks.
+- Team onboarding: `kenmap plan --for <area>` prioritizes unknown regions for a new hire; an aggregate view shows bus-factor risks.
 - More exercises: seeded bugs, explain-in-plain-English, graph questions; Go and Rust test runners.
 
 **Done when.** Three real open-source projects adopt the kit, and one case study is written.
@@ -376,7 +376,7 @@ Stop-and-check at each release. If Alpha 2 draws no outside users within a month
 **Build.**
 - Threat model: untrusted repos, prompt injection through repo text (tools are read-only and cannot reach the network), sandbox boundaries, supply chain. Parser fuzzing.
 - Performance budgets enforced in CI; accessibility audit.
-- Pilot study with 8–12 developers: comprehension after Fogline against chat alone, reporting effect size and interval, and stating what the sample can and cannot show.
+- Pilot study with 8–12 developers: comprehension after Kenmap against chat alone, reporting effect size and interval, and stating what the sample can and cannot show.
 - Docs site: architecture, model card, benchmark methodology.
 - Launch the way the 2026 winners did: a one-line pitch ("any repo → a map of the code no human has read"), one command, a gallery of famous repos, a 60-second video, the README in several languages, and plugin marketplaces ahead of Hacker News.
 - 1.0 release.
@@ -440,7 +440,7 @@ If dynamic quotas ever bind, Workers Paid is $5 per month. Nothing in the design
 ## 12. Open decisions
 
 1. **Engine language.** Rust, subject to the gate at the end of Phase 1 ([spec](specs/phase-1.md), section 10). The fallback is TypeScript on Node.
-2. **Name.** "Fogline" is free on npm and PyPI (checked 2026-12-22), and has been taken on [crates.io](https://crates.io/crates/fogline) since 2026-12-16. The fog line is the painted edge line that keeps drivers oriented in fog. The name becomes final before the first publish.
+2. **Name.** Settled on 2026-12-22: Kenmap, because another tool with a similar aim has had the working name, `fogline`, on [crates.io](https://crates.io/crates/fogline) since 2026-12-16 ([ADR-0010](adr/0010-rename-to-kenmap.md)).
 3. **v1.** Settled: v1 stays untouched in its own repository, so nothing has to be removed ([ADR-0001](adr/0001-repository-name-versions-conventions.md)).
 
 ---

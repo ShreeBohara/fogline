@@ -8,7 +8,7 @@ Use Python 3.11 or later and the four full-history checkouts under `bench/repos`
 
 ```sh
 pnpm install --frozen-lockfile
-cargo build --locked --release -p fogline
+cargo build --locked --release -p kenmap
 python3 bench/design-trial/trial.py prepare
 python3 bench/design-trial/trial.py serve
 ```
@@ -25,7 +25,7 @@ Open [Atlas](http://127.0.0.1:4797/?design=atlas&repo=codegraph), [Orbit](http:/
 The browser check opens each of the three designs on each of the four repositories. It saves overview screenshots in `target/design-trial/screenshots` and exercises folder navigation, ranked files, local source, keyboard search and permalink reload.
 
 ```sh
-pnpm --filter @fogline/viewer exec playwright install chromium
+pnpm --filter @kenmap/viewer exec playwright install chromium
 node bench/design-trial/check.mjs --port 4797
 ```
 
@@ -33,6 +33,6 @@ node bench/design-trial/check.mjs --port 4797
 
 Preparation verifies each scanned commit against `bench/corpus.toml` and writes only paths, counts, timestamps and the revision ID to `target/design-trial/data`. Binary, generated, vendored and symlink entries are omitted. The original comparison also excluded generated parser tables in language grammar directories. Each visible file contributes the same area weight.
 
-The prototype’s evidence signal is the unsigned fraction of surviving lines multiplied by a two-year decay half-life, measured from the last change to that file to the latest file change in the snapshot. Directories use line-weighted means. The suggested files rank by `(1 − signal) × ln(1 + commits)`. Unsigned lines can contain agent work. This score measures an indirect signal. Fogline’s [production evidence model](../../docs/evidence-model.md) uses a separate calculation.
+The prototype’s evidence signal is the unsigned fraction of surviving lines multiplied by a two-year decay half-life, measured from the last change to that file to the latest file change in the snapshot. Directories use line-weighted means. The suggested files rank by `(1 − signal) × ln(1 + commits)`. Unsigned lines can contain agent work. This score measures an indirect signal. Kenmap’s [production evidence model](../../docs/evidence-model.md) uses a separate calculation.
 
 Opening a file asks the loopback server to read its tracked blob at the pinned commit. It returns up to 180 lines from text blobs up to 2 MiB. Source stays outside the generated datasets and screenshots.

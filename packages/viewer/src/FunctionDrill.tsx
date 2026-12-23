@@ -7,7 +7,7 @@ import { type AlternateSource, liveDrillUrl, proofChanged } from "./useProofs";
 import "./drill.css";
 
 type SymbolRange = { name: string; start: number; end: number };
-/** The server's prompt. `instruction` and `hint` are Fogline's own words;
+/** The server's prompt. `instruction` and `hint` are Kenmap's own words;
  * every other text field comes from the repository and is shown as code. */
 type Started = {
   id: string;
@@ -43,7 +43,7 @@ async function post<T>(url: URL, body: unknown, signal: AbortSignal): Promise<T>
     signal,
     headers: {
       "Content-Type": "application/json",
-      "X-Fogline-Drill": "1",
+      "X-Kenmap-Drill": "1",
     },
     body: JSON.stringify(body),
   });

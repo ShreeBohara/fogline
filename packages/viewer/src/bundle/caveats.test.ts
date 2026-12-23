@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import source from "../../../../crates/fogline-core/src/caveats.rs?raw";
+import source from "../../../../crates/kenmap-core/src/caveats.rs?raw";
 import caveats from "./caveats.json";
 
 it("uses every caveat id and sentence defined by the engine", () => {

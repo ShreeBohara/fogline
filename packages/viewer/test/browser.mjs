@@ -17,8 +17,8 @@ import { checkTouchTargets } from "./touch-targets.mjs";
 const fixture = process.argv[2];
 const images = process.argv[3];
 if (!fixture) throw Error("Usage: node test/browser.mjs <bundle-directory> [screenshot-directory]");
-const dist = process.env.FOGLINE_VIEWER_DIST || fileURLToPath(new URL("../dist/", import.meta.url));
-// For an intentional redesign, rerun with FOGLINE_UPDATE_SCREENSHOTS=1,
+const dist = process.env.KENMAP_VIEWER_DIST || fileURLToPath(new URL("../dist/", import.meta.url));
+// For an intentional redesign, rerun with KENMAP_UPDATE_SCREENSHOTS=1,
 // review the Chromium reference images, then rerun without the flag.
 // Pass --dense-only after the output directory to check just the crowded maps.
 const snapshots = fileURLToPath(new URL("./snapshots/", import.meta.url));
@@ -242,7 +242,7 @@ function scenario(name) {
   const body = { "files.json": JSON.stringify(files), "timeline.json": JSON.stringify(timeline) };
   for (const k of ["files", "timeline"])
     manifest[k].sha256 = createHash("sha256").update(body[`${k}.json`]).digest("hex");
-  if (name === "unsupported") manifest.schema = "fogline.bundle/99";
+  if (name === "unsupported") manifest.schema = "kenmap.bundle/99";
   if (name === "bad-link") manifest.files.href = "https://example.invalid/outside";
   if (name === "checksum") manifest.files.sha256 = "0".repeat(64);
   body["manifest.json"] = JSON.stringify(manifest);
@@ -406,7 +406,7 @@ async function snapshot(page, browserName, name) {
     height = Math.ceil(size.height / 20);
   const actual = await thumbnail(page, png, width, height);
   const path = join(snapshots, `${name}.png`);
-  if (process.env.FOGLINE_UPDATE_SCREENSHOTS === "1" && browserName === "chromium") {
+  if (process.env.KENMAP_UPDATE_SCREENSHOTS === "1" && browserName === "chromium") {
     await mkdir(snapshots, { recursive: true });
     await writeFile(path, png);
   }
@@ -427,8 +427,8 @@ async function snapshot(page, browserName, name) {
 async function run(engine) {
   const browserName = engine.name();
   const browser = await engine.launch(
-    browserName === "chromium" && process.env.FOGLINE_CHROME
-      ? { executablePath: process.env.FOGLINE_CHROME }
+    browserName === "chromium" && process.env.KENMAP_CHROME
+      ? { executablePath: process.env.KENMAP_CHROME }
       : {},
   );
   try {
@@ -447,7 +447,7 @@ async function run(engine) {
     page.on("pageerror", (e) => pageErrors.push(e.message));
     await page.addInitScript(() => {
       window.readyEvents = 0;
-      window.addEventListener("fogline:ready", () => window.readyEvents++);
+      window.addEventListener("kenmap:ready", () => window.readyEvents++);
     });
     let mode = "atlas",
       data = scenario(mode),
@@ -497,7 +497,7 @@ async function run(engine) {
       }
       await page.goto(base + fragment);
       if (ready)
-        await page.waitForFunction(() => window.__fogline?.ready && window.readyEvents === 1);
+        await page.waitForFunction(() => window.__kenmap?.ready && window.readyEvents === 1);
     }
     async function find(query) {
       await page.keyboard.press("/");
@@ -540,14 +540,14 @@ async function run(engine) {
     await checkConnectionPaths({ page, open, desktop, fitsViewport });
     await checkConnectionEndpoints({ page, open, desktop, fitsViewport });
     await open("atlas");
-    assert((await page.evaluate(() => window.__fogline.cells)) > 0);
+    assert((await page.evaluate(() => window.__kenmap.cells)) > 0);
     await verifyLayer("fog");
     const scope = page.getByRole("checkbox", { name: /Include generated/ });
-    const before = await page.evaluate(() => window.__fogline.cells);
+    const before = await page.evaluate(() => window.__kenmap.cells);
     await scope.check();
-    await page.waitForFunction((n) => window.__fogline.cells > n, before);
+    await page.waitForFunction((n) => window.__kenmap.cells > n, before);
     await scope.uncheck();
-    await page.waitForFunction((n) => window.__fogline.cells === n, before);
+    await page.waitForFunction((n) => window.__kenmap.cells === n, before);
     assert(await button("Guide").isVisible(), "the desktop guide has its visible name");
     const recommendation = page.locator(".guide li button").first();
     const recommendedName = await recommendation.locator("b").textContent();
@@ -573,7 +573,7 @@ async function run(engine) {
       );
       const panned = page.url();
       await page.reload();
-      await page.waitForFunction(() => window.__fogline?.ready);
+      await page.waitForFunction(() => window.__kenmap?.ready);
       assert.equal(page.url(), panned);
       assert.match(await page.getByLabel("Zoom level").textContent(), /1.5/);
       await page.keyboard.press("0");
@@ -1064,7 +1064,7 @@ async function run(engine) {
       if (interaction === "hover") await choice.hover();
       else await choice.focus();
       release.resolve();
-      await page.waitForFunction(() => window.__fogline?.origins);
+      await page.waitForFunction(() => window.__kenmap?.origins);
       assert.equal(await label.textContent(), "label.ts", "the active target stays put");
       if (interaction === "hover") await page.mouse.move(0, 0);
       else await button("Map").focus();
@@ -1117,7 +1117,7 @@ async function run(engine) {
       assert.equal(await page.evaluate(() => window.readyEvents), 0);
     }
     await open("empty");
-    assert.equal(await page.evaluate(() => window.__fogline.cells), 0);
+    assert.equal(await page.evaluate(() => window.__kenmap.cells), 0);
     await open("atlas");
     const fills = page.locator(".map-fills");
     if (await fills.isVisible()) {

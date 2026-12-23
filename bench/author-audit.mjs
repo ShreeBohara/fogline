@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 const require = createRequire(new URL("../packages/viewer/package.json", import.meta.url));
 const { chromium } = require("playwright");
 const { values } = parseArgs({
-  options: { urls: { type: "string" }, bin: { type: "string", default: "target/release/fogline" } },
+  options: { urls: { type: "string" }, bin: { type: "string", default: "target/release/kenmap" } },
 });
 const pins = [
   ...(await readFile(new URL("corpus.toml", import.meta.url), "utf8")).matchAll(

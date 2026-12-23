@@ -13,7 +13,7 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 for (const size of [5000, 50000, 200000]) {
   test(`${size} files have reproducible bytes and consistent history`, (t) => {
-    const root = mkdtempSync(join(tmpdir(), "fogline-synth-test-"));
+    const root = mkdtempSync(join(tmpdir(), "kenmap-synth-test-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     function generate(dir, seed) {
       execFileSync(process.execPath, [

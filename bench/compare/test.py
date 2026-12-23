@@ -12,9 +12,9 @@ import unittest
 sys.dont_write_bytecode = True
 from build import build, publish
 
-BINARY = str(Path(os.environ.get("FOGLINE_BIN", "target/release/fogline")).resolve())
+BINARY = str(Path(os.environ.get("KENMAP_BIN", "target/release/kenmap")).resolve())
 SOURCE = "private_fixture_leaf_d8027e49"
-IDENTITY = "fixture-person@fogline.invalid"
+IDENTITY = "fixture-person@kenmap.invalid"
 
 
 def inventory(repo):
@@ -136,7 +136,7 @@ class Comparison(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(self.repo, self.base, "no-such-ref", outside / "out", BINARY)
         with self.assertRaises(OSError):
-            build(self.repo, self.base, self.head, outside / "out", str(self.root / "no-fogline"))
+            build(self.repo, self.base, self.head, outside / "out", str(self.root / "no-kenmap"))
         self.assertEqual(list(outside.iterdir()), [existing])
         linked = self.root / "linked"
         self.git("worktree", "add", "--quiet", "--detach", str(linked), self.base)

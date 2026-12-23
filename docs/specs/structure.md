@@ -2,7 +2,7 @@
 
 The map uses tree-sitter to outline named declarations and find static import sites in TypeScript (including TSX), JavaScript (including JSX), Python, Go, Rust and Java. Each file is read by its pinned Git blob ID through one local `git cat-file --batch` process. Uncommitted edits, the current working directory and package registries play no part in resolution. The parsers execute no repository code.
 
-The Rust runtime and official grammar crates are locked in Cargo.lock. These ship in the same binary as the scanner. The user needs neither a language server nor a working copy. A native C compiler is needed when building Fogline. The release workflows install musl’s native compiler for their statically linked Linux binaries. [Tree-sitter Rust parser](https://docs.rs/tree-sitter/0.27.2/tree_sitter/struct.Parser.html)
+The Rust runtime and official grammar crates are locked in Cargo.lock. These ship in the same binary as the scanner. The user needs neither a language server nor a working copy. A native C compiler is needed when building Kenmap. The release workflows install musl’s native compiler for their statically linked Linux binaries. [Tree-sitter Rust parser](https://docs.rs/tree-sitter/0.27.2/tree_sitter/struct.Parser.html)
 
 ## Map data
 
@@ -19,7 +19,7 @@ The optional `bundle/structure.json` sidecar has a `head` commit ID and a `files
 | Grammar | Local candidates |
 | --- | --- |
 | JavaScript / TypeScript | Literal ES imports and re-exports, `require()`, `import()`, and TypeScript import-equals. Resolve relative paths and exact or single-wildcard `compilerOptions.paths` in the nearest plain-JSON `tsconfig.json`, including a local `baseUrl`. Try the exact file, source equivalents of emitted JS extensions, then conventional extensions and directory index files. Config inheritance, JSONC, and equally specific wildcard matches are outside this resolver. |
-| Python | Plain and aliased imports, `from` lists, relative levels, `__init__.py`, and importable child modules. Absolute imports use the nearest `pyproject.toml` or `setup.py` directory (the repository root by default), its `src/`, and the parent of the enclosing regular package. A package initializer takes precedence over a same-named file at the same root. If roots disagree on a spelling, Fogline omits that target. |
+| Python | Plain and aliased imports, `from` lists, relative levels, `__init__.py`, and importable child modules. Absolute imports use the nearest `pyproject.toml` or `setup.py` directory (the repository root by default), its `src/`, and the parent of the enclosing regular package. A package initializer takes precedence over a same-named file at the same root. If roots disagree on a spelling, Kenmap omits that target. |
 | Go | A literal package import is matched to the longest local `module` directive in a tracked `go.mod`. Package edges point to that directory’s non-test Go files. Conditional build tags can narrow the actual set. |
 | Rust | `mod` declarations and static `use` paths, including brace lists, renamed items, globs, `crate`, `self`, `super` and inline module scopes. Match conventional `src/` file modules shared under a Cargo manifest. |
 | Java | Match declared packages and top-level types, including a type declared in a differently named file. A static or nested import can resolve through its declaring type. A package wildcard returns package members. |
@@ -28,10 +28,10 @@ The lists describe possible dependencies visible in the tree. They do not execut
 
 ## Reproduce
 
-`cargo test -p fogline-core --test structure` checks names and ranges, local and external imports, a malformed file, an uncommitted edit, generated parser tables and a source-free serialized result. To inspect an entire pinned corpus checkout, run this from the workspace root.
+`cargo test -p kenmap-core --test structure` checks names and ranges, local and external imports, a malformed file, an uncommitted edit, generated parser tables and a source-free serialized result. To inspect an entire pinned corpus checkout, run this from the workspace root.
 
 ```sh
-FOGLINE_STRUCTURE_REPO="$PWD/bench/repos/django" cargo test --release -p fogline-core --test structure -- --ignored --nocapture
+KENMAP_STRUCTURE_REPO="$PWD/bench/repos/django" cargo test --release -p kenmap-core --test structure -- --ignored --nocapture
 ```
 
 The command prints the revision, parsed file count, partial file count, symbol count, resolved and total import sites, generated parser table count and structure indexing time after the file listing.

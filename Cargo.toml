@@ -1,16 +1,16 @@
 [workspace]
 resolver = "3"
-members = ["crates/fogline", "crates/fogline-core", "crates/fogline-testkit", "xtask"]
+members = ["crates/kenmap", "crates/kenmap-core", "crates/kenmap-testkit", "xtask"]
 
 [workspace.package]
 version = "0.0.1"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/ShreeBohara/fogline"
+repository = "https://github.com/ShreeBohara/kenmap"
 
 [workspace.dependencies]
-fogline-core = { path = "crates/fogline-core", version = "0.0.1" }
-fogline-testkit = { path = "crates/fogline-testkit" }
+kenmap-core = { path = "crates/kenmap-core", version = "0.0.1" }
+kenmap-testkit = { path = "crates/kenmap-testkit" }
 
 clap = { version = "4.6", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

@@ -32,8 +32,12 @@ the measurement. The command uses local objects and leaves the copies alone.
 
 Django's median is compared with the 5 s warm-cache target in the
 [Phase 1 spec](../docs/specs/phase-1.md#11-measurements-and-budgets).
-When recording a result, include the Fogline revision, processor and Git
+When recording a result, include the Kenmap revision, processor and Git
 version. Keep the clone layout and machine load comparable between runs.
+
+Results recorded before the rename to Kenmap
+([ADR-0010](../docs/adr/0010-rename-to-kenmap.md)) use the old name, and their
+commands and links to source files belong to the commit they were measured at.
 
 ## November 30 measurements
 
@@ -49,10 +53,10 @@ binary. These measurements leave the 5 s target sensitive to machine load.
 Use the same four pinned, full-history copies and Python 3.11 or newer.
 
 ```sh
-cargo build --release -p fogline-core --example line_origins
-python3 bench/line-origins.py --oracle /tmp/fogline-line-oracle.json \
+cargo build --release -p kenmap-core --example line_origins
+python3 bench/line-origins.py --oracle /tmp/kenmap-line-oracle.json \
   --replay target/release/examples/line_origins \
-  --report /tmp/fogline-line-origin-report.json
+  --report /tmp/kenmap-line-origin-report.json
 ```
 
 The sample covers 1,000 nonempty regular text files at the four pinned commits.
@@ -102,9 +106,9 @@ The [scale measurements](results/2026-12-03/scaling/README.md) compare cold and 
 
 The Phase 4 map benchmark measures first paint and the surviving-line layer across five fresh process launches on pinned Django. [Measured intervals and reproduction command](results/2026-12-02/fog-map/README.md)
 
-The [current evidence audit](results/2026-12-03/evidence/README.md) compares the Rust score, the fallback for older maps and the live CLI across four pinned repositories and Fogline. The [earlier sensitivity analysis](results/2026-12-02/fog-map/evidence.md) documents the unsigned-edit model that preceded it.
+The [current evidence audit](results/2026-12-03/evidence/README.md) compares the Rust score, the fallback for older maps and the live CLI across four pinned repositories and Kenmap. The [earlier sensitivity analysis](results/2026-12-02/fog-map/evidence.md) documents the unsigned-edit model that preceded it.
 
-The [offline exercise benchmark](results/2026-12-03/drills/README.md) grades correct answers and controls against real project tests. Its [stratified availability sample](results/2026-12-03/drills/availability.md) also counts functions where Fogline cannot issue an exercise. Both predate the rules against guessing and copying; the [replay of 2026-12-19](results/2026-12-19/practice/README.md) measures what those rules cost and records four browser journeys under them. The [replay of 2026-12-21](results/2026-12-21/orderings/README.md) measures how many more orderings Fogline can offer when it starts from statements that build on each other.
+The [offline exercise benchmark](results/2026-12-03/drills/README.md) grades correct answers and controls against real project tests. Its [stratified availability sample](results/2026-12-03/drills/availability.md) also counts functions where Kenmap cannot issue an exercise. Both predate the rules against guessing and copying; the [replay of 2026-12-19](results/2026-12-19/practice/README.md) measures what those rules cost and records four browser journeys under them. The [replay of 2026-12-21](results/2026-12-21/orderings/README.md) measures how many more orderings Kenmap can offer when it starts from statements that build on each other.
 
 ## Structure coverage and import resolution
 

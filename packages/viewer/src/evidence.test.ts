@@ -71,7 +71,7 @@ describe("evidence at the scanned revision", () => {
     };
     const data: Bundle = {
       files: current,
-      manifest: { ...manifest, schema: "fogline.bundle/0" },
+      manifest: { ...manifest, schema: "kenmap.bundle/0" },
       timeline: { ...timeline, regions: [base] },
     };
     expect(fileEvidence(data, current, 0)).toBe(0);

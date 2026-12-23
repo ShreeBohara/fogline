@@ -27,15 +27,15 @@ function section(repo) {
     </a>
     <p class="description">${htmlEscape(repo.description)}</p>
     <div class="details"><span>${info(repo)}</span><details><summary>Share assets</summary>
-    <div class="assets"><a href="${dir}social.png" download="${slug}-fogline.png">Social card <small>PNG</small></a>
-    <a href="${dir}badge.svg" download="${slug}-fogline.svg">README badge <small>SVG</small></a>
+    <div class="assets"><a href="${dir}social.png" download="${slug}-kenmap.png">Social card <small>PNG</small></a>
+    <a href="${dir}badge.svg" download="${slug}-kenmap.svg">README badge <small>SVG</small></a>
     <a href="https://github.com/${repo.upstream}/tree/${repo.head}">Snapshot <code>${repo.head.slice(0, 8)}</code></a></div>
     </details></div></article>`;
 }
 function practiceSection(repos) {
   const examples = repos.filter((repo) => repo.practice);
   return `<details class="practice"><summary>Practice with a project test</summary>
-    <p>With the pinned repositories and local grader installed, run one command from your Fogline checkout. It opens the function in your browser. Choose <strong>Practice this function</strong> to start its test.</p>
+    <p>With the pinned repositories and local grader installed, run one command from your Kenmap checkout. It opens the function in your browser. Choose <strong>Practice this function</strong> to start its test.</p>
     <ul>${examples
       .map(
         ({ name, slug, practice: p }) => `<li>
@@ -45,7 +45,7 @@ function practiceSection(repos) {
     </li>`,
       )
       .join("")}</ul>
-    <p>First time? Build Fogline, set up the pinned repositories, and run <code>fogline drill-setup</code>. <a href="https://github.com/ShreeBohara/fogline/blob/main/bench/showcase/README.md#practice-in-your-browser">Local setup guide</a></p>
+    <p>First time? Build Kenmap, set up the pinned repositories, and run <code>kenmap drill-setup</code>. <a href="https://github.com/ShreeBohara/kenmap/blob/main/bench/showcase/README.md#practice-in-your-browser">Local setup guide</a></p>
   </details>`;
 }
 function indexPage(repos) {
@@ -54,10 +54,10 @@ function indexPage(repos) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Repository atlas · Fogline</title>
+  <title>Repository atlas · Kenmap</title>
   <link rel="stylesheet" href="gallery.css">
 </head>
-  <body><a class="skip" href="#maps">Skip to maps</a><main><header><span class="wordmark">Fogline</span><span>Map gallery</span></header>
+  <body><a class="skip" href="#maps">Skip to maps</a><main><header><span class="wordmark">Kenmap</span><span>Map gallery</span></header>
   <div class="intro"><h1>Repository atlas</h1><p>Explore ${repos.length} open-source repositories. Dark, hatched areas have little recorded evidence of human engagement.</p></div>
   ${practiceSection(repos)}
   <div id="maps" tabindex="-1" class="grid">${repos.map(section).join("\n")}</div>
@@ -65,7 +65,7 @@ function indexPage(repos) {
   </main></body></html>`;
 }
 function badge(repo) {
-  const label = htmlEscape(`Fogline · ${info(repo)}`),
+  const label = htmlEscape(`Kenmap · ${info(repo)}`),
     count = htmlEscape(`${fmt.format(repo.files)} files`);
   const width = 72 + count.length * 7 + 18;
   return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}" width="${width}" height="24">
@@ -73,7 +73,7 @@ function badge(repo) {
   <rect width="${width}" height="24" rx="4" fill="#dce3cf"/>
   <path d="M4 0h68v24H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4" fill="#263d39"/>
   <g font-family="Verdana, sans-serif" font-size="12">
-    <text x="13" y="16.5" fill="#fff">Fogline</text>
+    <text x="13" y="16.5" fill="#fff">Kenmap</text>
     <text x="82" y="16.5" fill="#263d39">${count}</text>
   </g></svg>`;
 }
@@ -83,7 +83,7 @@ function social(repo, image) {
 h1{font:72px/.98 Georgia,serif;letter-spacing:-3px;margin:18px 0 24px}
 img{width:100%;min-height:0;flex:1;object-fit:cover;border:1px solid #435e50}
 footer{display:flex;justify-content:space-between;margin-top:16px;font:21px system-ui,sans-serif}code{font-size:21px}</style>
-  <div class="brand">Fogline · Repository atlas</div><h1>${htmlEscape(repo.name)}</h1><img src="${htmlEscape(image)}" alt=""><footer><span>${info(repo)}</span><code>${repo.head.slice(0, 12)}</code></footer>`;
+  <div class="brand">Kenmap · Repository atlas</div><h1>${htmlEscape(repo.name)}</h1><img src="${htmlEscape(image)}" alt=""><footer><span>${info(repo)}</span><code>${repo.head.slice(0, 12)}</code></footer>`;
 }
 export async function render(out, repos, site) {
   await copyFile(new URL("./gallery.css", import.meta.url), join(out, "gallery.css"));
@@ -100,7 +100,7 @@ export async function render(out, repos, site) {
         const dir = join(out, "maps", repo.slug),
           route = `maps/${repo.slug}/`;
         await page.goto(base + route);
-        await page.waitForFunction(() => window.__fogline?.ready && window.__fogline.cells > 0);
+        await page.waitForFunction(() => window.__kenmap?.ready && window.__kenmap.cells > 0);
         const guide = page.locator(".guide-trigger");
         if ((await guide.getAttribute("aria-expanded")) === "true") await guide.click();
         await page.mouse.move(0, 0);
@@ -121,7 +121,7 @@ export async function render(out, repos, site) {
         const file = join(dir, "index.html");
         const mapURL = site ? new URL(route, site).href : null;
         const imageURL = site ? new URL(`${route}social.png`, site).href : "social.png";
-        const title = `${htmlEscape(repo.name)} · Fogline atlas`;
+        const title = `${htmlEscape(repo.name)} · Kenmap atlas`;
         const metadata = `<meta property="og:type" content="website">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${htmlEscape(repo.description)}">
@@ -132,7 +132,7 @@ export async function render(out, repos, site) {
         const html = await readFile(file, "utf8");
         await writeFile(
           file,
-          html.replace("<title>Fogline</title>", `<title>${title}</title>\n    ${metadata}`),
+          html.replace("<title>Kenmap</title>", `<title>${title}</title>\n    ${metadata}`),
         );
       }
     } finally {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit Fogline's source-free import and outline data against pinned Git trees."""
+"""Audit Kenmap's source-free import and outline data against pinned Git trees."""
 import argparse
 import ast
 from collections import Counter, defaultdict
@@ -102,7 +102,7 @@ def fixture_files(tmp, files):
 
 def compare(counter, actual, expected):
     counter["both"] += len(actual & expected)
-    counter["fogline_only"] += len(actual - expected)
+    counter["kenmap_only"] += len(actual - expected)
     counter["native_only"] += len(expected - actual)
 
 
@@ -214,7 +214,7 @@ def ts_paths(repo, blobs, directory):
 
 
 def ts_trace(tmp, tsc, names, aliases):
-    config = tmp / "fogline-audit.json"
+    config = tmp / "kenmap-audit.json"
     config.write_text(json.dumps({"files": sorted(names), "compilerOptions": {
         "module": "preserve", "moduleResolution": "bundler", "allowJs": True,
         "noLib": True, "types": [], "noEmit": True, "jsx": "preserve",
@@ -295,7 +295,7 @@ def check_ts(repo, pin, tmp, blobs, files, index, tsc):
             actual = {paths[j] for site in index.get(i, {}).get("imports", []) for j in site["targets"]}
             expected = native.get(name, set())
             assets = {p for p in actual - expected if languages.get(p) not in LANGUAGES}
-            counts["fogline_only_assets"] += len(assets)
+            counts["kenmap_only_assets"] += len(assets)
             compare(counts, actual - assets, expected)
         counts["probes"] = sum(1 for p, _ in queries if p not in invalid and languages[p] == lang)
         counts["unresolved"] = sum(1 for p, _ in unresolved if p not in invalid and languages[p] == lang)
@@ -309,7 +309,7 @@ def check_rust_modules(repo, tmp, blobs, files, index, rustfmt):
     # the native parser can only discover *direct* file-module destinations.
     counts = Counter()
     paths = files["path"]
-    config = tmp / "fogline-rustfmt.toml"
+    config = tmp / "kenmap-rustfmt.toml"
     config.write_text("")
     for i, row in index.items():
         name = paths[i]
@@ -373,7 +373,7 @@ def check_go(repo, tmp, blobs, files, index, toolchain):
             continue
         # Let the Go command read the module directive from a pinned manifest.
         # Only -json is requested; repo tools, dependencies and hooks never run.
-        manifest = tmp / "fogline-audit.mod"
+        manifest = tmp / "kenmap-audit.mod"
         manifest.write_bytes(git(repo, "cat-file", "blob", blob))
         module = json.loads(run([go, "mod", "edit", "-json", manifest], cwd=tmp, env=env))["Module"]["Path"]
         prefix = Path(module)
@@ -456,7 +456,7 @@ def check_java(repo, pin, tmp, blobs, files, index):
 def audit(name, pin, corpus, binary, tsc, rustfmt, go):
     repo = corpus / name
     blobs = inventory(repo, pin)
-    with tempfile.TemporaryDirectory(prefix="fogline-map-audit-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="kenmap-map-audit-") as tmp:
         tmp = Path(tmp).resolve()
         out = tmp / "map"
         run([binary, "export", "--history", "none", "--out", out, repo])
@@ -482,14 +482,14 @@ def audit(name, pin, corpus, binary, tsc, rustfmt, go):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, default=BENCH / "repos")
-    parser.add_argument("--bin", type=Path, default=BENCH.parent / "target/release/fogline")
+    parser.add_argument("--bin", type=Path, default=BENCH.parent / "target/release/kenmap")
     parser.add_argument("--tsc", type=Path, default=BENCH.parent / "packages/viewer/node_modules/.bin/tsc")
     parser.add_argument("--rustfmt", default="rustfmt")
     parser.add_argument("--go", type=Path, help="optional path to a Go SDK binary for native package resolution")
     args = parser.parse_args()
     pins = tomllib.loads((BENCH / "corpus.toml").read_text())
     tsc = args.tsc.resolve()
-    with tempfile.TemporaryDirectory(prefix="fogline-go-audit-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="kenmap-go-audit-") as scratch:
         go = go_toolchain(args.go.resolve() if args.go else None, Path(scratch).resolve())
         print(json.dumps({
             "rustfmt": run([args.rustfmt, "--version"]).decode().strip(),

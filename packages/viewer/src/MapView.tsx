@@ -8,7 +8,7 @@ import type { SymbolSpan } from "./structure";
 
 declare global {
   interface Window {
-    __fogline?: { ready: boolean; cells: number; origins?: boolean };
+    __kenmap?: { ready: boolean; cells: number; origins?: boolean };
   }
 }
 /** Where the pointer is on the map. While a folder opens, an animation scales
@@ -174,10 +174,10 @@ export function MapView({
         weather.current,
         (n, range) => {
           setFocusedRange(range);
-          if (!window.__fogline?.ready) {
-            window.__fogline = { ready: true, cells: n };
-            window.dispatchEvent(new CustomEvent("fogline:ready", { detail: { cells: n } }));
-          } else window.__fogline.cells = n;
+          if (!window.__kenmap?.ready) {
+            window.__kenmap = { ready: true, cells: n };
+            window.dispatchEvent(new CustomEvent("kenmap:ready", { detail: { cells: n } }));
+          } else window.__kenmap.cells = n;
         },
         setKeyboardTarget,
       );
@@ -232,7 +232,7 @@ export function MapView({
       el.removeEventListener("wheel", wheel);
       map.current?.destroy();
       map.current = null;
-      window.__fogline = undefined;
+      window.__kenmap = undefined;
     };
   }, [settle, descend]);
   useLayoutEffect(() => {

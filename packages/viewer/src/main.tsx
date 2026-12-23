@@ -6,10 +6,10 @@ import "./styles.css";
 
 const root = document.getElementById("root");
 if (!root) {
-  throw new Error("The Fogline viewer needs an element with id `root`.");
+  throw new Error("The Kenmap viewer needs an element with id `root`.");
 }
 
-// The bundle sits next to the page: `fogline open` serves it there and a
+// The bundle sits next to the page: `kenmap open` serves it there and a
 // static export writes it there, so the viewer has one way to find its data.
 const bundleUrl = new URL("./bundle/", document.baseURI);
 

@@ -1,16 +1,16 @@
 # Repository atlas gallery
 
-Build a local static site with ten complete Fogline maps. Every card opens a pinned repository. Its fingerprint is a screenshot of the production evidence layer at the same viewport. Each map includes a downloadable 1200 × 630 social card and a README badge with its tracked file count.
+Build a local static site with ten complete Kenmap maps. Every card opens a pinned repository. Its fingerprint is a screenshot of the production evidence layer at the same viewport. Each map includes a downloadable 1200 × 630 social card and a README badge with its tracked file count.
 
 ## Build and explore
 
-Use the repository’s pinned Node and Rust toolchains, pnpm, Git and Python 3. From the Fogline checkout, run
+Use the repository’s pinned Node and Rust toolchains, pnpm, Git and Python 3. From the Kenmap checkout, run
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @fogline/viewer exec playwright install chromium
-pnpm --filter @fogline/viewer run build
-FOGLINE_REQUIRE_VIEWER=1 cargo build --release --locked -p fogline
+pnpm --filter @kenmap/viewer exec playwright install chromium
+pnpm --filter @kenmap/viewer run build
+KENMAP_REQUIRE_VIEWER=1 cargo build --release --locked -p kenmap
 node bench/showcase/build.mjs --fetch
 python3 -m http.server 8040 --bind 127.0.0.1 --directory target/showcase
 ```
@@ -19,19 +19,19 @@ Visit [the local gallery](http://127.0.0.1:8040/). Each repository opens inside 
 
 The builder reuses exact, full-history checkouts from `bench/repos`. With `--fetch`, missing inputs are fetched by commit into bare repositories under `target/showcase-repositories`. After that first build, drop `--fetch` to build offline. Use `--out target/another-gallery` for a second build. The completed output is self-contained and the builder requires a new destination. The checked-in inputs are the [gallery selection](repositories.json) and the [four shared benchmark revisions](../corpus.toml).
 
-The build invokes `fogline export` with its source-free defaults. It checks each output bundle against an explicit list of permitted metadata files. The gallery contains paths, symbols, history and ownership counts. Opening a file shows that source was omitted. The build reads Git objects directly and never installs or runs a scanned project.
+The build invokes `kenmap export` with its source-free defaults. It checks each output bundle against an explicit list of permitted metadata files. The gallery contains paths, symbols, history and ownership counts. Opening a file shows that source was omitted. The build reads Git objects directly and never installs or runs a scanned project.
 
 ## Practice in your browser
 
-Expand **Practice with a project test** on the gallery home page. From a Fogline checkout with the embedded viewer built, prepare the [pinned benchmark repositories](../README.md) and run `target/release/fogline drill-setup` once with Docker running. The gallery builder's existing full-history snapshots also work.
+Expand **Practice with a project test** on the gallery home page. From a Kenmap checkout with the embedded viewer built, prepare the [pinned benchmark repositories](../README.md) and run `target/release/kenmap drill-setup` once with Docker running. The gallery builder's existing full-history snapshots also work.
 
-| Run from the Fogline checkout | Exercise |
+| Run from the Kenmap checkout | Exercise |
 | --- | --- |
 | `node bench/showcase/practice.mjs django` | Type the ANSI sequence Django's `colorize` test expects when it is passed a keyword it ignores. |
 | `node bench/showcase/practice.mjs codebaseqa` | Order the statements of CodebaseQA's `parse_github_url` so that its tests pass. |
 | `node bench/showcase/practice.mjs codegraph` | Repair the extra search term that `segmentLookupVariants` once generated for “services”. |
 
-Each command opens the exact source line in your default browser. Choose **Practice this function** to run the selected project test. The helper reads the pin and declaration from the local map and leaves Fogline running until Ctrl-C. Use `--no-browser` to print the source URL and open it yourself. For checkouts elsewhere, set `FOGLINE_DRILL_CORPUS` to the directory containing the named repositories. Set `FOGLINE_BIN` to use a different Fogline binary. The static gallery only displays the commands.
+Each command opens the exact source line in your default browser. Choose **Practice this function** to run the selected project test. The helper reads the pin and declaration from the local map and leaves Kenmap running until Ctrl-C. Use `--no-browser` to print the source URL and open it yourself. For checkouts elsewhere, set `KENMAP_DRILL_CORPUS` to the directory containing the named repositories. Set `KENMAP_BIN` to use a different Kenmap binary. The static gallery only displays the commands.
 
 ## Sharing
 
@@ -40,13 +40,13 @@ To prepare files for a static web host, add its base URL to the build. For examp
 If the gallery is served at that example address, a README can embed Django’s badge with
 
 ```markdown
-[![Django’s Fogline atlas](https://example.org/atlas/maps/django/badge.svg)](https://example.org/atlas/maps/django/)
+[![Django’s Kenmap atlas](https://example.org/atlas/maps/django/badge.svg)](https://example.org/atlas/maps/django/)
 ```
 
 ## Verify the output
 
 ```sh
-pnpm --filter @fogline/viewer exec playwright install chromium firefox webkit
+pnpm --filter @kenmap/viewer exec playwright install chromium firefox webkit
 node --test bench/showcase/output.test.mjs
 node bench/showcase/verify.mjs target/showcase --screenshots notes/codex/map-progress
 ```

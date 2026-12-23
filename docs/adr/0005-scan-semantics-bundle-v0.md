@@ -25,8 +25,8 @@ The first map needs a stable view of a committed repository and a clearly define
 
 ## Evidence
 
-- The contract suite compares golden F1–F3 bundles and checks identical bytes with different worker counts, partial-clone handling, output boundaries, and stderr/stdout behavior. Run `cargo test -p fogline --test contract --test scan_output`. [Contract tests](../../crates/fogline/tests/)
-- The history suite compares one Git process with the worker implementation and checks rename history independently. Run `FOGLINE_HISTORY_REPO=/path/to/local-copy cargo test --release -p fogline-core --test history -- --ignored --nocapture`. The Phase 1 corpus measurements record at least 17 agent-attributed commits out of 51 on pinned CodebaseQA. [History check](../../crates/fogline-core/tests/history.rs) · [Pinned scan benchmark](../../bench/README.md)
+- The contract suite compares golden F1–F3 bundles and checks identical bytes with different worker counts, partial-clone handling, output boundaries, and stderr/stdout behavior. Run `cargo test -p kenmap --test contract --test scan_output`. [Contract tests](../../crates/kenmap/tests/)
+- The history suite compares one Git process with the worker implementation and checks rename history independently. Run `KENMAP_HISTORY_REPO=/path/to/local-copy cargo test --release -p kenmap-core --test history -- --ignored --nocapture`. The Phase 1 corpus measurements record at least 17 agent-attributed commits out of 51 on pinned CodebaseQA. [History check](../../crates/kenmap-core/tests/history.rs) · [Pinned scan benchmark](../../bench/README.md)
 - On the full Django pin, the November 20 engine run agreed with sequential Git and the independent rename replay at 1, 4 and 11 workers. It counted 3,426,961 additions and 2,301,419 deletions across 154,174 changes, including 2,398 renames. [Phase 1 measurements](../specs/phase-1.md#11-measurements-and-budgets)
 - `cargo xtask schema --check` checks the generated files. [Schema generator](../../xtask/src/schema.rs)
 

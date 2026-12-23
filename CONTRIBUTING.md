@@ -1,6 +1,6 @@
 # Contributing
 
-Fogline is pre-alpha and is being built by one person, phase by phase. The [plan](docs/plan.md) says where it is going, and [STATUS.md](STATUS.md) says where the work stands now.
+Kenmap is pre-alpha and is being built by one person, phase by phase. The [plan](docs/plan.md) says where it is going, and [STATUS.md](STATUS.md) says where the work stands now.
 
 At this stage the most useful contributions are issues: a bug, a repository the tool gets wrong, or a hole in the plan. Please open an issue before starting on a pull request, so the work lands where the current phase can use it.
 

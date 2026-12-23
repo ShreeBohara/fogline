@@ -17,8 +17,8 @@ const { values } = parseArgs({
 });
 const output = resolve(values.out ?? join(root, "target/showcase"));
 const cache = join(root, "target/showcase-repositories");
-const corpus = resolve(process.env.FOGLINE_DRILL_CORPUS ?? join(root, "bench/repos"));
-const binary = resolve(process.env.FOGLINE_BIN ?? join(root, "target/release/fogline"));
+const corpus = resolve(process.env.KENMAP_DRILL_CORPUS ?? join(root, "bench/repos"));
+const binary = resolve(process.env.KENMAP_BIN ?? join(root, "target/release/kenmap"));
 const site = values["site-url"] ? new URL(values["site-url"]) : null;
 if (
   site &&

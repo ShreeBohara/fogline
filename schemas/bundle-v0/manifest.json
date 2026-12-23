@@ -271,7 +271,7 @@
       "$ref": "#/$defs/Repo"
     },
     "schema": {
-      "const": "fogline.bundle/0",
+      "const": "kenmap.bundle/0",
       "description": "[`SCHEMA`]."
     },
     "timeline": {

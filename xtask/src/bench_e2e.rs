@@ -10,7 +10,7 @@ pub(super) fn run(root: &Path, args: &[String]) -> Result<(), String> {
     let status = Command::new("node")
         .arg(root.join("bench/e2e/run.mjs"))
         .args(args)
-        .env("FOGLINE_E2E_CWD", cwd)
+        .env("KENMAP_E2E_CWD", cwd)
         .current_dir(root)
         .status()
         .map_err(|err| format!("could not start Node for the browser benchmark: {err}"))?;
