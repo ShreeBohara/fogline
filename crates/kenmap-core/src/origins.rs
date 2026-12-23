@@ -4,6 +4,7 @@
 //! parent. Parts that match no parent belong to the current commit.
 
 mod blame;
+mod handover;
 mod patch;
 pub use blame::blame_file;
 
@@ -178,10 +179,10 @@ fn graph(repo: &Repository) -> Result<Graph, Error> {
     Ok((commits, parents))
 }
 
-/// First reads what every commit changed, then walks from HEAD to the first
-/// commits. Only the reading takes long, and it does not depend on the walk,
-/// so several git processes share it. The walk itself needs the commits in
-/// order and takes a fraction of a second.
+/// Walks from HEAD to the first commits. The walk needs the commits in order
+/// and takes a fraction of a second. Reading what each commit changed takes
+/// long and does not depend on the walk, so several git processes do that,
+/// some way ahead of it.
 fn walk_patches(
     repo: &Repository,
     commits: &[String],
@@ -198,12 +199,13 @@ fn walk_patches(
                 .map(|&parent| (child.as_str(), commits[parent].as_str()))
         })
         .collect();
-    let mut edges = patch::read_edges(repo, &pairs, jobs)?.into_iter();
-    for (child, row) in parents.iter().enumerate() {
-        let own: Vec<Edge> = edges.by_ref().take(row.len()).collect();
-        distribute(child, row, &own, pending, assigned)?;
-    }
-    Ok(())
+    patch::read_edges(repo, &pairs, jobs, |edges| {
+        for (child, row) in parents.iter().enumerate() {
+            let own: Vec<Edge> = row.iter().map(|_| edges.next()).collect::<Result<_, _>>()?;
+            distribute(child, row, &own, pending, assigned)?;
+        }
+        Ok(())
+    })
 }
 
 fn distribute(
