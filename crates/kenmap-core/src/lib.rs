@@ -16,14 +16,17 @@
 
 pub mod aggregate;
 pub mod attribution;
+mod blobs;
 pub mod bundle;
 pub mod caveats;
 pub mod classify;
 pub mod evidence;
 pub mod file_metrics;
 pub mod files;
+mod generated;
 pub mod git;
 pub mod history;
+pub mod land;
 mod numstat;
 pub mod origins;
 pub mod records;

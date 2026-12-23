@@ -31,6 +31,7 @@ If `notes/maintainer.md` exists, it is the maintainer's private log. Git ignores
 - `KENMAP_BLESS=1 cargo test -p kenmap --test contract` regenerates golden expectations after a deliberate contract change. Review the resulting diff.
 - `cargo test -p kenmap --test contract` runs the black-box contract tests. Set `KENMAP_BIN` to point them at another binary.
 - `KENMAP_HISTORY_REPO=<path> cargo test --release -p kenmap-core --test history -- --ignored --nocapture` checks the history of any repository against one `git log` process and against other numbers of workers, and each file's history across renames against a second implementation. It prints the totals, the agent-attributed commits among them. Django takes about half a minute.
+- `KENMAP_LAND_CORPUS=bench/repos cargo test --release -p kenmap-core --test land -- --ignored --nocapture` checks the class and the date of sampled lines in the four benchmark repositories against `git blame`. It takes about a minute.
 - `cargo test -p kenmap-core --test signatures -- --ignored --nocapture` reads from GitHub the public commit behind every mark in the table of agent signatures and checks that the mark is on it. It needs the network and `gh`, signed in.
 - `pnpm --filter @kenmap/viewer dev` starts the viewer's dev server.
 - `node scripts/npm-pack.mjs --dry-run` lists the npm packages a release would publish. `node scripts/pack-smoke.mjs target/release/kenmap` installs them into an empty project and runs the result.

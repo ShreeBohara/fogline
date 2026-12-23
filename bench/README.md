@@ -48,6 +48,39 @@ median under heavy load and 4.767 s on the lower-load repeat with the same
 binary. These measurements leave the 5 s target sensitive to machine load.
 [codegraph and Graphify samples](results/2026-11-30/warm-scan.json) · [Django samples](results/2026-11-30/django-warm-scan.json)
 
+## Time and size of the facts per line
+
+```sh
+python3 bench/scale-open.py --repo bench/repos/django
+python3 bench/scale-open.py --repo bench/repos/codegraph
+```
+
+Each command starts `kenmap open` twice with one empty cache folder, so the
+first start traces every line and the second reuses the result. `ready_ms` is
+the time from the start of the command until `land.json` has arrived.
+
+Measured on 2026-12-22, three times each, on an Apple Silicon Mac with 11
+cores that was busy with other work: its load average was between 107 and 136.
+On an idle machine the times should be shorter. That was not measured.
+
+| `land.json` is ready after | First start | Second start |
+| --- | ---: | ---: |
+| Django | 11.7 s, 13.1 s, 19.2 s | 6.0 s, 8.3 s, 8.9 s |
+| codegraph | 8.8 s, 9.1 s, 21.5 s | 4.8 s, 5.1 s, 15.4 s |
+
+Most of a second start is the scan itself. Django's target is 10 s, and at
+this load no first start met it.
+
+| `land.json` | Entries | Bytes | Bytes sent with gzip |
+| --- | ---: | ---: | ---: |
+| Django, with shapes | 5,561 | 5,944,138 | 2,490,393 |
+| Django, without | 5,561 | 2,955,432 | 784,526 |
+| codegraph, with shapes | 198 | 3,516,597 | 1,210,798 |
+| codegraph, without | 198 | 1,979,205 | 246,454 |
+
+The rows without shapes are what `kenmap export` writes, compressed with
+`gzip -1`.
+
 ## Line-origin accuracy
 
 Use the same four pinned, full-history copies and Python 3.11 or newer.

@@ -13,6 +13,7 @@ pub(super) fn metadata() -> Variants {
         "bundle/timeline.json",
         "bundle/structure.json",
         "bundle/surviving.json",
+        "bundle/land.json",
     ]
     .into_iter()
     .map(|name| (name, OnceCell::new()))

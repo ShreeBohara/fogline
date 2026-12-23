@@ -44,6 +44,10 @@ pub struct Commit {
     /// When the author wrote it, in seconds since 1970. 0 for the rare
     /// commit whose author line git cannot read.
     pub author_time: i64,
+    /// When it was committed in this form, in seconds since 1970. A rebase
+    /// or a merged patch changes this date and not the author's. 0 when git
+    /// cannot read it.
+    pub commit_time: i64,
     /// The author as the commit records them. `.mailmap` is not applied:
     /// git reads that file from the work tree, so an uncommitted edit to it
     /// would change the answer.
@@ -115,8 +119,9 @@ pub enum Error {
 pub const MOST_JOBS: usize = 64;
 
 /// What `git log` prints for each commit: its id, its parents, the author's
-/// date, name and email, and the whole message. A NUL ends every field:
-/// the format puts one after each of the first five, and `-z` puts one
+/// date, the committer's date, the author's name and email, and the whole
+/// message. A NUL ends every field: the format puts one after each of the
+/// first six, and `-z` puts one
 /// after the message.
 ///
 /// NUL is the one byte that cannot be inside a field, because git handles
@@ -125,10 +130,10 @@ pub const MOST_JOBS: usize = 64;
 /// 0x1F. With that byte between the fields, such a name would be cut in
 /// two: its second half would be read as the email, and the email as the
 /// start of the message.
-const LOG_FORMAT: &str = "--format=%H%x00%P%x00%at%x00%an%x00%ae%x00%B";
+const LOG_FORMAT: &str = "--format=%H%x00%P%x00%at%x00%ct%x00%an%x00%ae%x00%B";
 
 /// How many fields [`LOG_FORMAT`] prints for each commit.
-const LOG_FIELDS: usize = 6;
+const LOG_FIELDS: usize = 7;
 
 /// The command each worker runs. Every option that could change a number
 /// is spelled out, so the user's git configuration cannot.
@@ -384,7 +389,7 @@ pub fn processes(commits_to_diff: usize, jobs: usize) -> usize {
 /// Cuts `items` into at most `parts` runs of neighbours, as equal in length
 /// as they can be. No run is empty, so fewer items than parts gives fewer
 /// runs.
-fn cut<T>(items: &[T], parts: usize) -> Vec<&[T]> {
+pub(crate) fn cut<T>(items: &[T], parts: usize) -> Vec<&[T]> {
     let parts = parts.clamp(1, items.len().max(1));
     let (length, longer) = (items.len() / parts, items.len() % parts);
     let mut runs = Vec::with_capacity(parts);
@@ -403,7 +408,7 @@ fn cut<T>(items: &[T], parts: usize) -> Vec<&[T]> {
 /// Reads the output of `git log -z` with [`LOG_FORMAT`]. Returns `None` for
 /// anything that does not have that shape.
 fn parse_log(output: &[u8], format: ObjectFormat) -> Option<Vec<Commit>> {
-    // Every field ends with a NUL, so the output is one run of fields, six
+    // Every field ends with a NUL, so the output is one run of fields, seven
     // for each commit. A field too many or too few would shift every field
     // after it; the count and the checks below refuse that.
     let fields = git::records(output)?;
@@ -412,7 +417,7 @@ fn parse_log(output: &[u8], format: ObjectFormat) -> Option<Vec<Commit>> {
         return None;
     }
     let mut commits = Vec::with_capacity(per_commit.len());
-    for &[id, parents, time, name, email, message] in per_commit {
+    for &[id, parents, time, committed, name, email, message] in per_commit {
         if !repo::is_object_id(id, format) {
             return None;
         }
@@ -431,7 +436,8 @@ fn parse_log(output: &[u8], format: ObjectFormat) -> Option<Vec<Commit>> {
             id: lossy(id),
             parents: parent_count,
             shallow_boundary: false,
-            author_time: author_time(time)?,
+            author_time: seconds(time)?,
+            commit_time: seconds(committed)?,
             author_name: lossy(name),
             author_email: lossy(email),
             message: lossy(message),
@@ -441,10 +447,10 @@ fn parse_log(output: &[u8], format: ObjectFormat) -> Option<Vec<Commit>> {
     Some(commits)
 }
 
-/// Reads the author's date. Git prints the digits it finds in the commit's
-/// author line, and nothing when it cannot read that line. A commit with no
+/// Reads one of a commit's dates. Git prints the digits it finds in the
+/// author or committer line, and nothing when it cannot read that line. A commit with no
 /// date, or with more digits than fit a number, counts as dated 0.
-fn author_time(digits: &[u8]) -> Option<i64> {
+fn seconds(digits: &[u8]) -> Option<i64> {
     if !digits.iter().all(u8::is_ascii_digit) {
         return None;
     }
@@ -481,6 +487,7 @@ mod tests {
             b"0e33afdfb8427308d454c100c3f639a1831e6b47",
             b"f4159aae765ca47aeafe17916999e367e9634a4c",
             b"1770000800",
+            b"1770000807",
             b"Grace Example",
             b"grace@example.com",
             b"Awkward files\n\nA body line.\nCo-authored-by: Someone <someone@example.com>\n",
@@ -488,6 +495,7 @@ mod tests {
             b"07b4e0f0082b28fc085d7e07b8382f8bb9236b29",
             b"c65c907b34604fdcd4cd618b012ab4b8f2dac353 c116e98fd4a8ca8fd78a57350eabd91ff75640d0",
             b"1770000300",
+            b"1770000307",
             b"Ada",
             b"ada@example.com",
             b"Merge\n",
@@ -495,6 +503,7 @@ mod tests {
             ID,
             b"",
             b"1770000000",
+            b"1770000007",
             b"Ada Example",
             b"ada@example.com",
             b"Start\n",
@@ -514,6 +523,7 @@ mod tests {
         assert_eq!(newest.id, "0e33afdfb8427308d454c100c3f639a1831e6b47");
         assert_eq!(newest.parents, 1);
         assert_eq!(newest.author_time, 1_770_000_800);
+        assert_eq!(newest.commit_time, 1_770_000_807);
         assert_eq!(newest.author_name, "Grace Example");
         assert_eq!(newest.author_email, "grace@example.com");
         assert_eq!(
@@ -537,6 +547,7 @@ mod tests {
             ID,
             b"",
             b"5",
+            b"6",
             b"Ada\x1fExample",
             b"ada\x1f@example.com",
             b"one\x1ftwo\n",
@@ -549,10 +560,10 @@ mod tests {
     }
 
     /// What git prints for a commit whose author line it cannot read and
-    /// whose message is empty: the id, and five fields with nothing in them.
+    /// whose message is empty: the id, and six fields with nothing in them.
     #[test]
     fn every_field_but_the_id_may_be_empty() {
-        let commits = parsed(&joined(&[ID, b"", b"", b"", b"", b""])).unwrap();
+        let commits = parsed(&joined(&[ID, b"", b"", b"", b"", b"", b""])).unwrap();
         assert_eq!(commits.len(), 1);
         assert_eq!(commits[0].parents, 0);
         assert_eq!(commits[0].author_time, 0);
@@ -563,23 +574,18 @@ mod tests {
 
     #[test]
     fn a_commit_without_a_readable_date_counts_as_dated_0() {
-        assert_eq!(author_time(b"1770000800"), Some(1_770_000_800));
-        assert_eq!(author_time(b"0"), Some(0));
-        assert_eq!(author_time(b""), Some(0));
-        assert_eq!(author_time(b"99999999999999999999999"), Some(0));
+        assert_eq!(seconds(b"1770000800"), Some(1_770_000_800));
+        assert_eq!(seconds(b"0"), Some(0));
+        assert_eq!(seconds(b""), Some(0));
+        assert_eq!(seconds(b"99999999999999999999999"), Some(0));
         for text in [&b"-5"[..], b"12 ", b"noon", b"1.5"] {
-            assert_eq!(
-                author_time(text),
-                None,
-                "{:?}",
-                String::from_utf8_lossy(text)
-            );
+            assert_eq!(seconds(text), None, "{:?}", String::from_utf8_lossy(text));
         }
     }
 
     #[test]
     fn names_that_are_not_utf8_are_converted() {
-        let output = joined(&[ID, b"", b"5", b"Jos\xe9", b"a@b", b"Hi\n"]);
+        let output = joined(&[ID, b"", b"5", b"6", b"Jos\xe9", b"a@b", b"Hi\n"]);
         let commits = parsed(&output).unwrap();
         assert_eq!(commits[0].author_name, "Jos\u{fffd}");
     }
@@ -592,6 +598,7 @@ mod tests {
             b"3f9c2a1d5e7b8c9d0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6071",
             b"",
             b"5",
+            b"6",
             b"A",
             b"a@b",
             b"Hi\n",
@@ -605,7 +612,7 @@ mod tests {
 
     /// Output that was cut short must be refused, never half-read, and
     /// never a crash. A prefix is acceptable only where it ends a commit:
-    /// after a NUL, with six fields for every commit before it.
+    /// after a NUL, with seven fields for every commit before it.
     #[test]
     fn output_cut_short_is_refused() {
         let log = log();
@@ -619,21 +626,22 @@ mod tests {
 
     #[test]
     fn output_of_another_shape_is_refused() {
-        let cases: [(&str, Vec<u8>); 10] = [
-            ("five fields", joined(&[ID, b"", b"5", b"A", b"a@b"])),
+        let cases: [(&str, Vec<u8>); 11] = [
+            ("six fields", joined(&[ID, b"", b"5", b"6", b"A", b"a@b"])),
             (
-                "seven fields",
-                joined(&[ID, b"", b"5", b"A", b"a@b", b"Hi\n", b"more"]),
+                "eight fields",
+                joined(&[ID, b"", b"5", b"6", b"A", b"a@b", b"Hi\n", b"more"]),
             ),
             (
                 "a field too many in one commit and one too few in the next",
                 joined(&[
-                    ID, b"", b"5", b"A", b"a@b", b"Hi\n", b"more", ID, b"", b"5", b"A", b"a@b",
+                    ID, b"", b"5", b"6", b"A", b"a@b", b"Hi\n", b"more", ID, b"", b"5", b"6", b"A",
+                    b"a@b",
                 ]),
             ),
             (
                 "an id that is too short",
-                joined(&[b"bdb0b8f", b"", b"5", b"A", b"a@b", b"Hi\n"]),
+                joined(&[b"bdb0b8f", b"", b"5", b"6", b"A", b"a@b", b"Hi\n"]),
             ),
             (
                 "an id in capitals",
@@ -641,6 +649,7 @@ mod tests {
                     b"BDB0B8F4401BBF199EE7650A8C1229DC146B9873",
                     b"",
                     b"5",
+                    b"6",
                     b"A",
                     b"a@b",
                     b"Hi\n",
@@ -648,11 +657,15 @@ mod tests {
             ),
             (
                 "a parent that is not an id",
-                joined(&[ID, b"HEAD", b"5", b"A", b"a@b", b"Hi\n"]),
+                joined(&[ID, b"HEAD", b"5", b"6", b"A", b"a@b", b"Hi\n"]),
             ),
             (
                 "a date that is not a number",
-                joined(&[ID, b"", b"noon", b"A", b"a@b", b"Hi\n"]),
+                joined(&[ID, b"", b"noon", b"6", b"A", b"a@b", b"Hi\n"]),
+            ),
+            (
+                "a commit date that is not a number",
+                joined(&[ID, b"", b"5", b"noon", b"A", b"a@b", b"Hi\n"]),
             ),
             (
                 "a line about a signature first",
@@ -660,6 +673,7 @@ mod tests {
                     b"No signature\nbdb0b8f4401bbf199ee7650a8c1229dc146b9873",
                     b"",
                     b"5",
+                    b"6",
                     b"A",
                     b"a@b",
                     b"Hi\n",

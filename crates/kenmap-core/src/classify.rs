@@ -1,7 +1,8 @@
 //! What kind of file something is, judged from its path, its size and its
 //! line count (spec section 5.2).
 //!
-//! Nothing here reads a file's content. These are labels from simple rules,
+//! Nothing here reads a file's content; `generated.rs` does that for one
+//! more reason to call a file generated. These are labels from simple rules,
 //! not facts about the code, and the viewer presents them as labels.
 
 /// The labels a file can carry, stored as bits. The bit numbers are part of
@@ -12,7 +13,8 @@ pub struct Flags(u8);
 impl Flags {
     /// git treats the file as binary, so it has no line count.
     pub const BINARY: Flags = Flags(1 << 0);
-    /// A tool wrote the file: a lockfile, a minified file, or very long lines.
+    /// A tool wrote the file: a lockfile, a minified file, very long lines, a
+    /// tree-sitter parser, or a file that says so in its first lines.
     pub const GENERATED: Flags = Flags(1 << 1);
     /// The file sits in a folder of third-party code.
     pub const VENDORED: Flags = Flags(1 << 2);

@@ -77,6 +77,10 @@
           "description": "`all`, or `none` when history was not read.",
           "type": "string"
         },
+        "land": {
+          "description": "land.json says where each line comes from. The live map makes it on\nrequest, and an export holds it as a file.",
+          "type": "boolean"
+        },
         "live_origins": {
           "description": "The loopback server can supply surviving.json after the map opens.",
           "type": "boolean"

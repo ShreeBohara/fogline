@@ -29,13 +29,14 @@ def sample(binary, repo, cache, payload):
         url = json.loads(ready)["url"] + "bundle/"
         start = time.monotonic()
         result = {"listen_ms": round((start - begin) * 1000)}
-        names = ("manifest", "files", "timeline", "structure", "surviving") if payload else ("surviving",)
+        names = ("manifest", "files", "timeline", "structure", "surviving", "land") if payload else ("surviving", "land")
         result["json"] = {}
         for name in names:
             href = url + name + ".json"
             then = time.monotonic()
             body, response = get(href, "gzip")
             elapsed = round((time.monotonic() - then) * 1000)
+            ready_ms = round((time.monotonic() - begin) * 1000)
             coding = response.get("Content-Encoding", "identity")
             raw = gzip.decompress(body) if coding == "gzip" else body
             digest = hashlib.sha256(raw).hexdigest()
@@ -47,7 +48,10 @@ def sample(binary, repo, cache, payload):
                 if name != "manifest":
                     assert response.get("Vary") == "Accept-Encoding"
                 assert response.get("Cache-Control") == "no-store"
-            result["json"][name] = {"ms": elapsed, "coding": coding, "wire_bytes": len(body),
+            # ready_ms counts from the start of the command, which is what a
+            # person waits for. Surviving is asked first, so on a repository
+            # with marks its request runs the trace that land then reuses.
+            result["json"][name] = {"ms": elapsed, "ready_ms": ready_ms, "coding": coding, "wire_bytes": len(body),
                                     "decoded_bytes": len(raw), "sha256": digest}
         result["cache_bytes"] = sum(p.stat().st_size for p in cache.rglob("*") if p.is_file())
         return result
@@ -75,6 +79,7 @@ if __name__ == "__main__":
         binary = str(pathlib.Path(args.bin).resolve())
         samples = [sample(binary, repo, root/"cache", args.synthetic_files is not None)
                    for _ in range(args.runs)]
-        assert len({s["json"]["surviving"]["sha256"] for s in samples}) == 1
+        for name in ("surviving", "land"):
+            assert len({s["json"][name]["sha256"] for s in samples}) == 1
         print(json.dumps({"head": subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"],
                                                          text=True).strip(), "samples": samples}, indent=2))

@@ -12,7 +12,7 @@ The optional `bundle/structure.json` sidecar has a `head` commit ID and a `files
 - An import records the import line and a sorted list of local candidate file IDs. An empty list means the scanner found no local target. Multiple sites can name the same target. The viewer counts distinct importing files for centrality.
 - Exports can include these facts without including source. Signatures, bodies, comments, literals, original import strings and commit identities are absent. Computed names containing code or strings are skipped.
 - Binary, generated, vendored, symlink and unsupported-language entries have no outline. Paths requiring UTF-8 replacement are omitted. Supported text larger than 1 MiB, or with invalid UTF-8, gets an empty partial outline. A syntax recovery marks the file partial but allows intact declarations to appear.
-- The file inventory marks a tracked `parser.c` as generated when the same directory contains a regular `tree_sitter/parser.h`. This detects the common tree-sitter output layout while retaining handwritten C parsers elsewhere. It also applies to single-file reports.
+- The file inventory marks a tracked `parser.c` as generated when the same directory contains a regular `tree_sitter/parser.h`. This detects the common tree-sitter output layout while retaining handwritten C parsers elsewhere. It also applies to single-file reports. A file whose [first lines say that a tool wrote it](phase-1.md#52-what-the-scan-computes) has the same label, so it has no outline and no import connections either.
 
 ## How imports resolve
 

@@ -284,6 +284,7 @@ mod tests {
             parents,
             shallow_boundary: false,
             author_time: time,
+            commit_time: 0,
             author_name: "Someone".to_owned(),
             author_email: email.to_owned(),
             message: "A change\n".to_owned(),
