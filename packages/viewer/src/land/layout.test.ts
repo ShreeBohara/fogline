@@ -60,6 +60,24 @@ describe("fields without fog", () => {
     const foggy = layout.fields.filter((f) => f.parcel.outlook > 0);
     expect(foggy.some((f) => overlap(f, around))).toBe(false);
   });
+  it("don't become thin strips for the sake of a clearing", () => {
+    // Long next to short, and only a few lines without fog: a group of its own would be a strip.
+    const files = filesOf(
+      Array.from({ length: 40 }, (_, i) => ({
+        path: `src/f${i}.ts`,
+        lines: i % 8 ? 400 : 14,
+        agent: i % 8 ? 0.9 * (i % 2) : 0.5,
+      })),
+    );
+    const root = plant(files);
+    const longest = (parcel: ReturnType<typeof plant>) =>
+      lay(parcel)
+        .fields.map((f) => Math.abs(Math.log(f.w / f.h)))
+        .reduce((sum, length) => sum + length, 0) / 40;
+    const cleared = longest(root);
+    for (const parcel of everyParcel(root)) parcel.outlook = 1;
+    expect(cleared).toBeLessThan(longest(root) + 0.15);
+  });
   it("keep the area they would have anyway", () => {
     const sorted = (agent: (i: number) => number) =>
       lay(plant(mixed(agent)))

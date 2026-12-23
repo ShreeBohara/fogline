@@ -28,7 +28,7 @@ The land is drawn from `files.json` alone, so it is there first. When the facts 
 ## Decisions
 
 - **Area.** A field's area grows with its number of lines. A file shorter than 12 lines gets the area of 12, or nobody could see it. A very long file gets at most a tenth of all the others together. In a repository of fewer than 61 files that limit is looser. The details of such a file and the info dialog say so.
-- **Neighbours.** In a folder, files with little or no fog lie next to each other, so that they form one large clearing instead of many small holes. The order comes from `added_agent` in `files.json`, which is there from the start, so nothing moves later. It only chooses the place: the fog itself comes from the facts per line.
+- **Neighbours.** In a folder, files with little or no fog lie next to each other, so that they form one large clearing instead of many small holes. The order comes from `added_agent` in `files.json`, which is there from the start, so nothing moves later. It only chooses the place: the fog itself comes from the facts per line. A clearing gets fewer groups, or is left out, where its fields would become thin strips.
 - **Haze.** Blue, flat mist that covers the real share of every field. The furrows show through it.
 - **Groups.** A folder that holds a large part of the repository becomes several islands. Its name sits on a thin line over all of them.
 - **Fog.** Clouds follow the real share of every field. A field with no agent-attributed line has none, not even from its neighbours. The fog is a true volume that the graphics card walks through step by step, because flat pictures of clouds look like stains when the camera tilts.

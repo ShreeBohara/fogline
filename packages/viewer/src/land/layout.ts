@@ -98,6 +98,9 @@ export function squarify<T extends { weight: number }>(
   }
 }
 
+/** How much longer the fields of a folder may get for the sake of a clearing: about a tenth. */
+const SLACK = 0.1;
+
 /** One parcel, or several that lie side by side as if they were one. */
 interface Bunch {
   weight: number;
@@ -113,14 +116,46 @@ const together = (holds: Bunch[]): Bunch => ({
  * and about half. They become one large clearing with thin clouds around it, instead of many small
  * holes. The outlook is known from the start, so nothing moves when the facts per line arrive.
  */
-export function byOutlook(kids: readonly Parcel[]): Bunch[] {
-  const between = (from: number, to: number) =>
+export function byOutlook(kids: readonly Parcel[], groups = 3): Bunch[] {
+  // Up to three groups: no fog at all, little, and more, but less than most of the file.
+  const limits =
+    groups === 3 ? [1e-9, 0.35, 0.7] : groups === 2 ? [0.35, 0.7] : groups ? [0.7] : [];
+  const bunches = (from: number, to: number) =>
     kids
       .filter((k) => k.outlook >= from && k.outlook < to)
       .map((k): Bunch => ({ weight: k.weight, holds: k }));
-  const open = [between(0, 1e-9), between(1e-9, 0.35), between(0.35, 0.7)].filter((b) => b.length);
-  const foggy = between(0.7, Number.POSITIVE_INFINITY);
+  const open = limits.map((to, i) => bunches(limits[i - 1] ?? 0, to)).filter((b) => b.length);
+  const foggy = bunches(limits.at(-1) ?? 0, Number.POSITIVE_INFINITY);
   return together(open.length ? [...foggy, together(open.map(together))] : foggy).holds as Bunch[];
+}
+
+type Area = [x: number, y: number, w: number, h: number];
+type Put = (kid: Parcel, ...area: Area) => void;
+
+function spread(bunches: Bunch[], within: Area, put: Put) {
+  squarify(bunches, within, ({ holds }, ...at) => {
+    if (Array.isArray(holds)) spread(holds, at, put);
+    else put(holds, ...at);
+  });
+}
+
+/**
+ * Lays out what a folder holds, with one clearing if that works. A small group next to a large one
+ * becomes a thin strip, and so do the fields in it. So the clearing gets fewer groups, or is left
+ * out, until the fields are nearly as compact as they would be without it.
+ */
+function spreadOut(kids: readonly Parcel[], within: Area, put: Put) {
+  // How long the fields are on average, as a logarithm: 0 for squares, 0.1 more is a tenth longer.
+  const length = (groups: number) => {
+    let sum = 0;
+    spread(byOutlook(kids, groups), within, (_, _x, _y, w, h) => {
+      sum += Math.log(Math.max(w / h, h / w));
+    });
+    return sum / kids.length;
+  };
+  const enough = length(0) + SLACK;
+  const groups = [3, 2, 1].find((n) => length(n) <= enough) ?? 0;
+  spread(byOutlook(kids, groups), within, put);
 }
 
 /**
@@ -178,13 +213,8 @@ export function layOut(
         bottom - ky - kh < near ? edge[3] : ky + kh,
       ]);
     const inner: [number, number, number, number] = [left, top, right - left, bottom - top];
-    const spread = (bunches: Bunch[], within: [number, number, number, number]) =>
-      squarify(bunches, within, ({ holds }, ...at) => {
-        if (Array.isArray(holds)) spread(holds, at);
-        else put(holds, ...at);
-      });
     if (islandsInside) squarify(parcel.kids, inner, put);
-    else spread(byOutlook(parcel.kids), inner);
+    else spreadOut(parcel.kids, inner, put);
   }
   if (root.weight > 0)
     squarify(root.kids, [0, 0, 1, aspect], (kid, x, y, w, h) =>
