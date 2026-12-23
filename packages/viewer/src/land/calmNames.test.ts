@@ -53,6 +53,27 @@ describe("calm names", () => {
     expect(show([old, wish("much larger", 205, { weight: 3 })], 3)).toEqual(["much larger"]);
   });
 
+  it("fade out where they are instead of jumping to another place of their field", () => {
+    const { calm, show } = setUp();
+    const at = (y: number) => [wish("island", 200, { y, others: [-60, 60] })];
+    show(at(200), 6);
+    expect(calm.names()[0]?.place).toBe(0);
+    // It has come too close to the lower edge, and there is room 60 pixels further up.
+    expect(show(at(290))).toEqual([]);
+    expect(show(at(290), 3)).toEqual([]);
+    expect(show(at(290), 2)).toEqual(["island"]);
+    expect(calm.names()[0]?.place).toBe(1);
+  });
+
+  it("change their place at once where nothing fades", () => {
+    const calm = new CalmNames();
+    for (const y of [200, 290]) {
+      const list = [wish("island", 200, { y, others: [-60, 60] })];
+      expect(calm.next(list, [], [400, 300], measure, Infinity, false)).toHaveLength(1);
+    }
+    expect(calm.names()[0]?.place).toBe(1);
+  });
+
   it("keep a shortened text until the whole name has room", () => {
     const { show } = setUp();
     const at = (room: number) => [wish("a-very-long-file-name.ts", 200, { room, apart: [0, 0] })];

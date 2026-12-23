@@ -30,7 +30,11 @@ export class CalmNames {
     seconds: number,
     moving: boolean,
   ): Name[] {
-    const pick = (wishes: Wish[]) => choose(wishes, taken, size, measure, this.held);
+    // A name never jumps to another place of its field, or it could be read twice for a moment. It
+    // fades out where it is, and then its other place waits like a new name. Only with reduced
+    // motion, where nothing fades and `seconds` is infinite, it may change its place at once.
+    const fades = Number.isFinite(seconds);
+    const pick = (wishes: Wish[]) => choose(wishes, taken, size, measure, this.held, fades);
     // First: who would be on the map if nobody had to wait? The new ones among them wait.
     const waiting: typeof this.waiting = new Map();
     const ready = new Set<string>(this.held.keys());

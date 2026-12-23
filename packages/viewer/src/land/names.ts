@@ -232,7 +232,8 @@ function textFor(
 /**
  * Lets the names choose their places, each time the largest first: first the whole ones and those
  * that are on the map already (`held`), then new shortened ones. A name that would touch another
- * name, a word of the page (`taken`) or the edge of the window stays away.
+ * name, a word of the page (`taken`) or the edge of the window stays away. With `fixed`, a name that
+ * is on the map already may only have the place it has.
  */
 export function choose(
   list: Wish[],
@@ -240,6 +241,7 @@ export function choose(
   [W, H]: [number, number],
   measure: Measure,
   held: ReadonlyMap<string, Name> = new Map(),
+  fixed = false,
 ): Name[] {
   const boxes = [...taken];
   const chosen: Name[] = [];
@@ -258,9 +260,11 @@ export function choose(
   for (const { wish, old, text, late } of all) {
     const w = measure(wish.font, text);
     const [besides, above] = (late && wish.apart) || [0, 0];
-    const places = [0, ...(wish.others ?? [])].map((aside, place) => ({ aside, place }));
+    let places = [0, ...(wish.others ?? [])].map((aside, place) => ({ aside, place }));
     // The place it has comes first.
-    if (old) places.sort((a, b) => Number(b.place === old.place) - Number(a.place === old.place));
+    if (old && fixed) places = places.filter(({ place }) => place === old.place);
+    else if (old)
+      places.sort((a, b) => Number(b.place === old.place) - Number(a.place === old.place));
     for (const { aside, place } of places) {
       const key = `${wish.key} ${place} ${text}`;
       const where = { y: wish.y + aside, aside, place, wish: wish.key, age: old?.age ?? 0 };

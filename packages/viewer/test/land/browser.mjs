@@ -437,7 +437,7 @@ async function checkNamesInMotion(browser) {
   const live = new Map();
   /** When the last text of a file or folder went away. */
   const gone = new Map();
-  const found = { flashes: [], jumps: [], returns: [] };
+  const found = { flashes: [], jumps: [], returns: [], doubles: new Set() };
   let now = 0;
   const watch = async (frames) => {
     for (let i = 0; i < frames; i++) {
@@ -449,6 +449,13 @@ async function checkNamesInMotion(browser) {
         })),
       );
       const before = new Set([...live.values()].map((name) => name.wish));
+      const readable = new Set();
+      for (const { wish, text, alpha } of names) {
+        if (alpha < 0.2) continue;
+        const key = `${wish}: ${text}`;
+        if (readable.has(key)) found.doubles.add(key);
+        readable.add(key);
+      }
       for (const { wish, text, alpha } of names) {
         const key = `${wish}: ${text}`;
         const old = live.get(key);
@@ -479,7 +486,8 @@ async function checkNamesInMotion(browser) {
     await watch(2);
   }
   await watch(20);
-  const { flashes, jumps, returns } = found;
+  const { flashes, jumps, returns, doubles } = found;
+  assert.deepEqual([...doubles], [], "names stand on the map twice");
   assert.deepEqual(jumps, [], "names change or vanish at once while they can be read");
   assert.deepEqual(flashes, [], "names only flash up");
   assert.deepEqual(returns, [], "names come back right after they vanished");
