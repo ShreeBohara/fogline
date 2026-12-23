@@ -80,7 +80,11 @@ async function checkNames(page, where, atLeast = 1) {
     if (!moving) return;
     const [left, right] = painted[i];
     const wide = box[2] - box[0];
-    assert(right - left > 0.86 * wide, `${where}: "${text}" is painted only in part`);
+    // A few pixels at the ends are always too pale to count. A missing letter would be wider.
+    assert(
+      wide - (right - left) < 4 + 0.04 * wide,
+      `${where}: only ${(right - left).toFixed(1)} of the ${wide.toFixed(1)} px of "${text}" are painted`,
+    );
     assert(left > box[0] - 3 && right < box[2] + 3, `${where}: "${text}" is wider than its box`);
   });
 }
