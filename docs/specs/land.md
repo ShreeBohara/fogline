@@ -11,7 +11,7 @@ interface Land {
   before: number;
   /** One entry per commit that still owns a line, oldest first. */
   commits: {
-    at: number[];    // the committer's date in seconds since 1970
+    at: number[];    // the committer's date in seconds since 1970, 0 when git cannot read it
     class: number[]; // 0 no mark, 1 bot, 2 agent-attributed, 3 unknown
   };
   /** One entry per file, in the order of files.json. null: nothing to draw. */
@@ -45,7 +45,8 @@ A finished trace is kept in the user's cache folder, one file per checkout. It i
 - **A date before 2021-06-29 is not proof of a human author.** It says that the line has not changed since that day. Code could be generated before then too.
 - **No mark is not proof of a human author either.** An agent that leaves no mark in its commit is not seen.
 - **A commit that only reformats counts as a change.** Django lists such commits in `.git-blame-ignore-revs`, and Kenmap does not read that list. In a sample of 70 Python files, 61.4% of the lines are from before the date. With the list it would be 79.4% (`python3 bench/reformat-commits.py bench/repos/django`). Accepted for now.
-- **The date is the committer's.** A rebase or a merged patch gives old text a new date. It is the date on which the line reached this history, and never earlier than the text itself unless a clock was wrong. A date that git cannot read is 0 and so counts as old.
+- **The date is the committer's.** A rebase or a merged patch gives old text a new date. It is the date on which the line reached this history, and never earlier than the text itself unless a clock was wrong.
+- **A date of 0 means that nobody can tell.** Git could not read the commit's date. The viewer must not take 0 for a day before 2021-06-29: without an agent's mark such a line is haze, not clear ground. A commit really dated 1970-01-01, 00:00:00 UTC, is treated the same.
 - **In a shallow clone, class 3 means that the commit is unknown.** Git shows every line older than the clone's history as if it came from the oldest commit it holds. The date of that commit is only the latest one possible.
 - **Copied and moved lines** belong to the commit that put them where they are now. Renamed files are followed.
 

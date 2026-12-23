@@ -134,6 +134,58 @@ fn commits_with_one_date_keep_the_order_of_history() {
     assert_eq!(map.lines(0), [(0, NEW), (2, NEW), (1, OLD)]);
 }
 
+/// The viewer shows a line with the date 0 as "nobody can tell", so an
+/// unreadable date must arrive as exactly 0 and not as some other old date.
+#[test]
+fn a_commit_date_that_git_cannot_read_is_0() {
+    let b = RepoBuilder::new().unwrap();
+    b.write("a", "1\n").unwrap();
+    let start = b.commit(PERSON, NEW, "Start").unwrap();
+    b.write("a", "1\n2\n").unwrap();
+    b.commit(PERSON, NEW + 1, "Second").unwrap();
+    let fixture = b.finish().unwrap();
+
+    // No git command writes such a commit, so its text is stored by hand,
+    // with the files of the second commit. The author's date is readable,
+    // which shows that it does not stand in for the committer's.
+    let tree = fixture.git(["rev-parse", "HEAD^{tree}"]).unwrap();
+    let text = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(
+        text.path(),
+        format!(
+            "tree {tree}\nparent {start}\n\
+             author Fixture <fixture@example.invalid> {NEW} +0000\n\
+             committer Fixture <fixture@example.invalid> noon +0000\n\nOdd\n"
+        ),
+    )
+    .unwrap();
+    let path = text.path().to_str().unwrap();
+    let odd = fixture
+        .git(["hash-object", "-t", "commit", "-w", "--literally", path])
+        .unwrap();
+    // A scan refuses a HEAD without a readable date, so a normal commit with
+    // the same files goes on top.
+    let top = fixture
+        .git([
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit-tree",
+            &tree,
+            "-p",
+            &odd,
+            "-m",
+            "Top",
+        ])
+        .unwrap();
+    fixture.git(["update-ref", "HEAD", &top]).unwrap();
+
+    let map = map(&fixture);
+    assert_eq!(map.lines(0), [(0, NEW), (0, 0)]);
+    assert_eq!(map.land.commits.at, [0, NEW]);
+}
+
 #[test]
 fn a_repository_without_commits_before_the_date_has_none_in_its_land() {
     let b = RepoBuilder::new().unwrap();

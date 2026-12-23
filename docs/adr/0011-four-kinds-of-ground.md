@@ -11,8 +11,8 @@ The new map shows a repository as land seen from the air, and every line of code
 | Ground | Fact behind it | Words on screen |
 |---|---|---|
 | Fog | The line's commit is agent-attributed | From a commit an agent marked |
-| Clear | Otherwise, and that commit is from before 2021-06-29, 00:00 UTC | Last changed before GitHub Copilot came out |
-| Haze | Everything else: no agent mark since that day, a bot, or an unknown commit behind the edge of a shallow clone | Changed since then, no agent mark. Nobody can tell |
+| Clear | Otherwise, when that commit is known and has a readable date before 2021-06-29, 00:00 UTC | Last changed before GitHub Copilot came out |
+| Haze | Everything else: no agent mark since that day, a bot since that day, a commit whose date git cannot read, or an unknown commit behind the edge of a shallow clone | Changed since then, no agent mark. Nobody can tell |
 | Sun | A passed exercise that still counts covers the line | You passed an exercise on it |
 
 **The date** is 2021-06-29, the day GitHub announced the technical preview of Copilot. Before that day, few people had an assistant that writes whole lines, so the lack of a mark hardly matters. After it, a missing mark says nothing, because an agent can leave none.
@@ -20,6 +20,8 @@ The new map shows a repository as land seen from the air, and every line of code
 **"Last changed before" is a fact, "written by a person" is not.** Git records the first, and `git blame` repeats it for anyone who doubts it. The second is a conclusion. Generators, templates and copied code existed long before 2021, and a line can be old and still not be understood by anyone. So the map never says that a person wrote a line.
 
 **The committer's date counts**, not the author's. The author's date can be years older than the day on which the text reached this history, and it survives a rebase that changed the text. With the committer's date a line can look newer than it is, and never older unless a clock was wrong. The error then adds haze and does not clear ground.
+
+**A date that git cannot read is haze.** `land.json` gives it as 0, which as a number is before 2021. Clear ground is a claim about a date, and here there is none. An agent's mark still makes the line fog, because the mark does not depend on the date.
 
 **The rule lives in the viewer.** The engine writes a class and a date for each commit into `land.json`, and the date that divides them. Another rule then needs no new scan. [The file and its caveats](../specs/land.md)
 
