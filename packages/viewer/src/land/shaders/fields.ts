@@ -72,8 +72,8 @@ vec3 crop(float kind, float seed) {
     return s < 1.0 ? mix(a, b, s) : s < 2.0 ? mix(b, c, s - 1.0) : mix(c, e, s - 2.0);
   }
   if (kind < 1.5) return mix(vec3(0.170, 0.410, 0.340), vec3(0.235, 0.450, 0.285), seed);     // tests, styles and pages
-  if (kind < 2.5) return mix(vec3(0.315, 0.385, 0.300), vec3(0.380, 0.435, 0.325), seed);     // documents, like olive trees. Never gold: that is Sun
-  return mix(vec3(0.320, 0.315, 0.250), vec3(0.370, 0.345, 0.255), seed);                     // settings and data, like bare earth
+  if (kind < 2.5) return mix(vec3(0.285, 0.380, 0.310), vec3(0.345, 0.430, 0.340), seed);     // documents, like olive trees. Never gold: that is Sun
+  return mix(vec3(0.245, 0.295, 0.275), vec3(0.290, 0.325, 0.295), seed);                     // settings and data, like bare stony ground. Not gold either
 }
 void main() {
   vec2 per = landPerPixel();
@@ -109,16 +109,11 @@ void main() {
   float seed = vLook.y;
   vec3 base = crop(vLook.x, seed);
   base *= 0.80 + 0.36 * n1(vPlace * 1.3 + seed * 3.0) + 0.14 * (n1(vPlace * 7.0 + seed) - 0.5);
-  vec2 ground = groundHere(l, 7.0 * uDpr) * uKnown;
-  float haze = ground.y;
-  // Haze lies on the ground: it takes the colour out of a field and pales it.
-  vec3 pale = mix(vec3(dot(base, vec3(0.30, 0.55, 0.15))), vec3(0.400, 0.465, 0.505), 0.62) * (0.92 + 0.16 * seed);
-  base = mix(base, pale, (0.74 - 0.34 * uThrough) * haze);
   // The soil gets dark first, while the furrows keep their light.
   float evening = smoothstep(0.0, 0.55, uThrough);
   base = mix(base, mix(vec3(dot(base, vec3(0.333))), vec3(0.200, 0.330, 0.255), 0.6), 0.20 * evening);
-  vec3 soil = base * mix(0.74, 0.52, evening), crest = mix(base * vec3(1.52, 1.50, 1.40), mix(vec3(0.800, 0.800, 0.600), vec3(0.690, 0.745, 0.780), haze), 0.24);
-  vec3 col = mix(soil, crest, ink * mix(0.92, 0.62, haze));
+  vec3 soil = base * mix(0.74, 0.52, evening), crest = mix(base * vec3(1.52, 1.50, 1.40), vec3(0.800, 0.800, 0.600), 0.24);
+  vec3 col = mix(soil, crest, ink * 0.92);
 
   // A low sun behind the far right corner: each hedge throws its shadow into the field.
   float w = min(min(vRect.z, vRect.w) * 0.10, 5.0 * uDpr * px);
@@ -154,7 +149,7 @@ void main() {
     col = mix(col, page, dusk);
   }
   float far = clamp((1.0 / max(gl_FragCoord.w, 1e-6) / uFocal - 0.98) * 1.5, 0.0, 0.55) * uTilt.y * 1.5;
-  col = mix(vec3(dot(col, vec3(0.333))), col, 1.0 + 0.10 * (1.0 - uThrough) * (1.0 - dusk) * (1.0 - 1.5 * ink) * (1.0 - haze));
+  col = mix(vec3(dot(col, vec3(0.333))), col, 1.0 + 0.10 * (1.0 - uThrough) * (1.0 - dusk) * (1.0 - 1.5 * ink));
   col = firstLight(air(col, far * 0.7)) * mix(0.35, 1.0, uDawn) * (1.0 + 0.17 * (1.0 - uThrough) * (1.0 - dusk)) * (1.0 - 0.16 * uThrough * (1.0 - dusk));
   colour = vec4(col, a);
 }`;

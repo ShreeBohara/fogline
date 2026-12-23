@@ -7,8 +7,10 @@
 // - a field without such lines has fog on it (more than 3% of the field, which is its soft edge),
 // - a field with only such lines is covered by less than 85%,
 // - fields with a larger share have less fog than fields with a smaller one (by over 2 points),
-// - haze lies on a field without hazy lines (more than 3%), or hides less than 40% of the colour
-//   of fields with only hazy lines, so that nobody would notice it.
+// - a field without hazy lines gets more than 10% of haze from its neighbours,
+// - fields with only hazy lines have less than 35% on average, so that nobody would notice it,
+// - fields with a larger share of hazy lines have less haze on average than those with a smaller one
+//   (by over 2 points).
 
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
@@ -32,10 +34,46 @@ function madeUp() {
     const lines = [90, 260, 900][i % 3];
     const share = (Math.floor(i / 3) % 11) / 10;
     const path = `${["src", "tests", "docs", "tools"][Math.floor(next() * 4)]}/${next().toString(36).slice(2, 8)}${i}.ts`;
-    files.push({ path, lines, ground: [0, 0, Math.round(lines * share)] });
+    // What is not fog is haze in one half of the files and clear in the other.
+    const rest = lines - Math.round(lines * share);
+    files.push({ path, lines, ground: i % 2 ? [0, rest, lines - rest] : [rest, 0, lines - rest] });
   }
   return landBundle(files, { name: "made up" });
 }
+
+/** Every field in view: its share of fog and haze lines, and how much of both is drawn over it. */
+const lookAt = (page) =>
+  page.evaluate(() => {
+    const { w, h, pixels, fields, toScreen, tally, stage } = window.__kenmapLand.measure();
+    return fields.flatMap((f) => {
+      const [clear, haze, fog] = tally(f.file);
+      const [left, top] = toScreen(f.x, f.y);
+      const [right, bottom] = toScreen(f.x + f.w, f.y + f.h);
+      // Smaller fields than this are only a few pixels of the fog picture.
+      if (right - left < 14 || bottom - top < 14) return [];
+      let sum = 0;
+      let mist = 0;
+      let seen = 0;
+      const n = 16;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++) {
+          const [x, y] = toScreen(f.x + (f.w * (i + 0.5)) / n, f.y + (f.h * (j + 0.5)) / n);
+          const column = Math.floor((x / stage.w) * w);
+          const row = h - 1 - Math.floor((y / stage.h) * h);
+          if (column < 0 || column >= w || row < 0 || row >= h) continue;
+          const at = 4 * (row * w + column);
+          // Fields have ragged borders. Only count where this really is a field.
+          if (pixels[at + 3] < 250) continue;
+          sum += pixels[at] / 255;
+          mist += pixels[at + 1] / 255;
+          seen++;
+        }
+      // On the way down most fields lie outside the picture.
+      if (!seen) return [];
+      const lines = clear + haze + fog;
+      return [{ share: fog / lines, cover: sum / seen, hazy: haze / lines, mist: mist / seen }];
+    });
+  });
 
 const folders = process.argv.slice(2);
 const jobs = folders.length
@@ -53,35 +91,7 @@ for (const [name, bundle] of jobs)
   ]) {
     const page = await openLand(browser, bundle, { viewport: { width, height } });
     await settled(page);
-    const fields = await page.evaluate(() => {
-      const { w, h, pixels, fields, toScreen, tally, stage } = window.__kenmapLand.measure();
-      return fields.flatMap((f) => {
-        const [clear, haze, fog] = tally(f.file);
-        const [left, top] = toScreen(f.x, f.y);
-        const [right, bottom] = toScreen(f.x + f.w, f.y + f.h);
-        // Smaller fields than this are only a few pixels of the fog picture.
-        if (right - left < 14 || bottom - top < 14) return [];
-        let sum = 0;
-        let mist = 0;
-        let seen = 0;
-        const n = 16;
-        for (let i = 0; i < n; i++)
-          for (let j = 0; j < n; j++) {
-            const [x, y] = toScreen(f.x + (f.w * (i + 0.5)) / n, f.y + (f.h * (j + 0.5)) / n);
-            const column = Math.min(w - 1, Math.max(0, Math.floor((x / stage.w) * w)));
-            const row = Math.min(h - 1, Math.max(0, h - 1 - Math.floor((y / stage.h) * h)));
-            const at = 4 * (row * w + column);
-            // Fields have ragged borders. Only count where this really is a field.
-            if (pixels[at + 3] < 250) continue;
-            sum += pixels[at] / 255;
-            mist += pixels[at + 1] / 255;
-            seen++;
-          }
-        const lines = clear + haze + fog;
-        const all = Math.max(1, seen);
-        return [{ share: fog / lines, cover: sum / all, hazy: haze / lines, mist: mist / all }];
-      });
-    });
+    const fields = await lookAt(page);
     await page.close();
     const groups = Array.from({ length: 12 }, () => []);
     // Group 0 is exactly none, group 11 exactly all, and the ten between them are the tenths.
@@ -113,17 +123,30 @@ for (const [name, bundle] of jobs)
         `${label.padEnd(15)}${String(group.length).padStart(8)}${cell(mean).padStart(14)}${cell(least)}${cell(most)}  ${wrong.join(", ")}`,
       );
     });
-    for (const [label, share] of [
-      ["no", 0],
-      ["only", 1],
+    console.log("share of hazy lines   fields   mean haze   least   most");
+    let thinner = -1;
+    for (const [label, from, to] of [
+      ["0%", 0, 0],
+      ["1 to 49%", 1e-9, 0.5],
+      ["50 to 99%", 0.5, 1],
+      ["100%", 1, 2],
     ]) {
-      const group = fields.filter((f) => f.hazy === share);
-      if (!group.length) continue;
-      const mean = group.reduce((a, f) => a + f.mist, 0) / group.length;
-      const wrong = share ? mean < 0.4 : Math.max(...group.map((f) => f.mist)) > 0.03;
-      failed ||= wrong;
+      const mists = fields
+        .filter((f) => (to === 0 ? f.hazy === 0 : f.hazy >= from && f.hazy < to))
+        .map((f) => f.mist);
+      if (!mists.length) continue;
+      const mean = mists.reduce((a, b) => a + b, 0) / mists.length;
+      const most = Math.max(...mists);
+      const wrong = [
+        to === 0 && most > 0.1 && "too much haze from the neighbours",
+        from === 1 && mean < 0.35 && "nobody would notice it",
+        mists.length >= 5 && mean < thinner - 0.02 && "less than the group before",
+      ].filter(Boolean);
+      if (mists.length >= 5) thinner = mean;
+      failed ||= wrong.length > 0;
+      const cell = (x) => `${(100 * x).toFixed(1)}%`.padStart(7);
       console.log(
-        `Haze hides ${(100 * mean).toFixed(1)}% of ${group.length} fields with ${label} hazy lines.${wrong ? "  WRONG" : ""}`,
+        `${label.padEnd(20)}${String(mists.length).padStart(8)}${cell(mean).padStart(12)}${cell(Math.min(...mists))}${cell(most)}  ${wrong.join(", ")}`,
       );
     }
   }

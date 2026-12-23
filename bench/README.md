@@ -134,10 +134,11 @@ node bench/land/speed.mjs [bundle folder] ...
 agent-attributed lines in its file, at 1440x900 and 390x844. It fails if fog
 lies on more than 3% of a field without such lines, if less than 85% of a
 field with only such lines is covered, or if a group of fields with a larger
-share has less fog than the group before it, by more than two points. It also
-fails if haze lies on a field without hazy lines, or hides less than 40% of the
-fields with only such lines. Fields
-smaller than 14 pixels are left out.
+share has less fog than the group before it, by more than two points. Haze may
+cross borders, so it has a looser rule: its average must grow with the share of
+hazy lines, again with two points of room. A field without such lines may get at
+most 10% from its neighbours, and fields with only such lines need at least 35%
+on average. Fields smaller than 14 pixels are left out.
 
 `speed.mjs` measures the time from the last byte of the bundle's core files to
 the first picture, five times, and the frames while the map is scrolled and

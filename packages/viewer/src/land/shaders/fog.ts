@@ -138,14 +138,25 @@ void main() {
   }
   float fog = 1.0 - through;
 
-  // Haze is thin mist low on the ground. Like fog it covers the field's own share, in soft banks.
-  // It is blue and flat, and the furrows show through it.
-  float misty = mix(near.g * 0.85, own.g, field) * come;
-  float bank = smoothstep(0.06, 0.94, mix(cloud(low * vec2(0.80, 1.60) + 0.4, 0.1), cloud(low * vec2(2.4, 3.4) + 0.7, 0.3), 0.35));
-  bank = smoothstep(-0.16 - 0.24 * uThrough, 0.16 + 0.24 * uThrough, bank - 1.0 + misty) * smoothstep(0.0, 0.08, misty);
-  float haze = bank * (0.66 + 0.10 * rag.x) * (1.0 - 0.80 * lamp) * (1.0 - 0.60 * uThrough);
+  // Haze is thin mist low on the ground. Unlike fog it ignores borders: its banks lie over several
+  // fields and the hedges between them, denser where more lines are hazy. Only a field without any
+  // hazy line holds them back, so that little more than their edge drifts in.
+  vec4 about = textureLod(uCover, vUv + uneven * 14.0, log2(13.0 * small() * uCoverDpr));
+  float misty = mix(about.g / max(about.a, 0.25), near.g, 0.35) * smoothstep(0.05, 0.40, about.a);
+  misty = mix(misty, own.g, 0.30 * field) * mix(1.0, smoothstep(0.0, 0.10, own.g) * 0.88 + 0.12, field) * come;
+  float bank = mix(cloud(low * vec2(0.75, 1.25) + 0.4, 0.1), cloud(low * vec2(2.1, 3.6) + 0.7, 0.3), 0.30);
+  // A larger share gives wider banks, not only denser ones. So a little haze is still a wisp that
+  // catches the eye, and not an even grey.
+  bank = smoothstep(0.18, 0.82, bank);
+  float edge = 1.0 - 0.95 * misty;
+  float haze = smoothstep(edge - 0.30, edge + 0.30, bank) * smoothstep(0.0, 0.15, misty) * mix(0.36, 0.80, bank);
+  haze = max(haze, 0.36 * misty * misty);             // between two banks a hazy field is still a little pale
+  // In a hole in the clouds the mist rises at the edge, so that the hole looks like a thin spot.
+  haze = mix(haze, max(haze, 0.68), smoothstep(0.05, 0.50, near.r) * mix(about.g / max(about.a, 0.25) * inland, own.g, field) * come);
+  haze *= (1.0 - 0.80 * lamp) * (1.0 - 0.60 * uThrough);
   if (uMeasure > 0.5) { colour = vec4(fog, haze, own.r * field, field); return; }
-  light += through * haze * mix(vec3(0.520, 0.650, 0.760), vec3(0.780, 0.730, 0.760), side);
+  vec3 mist = mix(vec3(0.590, 0.720, 0.830), vec3(0.820, 0.790, 0.810), side);
+  light += through * haze * mix(mist, mix(cool, warm, 0.62), 0.8 * smoothstep(0.10, 0.75, near.r));
   through *= 1.0 - haze;
 
   float a = 1.0 - through, stay = mix(1.0, 0.80, uThrough) * (1.0 - 0.30 * uClose);
