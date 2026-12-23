@@ -78,7 +78,7 @@ function assertListsTheWaysOut(problem) {
   assert.match(problem, /darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64/);
   assert.match(
     problem,
-    /cargo install --locked --git https:\/\/github\.com\/ShreeBohara\/fogline kenmap\n/,
+    /cargo install --locked --git https:\/\/github\.com\/ShreeBohara\/kenmap kenmap\n/,
   );
   assert.match(problem, /Set KENMAP_BINARY to the path/);
 }

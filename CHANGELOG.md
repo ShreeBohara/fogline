@@ -6,7 +6,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Changed
 
-- The project is now called Kenmap. It was called Fogline until 2026-12-22, and since 2026-12-16 another tool with a similar aim has had that name on crates.io. The command, the packages, the `KENMAP_…` variables, the bundle and evidence format names and the local state and cache folders all take the new name. Nothing had been released, so the old names are not read. [ADR-0010](docs/adr/0010-rename-to-kenmap.md)
+- The project is now called Kenmap. It was called Fogline until 2026-12-22, and since 2026-12-16 another tool with a similar aim has had that name on crates.io. The command, the packages, the `KENMAP_…` variables, the bundle and evidence format names, the local state and cache folders and the GitHub repository all take the new name. Nothing had been released, so the old names are not read. [ADR-0010](docs/adr/0010-rename-to-kenmap.md)
 
 ### Security
 

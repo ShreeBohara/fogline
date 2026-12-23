@@ -45,7 +45,7 @@ function practiceSection(repos) {
     </li>`,
       )
       .join("")}</ul>
-    <p>First time? Build Kenmap, set up the pinned repositories, and run <code>kenmap drill-setup</code>. <a href="https://github.com/ShreeBohara/fogline/blob/main/bench/showcase/README.md#practice-in-your-browser">Local setup guide</a></p>
+    <p>First time? Build Kenmap, set up the pinned repositories, and run <code>kenmap drill-setup</code>. <a href="https://github.com/ShreeBohara/kenmap/blob/main/bench/showcase/README.md#practice-in-your-browser">Local setup guide</a></p>
   </details>`;
 }
 function indexPage(repos) {

@@ -12,12 +12,13 @@ The project is called **Kenmap**: "Kenmap" in text, `kenmap` in commands, packag
 
 There is no compatibility layer. The program reads no folder, variable or format under the old name, because nothing was released.
 
+The GitHub repository is renamed too, from `ShreeBohara/fogline` to `ShreeBohara/kenmap`. GitHub forwards the old address as long as nobody creates a new repository called `fogline` in the same account.
+
 The old name stays in:
 
 - dated results under `bench/results/` and `packages/viewer/spike/results/`, whose commands belong to the commit they were measured at;
 - the string `fogline-availability-v1`, which decides which functions the availability sample picks, so that the committed numbers can be repeated;
-- ADR-0001, this record and the changelog entry about the rename;
-- links to the GitHub repository, whose address is a separate decision.
+- ADR-0001, this record and the changelog entry about the rename.
 
 "Fog" as a picture of the map, as in living fog, describes how it looks and is not the name.
 
@@ -39,3 +40,4 @@ Checked on 2026-12-22:
 
 - Some people will read the name as "Ken's map".
 - The name is only safe once something is published under it.
+- Links to the old address in the dated results and ADR-0001 work only while GitHub forwards it, so no new repository called `fogline` may be created in that account.

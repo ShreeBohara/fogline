@@ -8,11 +8,11 @@
     "provenance",
     "cli"
   ],
-  "homepage": "https://github.com/ShreeBohara/fogline#readme",
-  "bugs": "https://github.com/ShreeBohara/fogline/issues",
+  "homepage": "https://github.com/ShreeBohara/kenmap#readme",
+  "bugs": "https://github.com/ShreeBohara/kenmap/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ShreeBohara/fogline.git"
+    "url": "git+https://github.com/ShreeBohara/kenmap.git"
   },
   "license": "MIT",
   "type": "commonjs",
