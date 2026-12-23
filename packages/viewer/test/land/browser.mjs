@@ -19,8 +19,11 @@ const shots = process.argv.slice(2).find((word) => !(word in engines));
 const sizes = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 
 const long = "a_module_with_a_name_that_is_much_longer_than_the_field_it_lies_on";
+// Every third name is too long for most fields, so that it has to be shortened.
+const lengthen = (file, i) =>
+  i % 3 ? file : { ...file, path: file.path.replace(/(file\d+)/, "$1-with-a-very-long-name") };
 const files = [
-  ...manyFiles(420),
+  ...manyFiles(420).map(lengthen),
   { path: `docs/${long}/${long}.md`, lines: 300, ground: [300] },
   { path: "data/everything.json", lines: 90000, ground: [0, 0, 90000] },
 ];
@@ -29,7 +32,8 @@ const all = files.reduce((sum, f) => sum + f.lines, 0);
 const fog = files.reduce((sum, f) => sum + (f.ground?.[2] ?? 0), 0);
 
 const words = (page) => page.locator("header [role=status]").innerText();
-const depth = (page) => page.locator("main.land").getAttribute("data-depth");
+/** React writes the depth into the page a moment after the map has come to rest. */
+const atDepth = (page, depth) => page.waitForSelector(`main.land[data-depth="${depth}"]`);
 const evaluate = (page, act, value) => page.evaluate(act, value);
 const hasScene = (page) =>
   evaluate(page, () => document.querySelector(".land-ground").style.visibility !== "hidden");
@@ -87,6 +91,7 @@ async function checkNames(page, where, atLeast = 1) {
     );
     assert(left > box[0] - 3 && right < box[2] + 3, `${where}: "${text}" is wider than its box`);
   });
+  return names;
 }
 
 /** Both sizes, from above to the bottom and back, with reduced motion so that nothing takes long. */
@@ -110,9 +115,16 @@ async function checkWayDown(browser, engine, size) {
   if (moving) {
     await page.locator(".land-ground").focus();
     let line = 0;
+    const seen = [];
+    let shortened = 0;
+    await evaluate(page, () => {
+      window.plusKeys = 0;
+      addEventListener("keydown", (e) => e.key === "+" && window.plusKeys++, true);
+    });
     for (let step = 1; step < 14; step++) {
       await page.keyboard.press("+");
-      await checkNames(page, `${where}, step ${step} down`, 0);
+      const names = await checkNames(page, `${where}, step ${step} down`, 0);
+      shortened += names.filter(({ text }) => text.endsWith("…")).length;
       const lens = await evaluate(page, () => {
         const { mover, layout } = window.__kenmapLand;
         const [x, y] = [innerWidth / 2, innerHeight / 2];
@@ -120,19 +132,34 @@ async function checkWayDown(browser, engine, size) {
         const field = layout.fields.find(
           (f) => lx >= f.x && lx <= f.x + f.w && ly >= f.y && ly <= f.y + f.h,
         );
-        return { ...mover.lens, line: field ? field.cw * 2.25 * mover.lens.scale : 0 };
+        return {
+          ...{ tilt: mover.lens.tilt, bend: mover.lens.bend },
+          line: field ? field.cw * 2.25 * mover.lens.scale : 0,
+          // What happened, in case the check fails.
+          ...{ z: mover.camera.z, middle: [lx, ly], field: field?.parcel.path ?? "none" },
+          ...{
+            keys: window.plusKeys,
+            hidden: document.hidden,
+            resting: window.__kenmapLand.isResting(),
+          },
+        };
       });
+      seen.push(lens);
       if (lens.line >= 7.9)
         assert(lens.tilt === 0 && lens.bend === 0, `${where}: tilted with lines of 8 px`);
       line = Math.max(line, lens.line);
     }
-    assert(line >= 7.9 && line < 9, `${where}: the way down ends with lines of ${line} px`);
-    assert.equal(await depth(page), "2");
+    assert(
+      line >= 7.9 && line < 9,
+      `${where}: the way down ends with lines of ${line} px. The steps:\n${seen.map((s) => JSON.stringify(s)).join("\n")}`,
+    );
+    if (size === "desktop") assert(shortened > 0, `${where}: no name was shortened`);
+    await atDepth(page, 2);
     assert.match(await page.locator("header nav").innerText(), /sample-repository/);
     if (shots) await page.screenshot({ path: join(shots, `land-${engine}-${size}-deep.png`) });
     await page.keyboard.press("0");
     await atRest(page);
-    assert.equal(await depth(page), "0");
+    await atDepth(page, 0);
   }
 
   const info = page.getByRole("button", { name: "How to read this map" });
@@ -293,6 +320,36 @@ async function checkLostContext(browser) {
   await page.close();
 }
 
+/** The card may also be away at the start. Once it is there, the map has to move like any other. */
+async function checkLateContext(browser) {
+  const before = () => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      const context = getContext.call(this, kind, ...more);
+      if (kind === "webgl2" && this.isConnected && !window.lender) {
+        window.lender = context.getExtension("WEBGL_lose_context");
+        window.lender.loseContext();
+      }
+      return context;
+    };
+  };
+  const page = await openLand(browser, mixed, { reducedMotion: "reduce", before });
+  await settled(page);
+  assert(!(await hasScene(page)), "the context was not lost at the start");
+  await evaluate(page, () => window.lender.restoreContext());
+  await page.waitForFunction(
+    () => document.querySelector(".land-ground").style.visibility !== "hidden",
+  );
+  await atRest(page);
+  const zoom = () => evaluate(page, () => window.__kenmapLand.mover.camera.z);
+  const above = await zoom();
+  await page.locator(".land-ground").focus();
+  await page.keyboard.press("+");
+  await atRest(page);
+  assert((await zoom()) > above, "the map does not move after the context came late");
+  await page.close();
+}
+
 /** How much of the names' canvas is painted: with a still picture nearly all of it. */
 const stillHasLand = (page) =>
   evaluate(page, () => {
@@ -421,6 +478,7 @@ for (const engine of asked.length ? asked : Object.keys(engines)) {
       await run("late fog", () => checkLateFog(browser));
       await run("coming to rest", () => checkRest(browser));
       await run("a lost context", () => checkLostContext(browser));
+      await run("a context that comes late", () => checkLateContext(browser));
       await run("one camera", () => checkSameCamera(browser));
       await run("other bundles", () => checkOtherBundles(browser));
       await run("without the switch", () => checkSwitch(browser));

@@ -44,7 +44,7 @@ export class Engine {
   private readonly noise: Uint8Array;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly end = new AbortController();
-  private readonly stopListening: () => void;
+  private stopListening: (() => void) | null = null;
   private readonly resizing: ResizeObserver;
   private readonly pace = new Pace();
   private request = 0;
@@ -73,16 +73,6 @@ export class Engine {
     this.place = placeFurrows(layout.fields, files.n);
     this.mover = new Mover(layout, stage, () => this.calm.matches);
     this.makeScene();
-    this.stopListening = this.scene
-      ? listen(ground, {
-          mover: this.mover,
-          wake: (pointer) => this.wake(pointer),
-          leave: () => {
-            this.lamp.want = 0;
-            this.wake();
-          },
-        })
-      : () => {};
 
     const { signal } = this.end;
     ground.addEventListener(
@@ -124,7 +114,7 @@ export class Engine {
   dispose() {
     cancelAnimationFrame(this.request);
     this.resizing.disconnect();
-    this.stopListening();
+    this.stopListening?.();
     this.end.abort();
   }
 
@@ -160,6 +150,16 @@ export class Engine {
       console.warn("Kenmap draws a still map because WebGL2 failed.", error);
       return;
     }
+    // Only a map that can be drawn anew can be moved. The graphics card may be away at the start
+    // and come later, so this is the moment to begin listening, not the constructor.
+    this.stopListening ??= listen(this.ground, {
+      mover: this.mover,
+      wake: (pointer) => this.wake(pointer),
+      leave: () => {
+        this.lamp.want = 0;
+        this.wake();
+      },
+    });
     this.fillScene();
     if (this.furrows) this.scene.setFurrows(this.furrows);
     if (this.cloud) this.scene.setCloud(this.cloud);

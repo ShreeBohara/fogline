@@ -19,10 +19,11 @@ export const bundleFolder = (folder) => (name) => readFile(join(folder, name));
 
 /**
  * `bundle` is what landBundle() returns, or bundleFolder(). `hold` can delay a file: it gets the
- * name and may return a promise. Errors of the page are collected in `page.problems`.
+ * name and may return a promise. `before` runs in the page before anything else. Errors of the page are collected in `page.problems`.
  */
-export async function openLand(browser, bundle, { hold, look = "land", ...context } = {}) {
+export async function openLand(browser, bundle, { hold, before, look = "land", ...context } = {}) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...context });
+  if (before) await page.addInitScript(before);
   page.problems = [];
   page.on("pageerror", (error) => page.problems.push(String(error)));
   page.on("console", (m) => m.type() === "error" && page.problems.push(m.text()));
