@@ -52,6 +52,9 @@ describe("names", () => {
     // The word "test" alone would say too little.
     expect(shorten("test_multitablemodels.py", to(12))).toBe("test_multit…");
     expect(shorten("anything-at-all.ts", to(5))).toBe(null);
+    // Never through the middle of an emoji or between a letter and its accent.
+    expect(shorten("🚀".repeat(9), to(15))).toBe(`${"🚀".repeat(7)}…`);
+    expect(shorten("e\u0301".repeat(9), to(14))).toBe(`${"e\u0301".repeat(6)}…`);
   });
   it("leave the fields next to a shortened name without one, but not a whole name", () => {
     const long = (key: string, x: number, weight: number) =>

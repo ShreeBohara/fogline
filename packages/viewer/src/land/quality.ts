@@ -1,7 +1,9 @@
 /**
  * Four levels of drawing quality, best first. They differ in the sharpness of land and fog and in
- * the steps through the fog. What the map shows stays the same, and names are always sharp. The
- * last level is for computers without a graphics card.
+ * the steps through the fog. Names are always sharp. Fields under 14 pixels can catch fog from their
+ * neighbours, and more of it at a lower level: there the fog is coarser than they are. In larger
+ * fields the fog can be a little further off its share at the two lowest levels. The last level is
+ * for computers without a graphics card.
  */
 export interface Quality {
   /** The most device pixels per CSS pixel. */

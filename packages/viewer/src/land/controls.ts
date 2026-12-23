@@ -62,6 +62,8 @@ export function listen(canvas: HTMLCanvasElement, hands: Hands): () => void {
     "pointermove",
     (e) => {
       const [x, y] = at(e);
+      // If the button went up where the page could not see it, the land would stick to the pointer.
+      if (e.buttons === 0) release(e);
       const before = fingers.get(e.pointerId);
       if (before) {
         travelled += Math.hypot(x - before[0], y - before[1]);

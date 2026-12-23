@@ -197,6 +197,9 @@ export function boxOf(name: Name, gap = 0): Box {
 /** Fewer letters than this say too little about a file. */
 const FEWEST = 6;
 
+/** Finds what people see as one letter. An emoji or an accent may be several characters to a computer. */
+const segmenter = new Intl.Segmenter();
+
 /**
  * Cuts the end off a name until it fits, and puts "…" there. It ends with a whole word if that
  * costs at most a third of the letters: "method-call…" instead of "method-call-ow…". More would leave
@@ -204,12 +207,15 @@ const FEWEST = 6;
  */
 export function shorten(text: string, fits: (text: string) => boolean): string | null {
   if (fits(text)) return text;
-  let end = text.length - 1;
-  while (end >= FEWEST && !fits(`${text.slice(0, end)}…`)) end--;
+  const letters = Array.from(segmenter.segment(text), ({ segment }) => segment);
+  const first = (count: number) => `${letters.slice(0, count).join("")}…`;
+  let end = letters.length - 1;
+  while (end >= FEWEST && !fits(first(end))) end--;
   if (end < FEWEST) return null;
   for (let word = end; word >= Math.max(FEWEST, (end * 2) / 3); word--)
-    if (/[a-z0-9][^a-z0-9]/i.test(text.slice(word - 1, word + 1))) return `${text.slice(0, word)}…`;
-  return `${text.slice(0, end)}…`;
+    if (/[a-z0-9]/i.test(letters[word - 1] ?? "") && /^[^a-z0-9]/i.test(letters[word] ?? ""))
+      return first(word);
+  return first(end);
 }
 
 /**
@@ -223,7 +229,10 @@ const YOUNG = 0.4;
 /** This close to the edge of the window a name on the map doesn't grow: it is about to leave. */
 const LEAVING = 80;
 
-/** The text for a wish: all of it, or cut to the room it has. A name on the map keeps its text. */
+/**
+ * The text for a wish: all of it, or cut to the room it has. A name on the map keeps its text. If
+ * nothing may be cut now, a name that has no room for its text gets none.
+ */
 function textFor(
   wish: Wish,
   old: Name | undefined,

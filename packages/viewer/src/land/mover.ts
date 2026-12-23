@@ -96,7 +96,8 @@ export class Mover {
   move(seconds: number) {
     const { flight, zoom } = this;
     if (flight) {
-      flight.t = Math.min(1, flight.t + (seconds * 1000) / flight.ms);
+      // Reduced motion may be switched on during a flight. Then it ends at once.
+      flight.t = this.calm() ? 1 : Math.min(1, flight.t + (seconds * 1000) / flight.ms);
       const { t } = flight;
       const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
       this.setCamera(t >= 1 ? { ...flight.end } : flight.path.at(eased));
@@ -173,7 +174,7 @@ export class Mover {
   }
 
   fly(to: Camera) {
-    this.zoom = null;
+    this.stop();
     const end = { ...to, z: Math.max(to.z, this.stage.home.z) };
     if (this.calm()) {
       this.setCamera(end);

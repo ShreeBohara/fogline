@@ -148,6 +148,7 @@
 }
 .kenmap .land h1 {
   width: fit-content;
+  max-width: 100%;
   font: 500 42px / 1.04 var(--serif);
   letter-spacing: -0.018em;
   overflow-wrap: anywhere;

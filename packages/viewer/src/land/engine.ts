@@ -64,6 +64,8 @@ export class Engine {
   };
   private outlook = "";
   private lost = false;
+  /** Pixels of the screen per CSS pixel when the canvases got their size. */
+  private sharpness = 0;
 
   constructor(
     private readonly ground: HTMLCanvasElement,
@@ -111,6 +113,8 @@ export class Engine {
     });
     this.resizing = new ResizeObserver(() => this.resize());
     this.resizing.observe(ground);
+    // Browsers also send this when the window moves to a screen with other pixels.
+    window.addEventListener("resize", () => this.wake(), { signal });
     this.resize();
   }
 
@@ -215,6 +219,7 @@ export class Engine {
     this.ground.dataset.quality = String(this.pace.level);
   }
   private resize() {
+    this.sharpness = devicePixelRatio;
     const { w, h } = this.mover.stage;
     if (this.ground.clientWidth !== w || this.ground.clientHeight !== h) {
       const { layout, stage } = this.survey();
@@ -242,6 +247,8 @@ export class Engine {
 
   /** Something happened, so the map draws until it has come to rest again. */
   wake(pointer?: { x: number; y: number; touch: boolean }) {
+    // On a sharper screen the window keeps its size, but the canvases need more pixels.
+    if (devicePixelRatio !== this.sharpness) this.resize();
     this.touched = performance.now();
     if (pointer) {
       const { x, y } = pointer;
@@ -273,7 +280,7 @@ export class Engine {
     const busy = this.step(seconds);
     this.paint(seconds);
     // Only frames in a row say how fast this computer draws.
-    if (busy && this.known > 0 && this.scene?.canFog() && ms > 0 && this.pace.add(ms))
+    if (busy && this.known > 0 && this.scene?.canFog() && ms > 0 && this.pace.add(ms)) {
       this.fitScene();
       // The new size has emptied the canvas. Without a second picture this frame would be black.
       this.paint(0);
