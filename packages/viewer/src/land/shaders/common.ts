@@ -79,6 +79,9 @@ void main() {
   vec4 gap = max(aRoom, 0.0) * uScale;
   vec4 most = clamp(aRoom * uHome * 4.5, 5.0 * uDpr, 70.0 * uDpr);
   vec4 grow = (gap - most * (1.0 - exp(-gap / most))) / uScale;
+  // At the shore the gaps of all folders add up. A file (it has lines) doesn't take all of that, or
+  // its ground would say it is much longer than it is. The rest stays woodland.
+  if (aLines.y > 0.0) grow = min(grow, 0.15 * min(aRect.z, aRect.w));
   vec4 rect = vec4(aRect.xy - grow.xy, aRect.zw + grow.xy + grow.zw);
   float apron = aLook.z < 0.5 ? uApron / uScale : 0.0;
   vAt = aCell * (rect.zw + 2.0 * apron) - apron;

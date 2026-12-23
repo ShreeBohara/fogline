@@ -625,6 +625,67 @@ async function checkSameCamera(browser) {
   await page.close();
 }
 
+/**
+ * The ground of a file says how long the file is. At the shore of an island there is much room
+ * around a field, and on the way down the field must not fill it.
+ */
+async function checkGroundEnds(browser) {
+  const page = await openLand(browser, mixed, { reducedMotion: "reduce" });
+  await settled(page);
+  const checked = [];
+  for (let n = 0; n < 6; n++) {
+    for (const pixels of [40, 80, 160]) {
+      // The files with the most room around them, compared with their own size.
+      await evaluate(
+        page,
+        ([n, pixels]) => {
+          const { layout, mover, wake } = window.__kenmapLand;
+          const spare = (f) => Math.max(...f.room) / Math.min(f.w, f.h);
+          const f = [...layout.fields].sort((a, b) => spare(b) - spare(a))[n];
+          const z = Math.log2(pixels / Math.min(f.w, f.h));
+          mover.fly({ ...mover.camera, x: f.x + f.w / 2, y: f.y + f.h / 2, z });
+          wake.call(window.__kenmapLand);
+          window.__field = f;
+        },
+        [n, pixels],
+      );
+      await atRest(page);
+      checked.push(
+        await evaluate(page, () => {
+          const { w, h, pixels, toScreen, stage } = window.__kenmapLand.measure();
+          const f = window.__field;
+          const [left, top, right, bottom] = f.room;
+          const [wide, high] = [f.w + left + right, f.h + top + bottom];
+          // Up to the end of its room there is no other field, so all ground in there is its own.
+          const steps = 120;
+          let ground = 0;
+          let own = 0;
+          for (let i = 0; i < steps * steps; i++) {
+            const across = ((i % steps) + 0.5) / steps;
+            const down = (Math.floor(i / steps) + 0.5) / steps;
+            const [a, b] = [across * wide - left, down * high - top];
+            const [x, y] = toScreen(f.x + a, f.y + b);
+            if (x < 0 || y < 0 || x >= stage.w || y >= stage.h) continue;
+            if (a > 0 && b > 0 && a < f.w && b < f.h) own++;
+            const row = h - 1 - Math.floor((y / stage.h) * h);
+            if (pixels[4 * (row * w + Math.floor((x / stage.w) * w)) + 3] > 127) ground++;
+          }
+          const room = (wide * high) / (f.w * f.h);
+          return { path: f.parcel.path, times: ground / own, room };
+        }),
+      );
+    }
+  }
+  const text = checked.map((c) => `${c.path} ${c.times.toFixed(1)} of ${c.room.toFixed(1)}`);
+  assert(checked.filter((c) => c.room > 2).length > 5, `not enough room to tell: ${text}`);
+  // All of the field itself is there, and a rim of at most 15% of its shorter side.
+  assert(
+    checked.every((c) => c.times > 0.9 && c.times < 1.8),
+    `ground per own area: ${text}`,
+  );
+  await page.close();
+}
+
 /** Bundles with less in them still say the truth. */
 async function checkOtherBundles(browser) {
   const small = manyFiles(60);
@@ -689,6 +750,7 @@ for (const engine of asked.length ? asked : Object.keys(engines)) {
       await run("a lost context", () => checkLostContext(browser));
       await run("a context that comes late", () => checkLateContext(browser));
       await run("one camera", () => checkSameCamera(browser));
+      await run("where the ground ends", () => checkGroundEnds(browser));
       await run("other bundles", () => checkOtherBundles(browser));
       await run("without the switch", () => checkSwitch(browser));
     }
