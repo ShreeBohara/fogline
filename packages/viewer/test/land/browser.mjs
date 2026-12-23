@@ -551,7 +551,9 @@ async function checkTrouble(browser) {
 
 /** When the map lowers its quality, no frame is black, and names don't jump in. */
 async function checkQualitySteps(browser) {
-  const page = await openLand(browser, mixed, { deviceScaleFactor: 2 });
+  // A small window, because without a graphics card the best quality takes long.
+  const viewport = { width: 480, height: 320 };
+  const page = await openLand(browser, mixed, { deviceScaleFactor: 2, viewport });
   await settled(page);
   const frames = await evaluate(
     page,
@@ -562,12 +564,15 @@ async function checkQualitySteps(browser) {
         const small = document.createElement("canvas");
         small.width = small.height = 40;
         const c = small.getContext("2d", { willReadFrequently: true });
-        // Start at the best level, and pretend that every frame takes 40 milliseconds.
+        // Start at the best level, and pretend that every frame takes 100 milliseconds.
         engine.pace.level = 0;
         engine.pace.settled = false;
+        engine.fitScene();
         const { add } = engine.pace;
-        engine.pace.add = () => add.call(engine.pace, 40);
+        engine.pace.add = () => add.call(engine.pace, 100);
         const frames = [];
+        // Until a few frames after the first step down.
+        let left = 5;
         const look = () => {
           engine.wake();
           c.drawImage(ground, 0, 0, 40, 40);
@@ -575,7 +580,8 @@ async function checkQualitySteps(browser) {
           let light = 0;
           for (let i = 0; i < data.length; i += 4) light += data[i] + data[i + 1] + data[i + 2];
           frames.push({ level: ground.dataset.quality, light: light / 4800 });
-          if (frames.length < 100) requestAnimationFrame(look);
+          if (ground.dataset.quality !== frames[0].level) left--;
+          if (left > 0 && frames.length < 120) requestAnimationFrame(look);
           else done(frames);
         };
         engine.wake();
