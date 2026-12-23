@@ -22,6 +22,8 @@ export interface Circumstances {
   reading: boolean;
   /** The facts should have come and did not. */
   failed: boolean;
+  /** They did not come because Kenmap no longer runs. */
+  stopped?: boolean;
   /** The map was made with `--history none`. */
   withoutHistory: boolean;
 }
@@ -33,6 +35,8 @@ export function sentence(facts: GroundFacts, when: Circumstances): Sentence {
   if (all === 0) return plain("There is no text in this repository to draw.");
   if (when.reading)
     return plain("Still reading the history. The fog rolls in as soon as it is known.");
+  if (when.stopped)
+    return plain("Kenmap stopped before the history was read. Start it again to see the fog.");
   if (when.failed) return plain("The history could not be read, so this map shows no fog.");
   if (when.withoutHistory)
     return plain(

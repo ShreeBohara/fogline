@@ -5,9 +5,17 @@ import { percent } from "./words";
 export function Legend({ facts, reading }: { facts: GroundFacts; reading: boolean }) {
   const { source, total } = facts;
   const all = total[0] + total[1] + total[2];
+  // If nobody knows where the lines came from, the ground is bare. Its green must not say "clear".
+  const bare = {
+    look: "clear",
+    name: "Bare ground",
+    share: "",
+    text: "Where these lines came from is not known",
+    short: "not known",
+  };
   const share = (lines: number) =>
     reading || source === "none" || all === 0 ? "" : percent(lines, all);
-  const kinds = [
+  const usual = [
     // Without dates nobody can say which lines are older than Copilot, so none is called clear.
     source === "counts"
       ? null
@@ -43,6 +51,7 @@ export function Legend({ facts, reading }: { facts: GroundFacts; reading: boolea
       short: "you passed",
     },
   ].filter((kind) => kind !== null);
+  const kinds = source === "none" && !reading ? [bare] : usual;
   return (
     <ul aria-label="What the ground shows">
       {kinds.map((kind) => (

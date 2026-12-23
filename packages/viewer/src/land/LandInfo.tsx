@@ -7,11 +7,14 @@ import type { Parcel } from "./parcels";
 export function LandInfo({
   manifest,
   facts,
+  bare,
   capped,
   onClose,
 }: {
   manifest: Manifest;
   facts: GroundFacts;
+  /** Nobody knows where the lines came from, so the ground shows nothing. */
+  bare: boolean;
   /** Files that are drawn smaller than their length. */
   capped: Parcel[];
   onClose: () => void;
@@ -37,6 +40,12 @@ export function LandInfo({
           Every island is a folder, every field is a file, and every furrow is a line of code. A
           longer file is a larger field.
         </p>
+        {bare && (
+          <p>
+            <b>On this map the ground is bare</b>, because the facts about its lines are missing.
+            With them it would look like this.
+          </p>
+        )}
         <p>
           The ground follows the commit that last changed a line, because that is what git knows. It
           doesn’t say who wrote the line.

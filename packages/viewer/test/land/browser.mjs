@@ -868,6 +868,14 @@ async function checkOtherBundles(browser) {
     assert.deepEqual(page.problems, []);
     await page.close();
   }
+  // The program behind the page has stopped. Then the green ground must not count as clear.
+  const cut = /land\.json|surviving\.json/;
+  const alone = await openLand(browser, landBundle(small), { reducedMotion: "reduce", cut });
+  await waitForSentence(alone, /^Kenmap stopped before the history was read\. Start it again/);
+  const legend = await alone.getByRole("list", { name: "What the ground shows" }).innerText();
+  assert.match(legend, /Bare ground/);
+  assert.doesNotMatch(legend, /Copilot/);
+  await alone.close();
   // A land.json that can't be right is refused. The counts per file take its place, and the words
   // say what is missing.
   const damage = (change) => {

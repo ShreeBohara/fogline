@@ -12,6 +12,8 @@ export interface GroundState {
   reading: boolean;
   /** They should have come and did not. */
   failed: boolean;
+  /** They did not come because the program that draws this page no longer answers. */
+  stopped?: boolean;
 }
 
 /**
@@ -48,7 +50,11 @@ export function useGroundFacts({ files, manifest }: Bundle, bundleUrl: URL): Gro
       return { ...state, facts: { ...state.facts, datesLost: true } };
     };
     (byLine ? lines().catch(countsInstead) : counts())
-      .catch((): GroundState => ({ facts: known, land: null, reading: false, failed: true }))
+      .catch((error: unknown): GroundState => {
+        // fetch() throws a TypeError if nobody answers. An answer that is wrong gives other errors.
+        const stopped = byFile && error instanceof TypeError;
+        return { facts: known, land: null, reading: false, failed: true, stopped };
+      })
       .then((next) => {
         if (!signal.aborted) setState(next);
       });

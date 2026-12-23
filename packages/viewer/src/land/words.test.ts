@@ -68,6 +68,8 @@ describe("the sentence at the top", () => {
     const facts = of([0, 10, 0]);
     expect(say(facts, { ...usual, reading: true })).toMatch(/^Still reading the history/);
     expect(say(facts, { ...usual, failed: true })).toMatch(/could not be read/);
+    const stopped = { ...usual, failed: true, stopped: true };
+    expect(say(facts, stopped)).toMatch(/^Kenmap stopped .* Start it again/);
     expect(say(facts, { ...usual, withoutHistory: true })).toMatch(/without the history/);
     expect(say(factsFromCounts(filesOf([{ path: "a", lines: 1 }])))).toMatch(/doesn’t hold/);
     expect(say(factsFromCounts(filesOf([])))).toMatch(/no text/);

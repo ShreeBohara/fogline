@@ -18,7 +18,7 @@ export function Land({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   const [outlook, setOutlook] = useState<Outlook>({ path: [], depth: 0, still: false });
   const [info, setInfo] = useState(false);
   const [broken, setBroken] = useState<{ error: unknown } | null>(null);
-  const { facts, land, reading, failed } = useGroundFacts(data, bundleUrl);
+  const { facts, land, reading, failed, stopped } = useGroundFacts(data, bundleUrl);
   // An error between two frames is out of React's sight. Thrown again here, it ends in Trouble.tsx.
   if (broken) throw broken.error;
 
@@ -41,8 +41,8 @@ export function Land({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
 
   const withoutHistory = manifest.options.history === "none";
   const words = useMemo(
-    () => sentence(facts, { reading, failed, withoutHistory }),
-    [facts, reading, failed, withoutHistory],
+    () => sentence(facts, { reading, failed, stopped, withoutHistory }),
+    [facts, reading, failed, stopped, withoutHistory],
   );
   const { path, depth, still } = outlook;
   const go = (act: (e: Engine) => void) => {
@@ -132,6 +132,7 @@ export function Land({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         <LandInfo
           manifest={manifest}
           facts={facts}
+          bare={!reading && facts.source === "none"}
           capped={engine.current?.capped() ?? []}
           onClose={() => setInfo(false)}
         />
