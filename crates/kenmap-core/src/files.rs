@@ -1,18 +1,24 @@
 //! The files at HEAD: their paths, sizes and line counts (spec sections 5.2
 //! and 5.3).
 //!
-//! Two git commands answer everything, and no file is read here.
+//! Two git commands answer everything but one question.
 //! `ls-tree` lists every entry of the commit's tree with its size.
 //! `diff --numstat` against the empty tree shows every file as added, so its
 //! count of added lines is that file's line count, and a `-` marks the files
 //! git treats as binary.
+//!
+//! The question left is whether a file says in its first lines that a tool
+//! wrote it (`generated.rs`). Only the file itself can tell, so a third
+//! command prints the content of every text file.
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::process::Output;
 
+use crate::blobs;
 use crate::classify::{self, Flags};
+use crate::generated;
 use crate::git::{self, Version};
 use crate::repo::{Reach, Repository};
 
@@ -238,6 +244,20 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
     // git already lists paths in byte order. Sorting again costs little and
     // keeps the order right after a path had to be converted.
     files.entries.sort_by(|a, b| a.path.cmp(&b.path));
+
+    // A file that has a label already is left out of the default map, and
+    // reading it could take long: some generated parsers have 30 MB.
+    let unlabelled = |file: &FileEntry| file.lines > 0 && file.flags == Flags::default();
+    let mut says_generated = Vec::new();
+    blobs::read_each(repo, &files.entries, unlabelled, |index, content| {
+        let markdown = files.entries[index].language == Some("Markdown");
+        if generated::says_so(content, markdown) {
+            says_generated.push(index);
+        }
+    })?;
+    for index in says_generated {
+        files.entries[index].flags.insert(Flags::GENERATED);
+    }
     Ok(files)
 }
 
