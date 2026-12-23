@@ -1,4 +1,4 @@
-import { type Box, boxOf, type Measure, type Name } from "./names";
+import { boxOf, type Measure, type Name, touches } from "./names";
 
 interface Shown extends Name {
   alpha: number;
@@ -47,12 +47,12 @@ export class NamePainter {
   };
 
   /**
-   * Paints one picture. `names` are the ones to show and `at` finds the present place of a wish,
-   * for a name that is on its way out. Returns whether anything is still fading.
+   * Paints one picture. `names` are the ones to show and `at` finds the present place of a name
+   * that is on its way out. Returns whether anything is still fading.
    */
   paint(
     names: readonly Name[],
-    at: (wish: string) => { x: number; y: number } | undefined,
+    at: (name: Name) => { x: number; y: number } | undefined,
     seconds: number,
     light: number,
     moving: boolean,
@@ -60,32 +60,28 @@ export class NamePainter {
     const { context: c, dpr } = this;
     const keep = new Set(names.map((n) => n.key));
     const step = Number.isFinite(seconds) ? 1 - Math.exp(-seconds * 9) : 1;
-    let fading = false;
-    const boxes: Box[] = [];
-    for (const name of names) {
-      const old = this.shown.get(name.key);
-      const alpha = (old?.alpha ?? 0) + (1 - (old?.alpha ?? 0)) * step;
-      const next = { ...name, alpha: alpha > 0.985 ? 1 : alpha };
-      fading ||= next.alpha < 1;
-      this.shown.set(name.key, next);
-      boxes.push(boxOf(next, 4));
-    }
+    const leaving: Shown[] = [];
     for (const [key, name] of this.shown) {
       if (keep.has(key)) continue;
       name.alpha *= 1 - step;
-      const place = at(name.wish);
       // Only the place. The wish may have another text by now, and that needs a wider picture.
+      const place = at(name);
       if (place) Object.assign(name, { x: place.x, y: place.y + name.aside });
-      // An old name makes way at once if a new one needs its place, so that two never overlap.
+      if (name.alpha < 0.03) this.shown.delete(key);
+      else leaving.push(name);
+    }
+    let fading = leaving.length > 0;
+    for (const name of names) {
+      const before = this.shown.get(name.key)?.alpha ?? 0;
+      // A new name waits until the old one in its place is gone, so that two never overlap. Only a
+      // new text of the same name fades in while the old one fades out.
       const box = boxOf(name, 4);
-      const inTheWay = boxes.some(
-        (b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1],
-      );
-      if (name.alpha < 0.03 || !place || inTheWay) this.shown.delete(key);
-      else {
-        boxes.push(box);
-        fading = true;
-      }
+      const wait =
+        before === 0 && leaving.some((l) => l.wish !== name.wish && touches(box, boxOf(l, 4)));
+      const alpha = wait ? 0 : before + (1 - before) * step;
+      const next = { ...name, alpha: alpha > 0.985 ? 1 : alpha };
+      fading ||= next.alpha < 1;
+      this.shown.set(name.key, next);
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);

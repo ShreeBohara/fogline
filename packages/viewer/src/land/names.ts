@@ -17,6 +17,8 @@ export interface Wish {
   /** How wide it may be. */
   room: number;
   folder: boolean;
+  /** Where its middle is on the land. A group of islands has none: its line depends on the window. */
+  land?: [x: number, y: number];
   /** Other places for it, if its first one is taken: how far up or down, in pixels. */
   others?: number[];
   /** For a group of islands: how long the line is that spans them, in pixels. */
@@ -29,8 +31,15 @@ export interface Wish {
 }
 export interface Name extends Wish {
   w: number;
-  /** The key of the wish it came from. Its own key differs if it had to move aside. */
+  /**
+   * The key of the wish it came from. Its own key also says its text and which of its places it has:
+   * when one of them changes, the old name fades out and a new one fades in.
+   */
   wish: string;
+  /** Which of its places it has. 0 is the first one. */
+  place: number;
+  /** For how many seconds it has been on the map. */
+  age: number;
   /** How far up or down it moved to make room for another name, in pixels. */
   aside: number;
 }
@@ -51,6 +60,8 @@ export interface Pointer {
   y: number;
   /** Whether it is on the map at all. */
   here: boolean;
+  /** Whether the map moves. Then only the file right under the pointer gets a name, not those near it. */
+  moving: boolean;
 }
 
 /** All names that could be shown from here, before anybody asks whether there is room. */
@@ -61,10 +72,14 @@ export function wishes(
   toScreen: ToScreen,
   pointer: Pointer,
   measure: Measure,
+  isShown: (key: string) => boolean = () => false,
 ): Wish[] {
   const list: Wish[] = [];
   const { w: W, h: H } = stage;
   const high = lens.t < 0.16;
+  // A name that is on the map already may stay in a little less space than it needs to appear.
+  // Without that it would come and go while the space is just about enough.
+  const least = (key: string, pixels: number) => pixels * (isShown(key) ? 0.88 : 1);
   const far = (x: number, y: number, w: number, h: number) =>
     x < -w || x > W + w || y < -h || y > H + h;
 
@@ -92,24 +107,27 @@ export function wishes(
     const [x, y, k] = toScreen(f.x + f.w / 2, f.y + f.h / 2);
     const w = f.w * lens.scale * k;
     const h = f.h * lens.scale * k;
-    if (w < (island ? 56 : 96) || h < (island ? 22 : 52) || far(x, y, w, h)) return;
+    const key = `d${f.parcel.path}`;
+    const [wide, tall] = island ? [56, 22] : [96, 52];
+    if (w < least(key, wide) || h < least(key, tall) || far(x, y, w, h)) return;
     // A folder that fills the window is named by the path at the top.
     if (Math.max(w / W, h / H) > 1) return;
     const large = Math.sqrt(w * h);
-    const [least, most] = island ? [14.5, 44] : [14, 27];
-    let size = clamp(large * (island ? 0.088 : 0.06), least, most);
+    const [small, big] = island ? [14.5, 44] : [14, 27];
+    let size = clamp(large * (island ? 0.088 : 0.06), small, big);
     const fontAt = (px: number) =>
       `${island ? "450" : px < 20 ? "italic 460" : "italic 400"} ${Math.round(px * 2) / 2}px ${SERIF}`;
     // A long name on a small island gets smaller letters.
     const over = measure(fontAt(size), f.parcel.name) / (w * 0.96);
     if (over > 1) size = Math.max(12.5, size / over);
     list.push({
-      key: `d${f.parcel.path}`,
+      key,
       text: f.parcel.name,
+      land: [f.x + f.w / 2, f.y + f.h / 2],
       ...{ x, y, size, font: fontAt(size), room: w * 1.02, folder: true },
       weight: large * (island ? 3 : 1.3),
       // An island gives way to the name of its neighbour, instead of losing its own.
-      ...(island && high && { others: [-0.25 * h, 0.25 * h] }),
+      ...(island && (high || isShown(key)) && { others: [-0.25 * h, 0.25 * h] }),
     });
   };
   for (const g of groups) groupWish(g);
@@ -132,13 +150,17 @@ export function wishes(
     // how bright its lamp still is: the lamp goes out by itself, and names must not change by themselves.
     const away = Math.hypot(x - pointer.x, y - pointer.y);
     const near = pointer.here ? 1 - smooth(70, 150, away) : 0;
-    if (near < 0.5 && (high || w < 84 || h < 34)) continue;
+    const key = `f${f.parcel.path}`;
+    const under = Math.abs(x - pointer.x) < w / 2 && Math.abs(y - pointer.y) < h / 2;
+    const atPointer = isShown(key) ? near > 0 : near >= 0.5 && (under || !pointer.moving);
+    if (!atPointer && (high || w < least(key, 84) || h < least(key, 34))) continue;
     const size = clamp(Math.sqrt(w * h) * 0.06, 12, 17);
     list.push({
-      key: `f${f.parcel.path}`,
+      key,
       text: f.parcel.name,
+      land: [f.x + f.w / 2, f.y + f.h / 2],
       ...{ x, y, size, font: `500 ${Math.round(size * 2) / 2}px ${SANS}`, folder: false },
-      room: near >= 0.5 ? 400 : w * 0.96,
+      room: atPointer ? 400 : w * 0.96,
       apart: [w * 1.2, h * 1.2],
       weight: Math.sqrt(w * h) * 0.8 + near * 60,
     });
@@ -146,7 +168,7 @@ export function wishes(
   return list;
 }
 
-const touches = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+export const touches = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
 export function boxOf(name: Name, gap = 0): Box {
   // Letters reach a little further than their size says: accents above, tails below.
@@ -179,35 +201,73 @@ export function shorten(text: string, fits: (text: string) => boolean): string |
 }
 
 /**
- * Lets the names choose their places: first the whole ones, then the shortened ones, each time the
- * largest first. A name that would touch another name, a word of the page (`taken`) or the edge of
- * the window stays away.
+ * A name on the map only makes way for one that is this many times as heavy. A folder weighs 1.6
+ * times as much as a file of its size, so it doesn't drive the file away.
+ */
+const CLEARLY = 2;
+/** For so many seconds a name that has just appeared makes way for nobody and keeps its text. */
+const YOUNG = 0.4;
+
+/** This close to the edge of the window a name on the map doesn't grow: it is about to leave. */
+const LEAVING = 80;
+
+/** The text for a wish: all of it, or cut to the room it has. A name on the map keeps its text. */
+function textFor(
+  wish: Wish,
+  old: Name | undefined,
+  measure: Measure,
+  [W, H]: [number, number],
+): string | null {
+  // A text that is there may reach a little over its room, or it would change back and forth.
+  const fits = (text: string) =>
+    measure(wish.font, text) <= wish.room * (text === old?.text ? 1.06 : 1);
+  const aside = Math.abs(wish.x - W / 2) + measure(wish.font, wish.text) / 2;
+  const leaves = aside > W / 2 - LEAVING || Math.abs(wish.y - H / 2) > H / 2 - LEAVING;
+  if (old && (old.age < YOUNG || leaves) && fits(old.text)) return old.text;
+  if (fits(wish.text)) return wish.text;
+  if (!wish.apart) return null;
+  return old && fits(old.text) ? old.text : shorten(wish.text, fits);
+}
+
+/**
+ * Lets the names choose their places, each time the largest first: first the whole ones and those
+ * that are on the map already (`held`), then new shortened ones. A name that would touch another
+ * name, a word of the page (`taken`) or the edge of the window stays away.
  */
 export function choose(
   list: Wish[],
   taken: readonly Box[],
   [W, H]: [number, number],
   measure: Measure,
+  held: ReadonlyMap<string, Name> = new Map(),
 ): Name[] {
   const boxes = [...taken];
   const chosen: Name[] = [];
-  const sorted = list.sort((a, b) => b.weight - a.weight || (a.key < b.key ? -1 : 1));
-  const fits = (wish: Wish) => measure(wish.font, wish.text) <= wish.room;
-  const whole = sorted.filter(fits);
-  const tooLong = sorted.filter((wish) => wish.apart && !fits(wish));
-  for (const wish of [...whole, ...tooLong]) {
-    const text = shorten(wish.text, (part) => measure(wish.font, part) <= wish.room);
-    if (!text) continue;
-    const width = measure(wish.font, text);
-    const [besides, above] = (text !== wish.text && wish.apart) || [0, 0];
-    for (const [i, aside] of [0, ...(wish.others ?? [])].entries()) {
-      // In another place it is another name, so it fades over instead of jumping.
-      const key = i ? `${wish.key} ${i}` : wish.key;
-      const place = { y: wish.y + aside, aside, wish: wish.key };
-      const name: Name = { ...wish, ...place, key, text, w: width };
-      const box = boxOf(name, 12);
-      if (box[0] < 4 || box[1] < 4 || box[2] > W - 4 || box[3] > H - 4) continue;
+  const all = list.flatMap((wish) => {
+    const old = held.get(wish.key);
+    const text = textFor(wish, old, measure, [W, H]);
+    if (!text) return [];
+    const late = !old && text !== wish.text;
+    const lead = !old ? 1 : old.age < YOUNG ? 1000 : CLEARLY;
+    return [{ wish, old, text, late, weight: wish.weight * lead }];
+  });
+  all.sort(
+    (a, b) =>
+      Number(a.late) - Number(b.late) || b.weight - a.weight || (a.wish.key < b.wish.key ? -1 : 1),
+  );
+  for (const { wish, old, text, late } of all) {
+    const w = measure(wish.font, text);
+    const [besides, above] = (late && wish.apart) || [0, 0];
+    const places = [0, ...(wish.others ?? [])].map((aside, place) => ({ aside, place }));
+    // The place it has comes first.
+    if (old) places.sort((a, b) => Number(b.place === old.place) - Number(a.place === old.place));
+    for (const { aside, place } of places) {
+      const key = `${wish.key} ${place} ${text}`;
+      const where = { y: wish.y + aside, aside, place, wish: wish.key, age: old?.age ?? 0 };
+      const name: Name = { ...wish, ...where, key, text, w };
+      const box = boxOf(name, old ? 6 : 12);
       const [left, top, right, bottom] = box;
+      if (left < 4 || top < 4 || right > W - 4 || bottom > H - 4) continue;
       const around: Box = [left - besides, top - above, right + besides, bottom + above];
       if (boxes.some((other) => touches(around, other))) continue;
       boxes.push(box);

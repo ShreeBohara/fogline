@@ -413,6 +413,79 @@ async function checkWholePictures(browser) {
   await page.close();
 }
 
+/**
+ * While the map moves, names stay calm. The page's clock only moves when this check tells it to, so
+ * a busy computer changes nothing.
+ */
+async function checkNamesInMotion(browser) {
+  const withClock = {
+    newPage: async (options) => {
+      const page = await browser.newPage(options);
+      await page.clock.install();
+      return page;
+    },
+  };
+  const page = await openLand(withClock, mixed, { viewport: { width: 960, height: 600 } });
+  await settled(page);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  // Only the names count here. Without a graphics card the land would take minutes to draw.
+  await evaluate(page, () => {
+    window.__kenmapLand.scene.draw = () => {};
+  });
+  const ms = 32;
+  /** For every text of a name: since when it is there, for how long it was chosen, how clear it got. */
+  const live = new Map();
+  /** When the last text of a file or folder went away. */
+  const gone = new Map();
+  const found = { flashes: [], jumps: [], returns: [] };
+  let now = 0;
+  const watch = async (frames) => {
+    for (let i = 0; i < frames; i++) {
+      await page.clock.runFor(ms);
+      now += ms;
+      const names = await evaluate(page, () =>
+        [...window.__kenmapLand.painter.shown.values()].map(({ wish, text, alpha }) => ({
+          ...{ wish, text, alpha },
+        })),
+      );
+      const before = new Set([...live.values()].map((name) => name.wish));
+      for (const { wish, text, alpha } of names) {
+        const key = `${wish}: ${text}`;
+        const old = live.get(key);
+        // A text that can be read in its first frame took the place of another one at once.
+        if (!old && before.has(wish) && alpha > 0.5) found.jumps.push(key);
+        if (!old && !before.has(wish) && now - (gone.get(wish) ?? -1e9) < 1000)
+          found.returns.push(key);
+        const chosen = (old?.chosen ?? 0) + (alpha === 1 || alpha > (old?.alpha ?? 0) ? ms : 0);
+        live.set(key, {
+          ...{ wish, alpha, chosen, first: old?.first ?? now },
+          most: Math.max(alpha, old?.most ?? 0),
+        });
+      }
+      const there = new Set(names.map(({ wish, text }) => `${wish}: ${text}`));
+      for (const [key, name] of live) {
+        if (there.has(key)) continue;
+        live.delete(key);
+        if (!names.some(({ wish }) => wish === name.wish)) gone.set(name.wish, now);
+        if (name.alpha > 0.5) found.jumps.push(`${key} vanished`);
+        if (name.first > ms && name.chosen < 330 && name.most > 0.3) found.flashes.push(key);
+      }
+    }
+  };
+  await page.mouse.move(400, 270);
+  await watch(12);
+  for (let i = 0; i < 60; i++) {
+    await page.mouse.wheel(0, -20);
+    await watch(2);
+  }
+  await watch(20);
+  const { flashes, jumps, returns } = found;
+  assert.deepEqual(jumps, [], "names change or vanish at once while they can be read");
+  assert.deepEqual(flashes, [], "names only flash up");
+  assert.deepEqual(returns, [], "names come back right after they vanished");
+  await page.close();
+}
+
 /** The browser may take the graphics card away and give it back later. */
 async function checkLostContext(browser) {
   const page = await openLand(browser, mixed, { reducedMotion: "reduce" });
@@ -604,6 +677,7 @@ for (const engine of asked.length ? asked : Object.keys(engines)) {
       await run("steady names", () => checkSteadyNames(browser));
       await run("a steady finger", () => checkSteadyFinger(browser));
       await run("whole pictures of names", () => checkWholePictures(browser));
+      await run("names in motion", () => checkNamesInMotion(browser));
       await run("a lost context", () => checkLostContext(browser));
       await run("a context that comes late", () => checkLateContext(browser));
       await run("one camera", () => checkSameCamera(browser));

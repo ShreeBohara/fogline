@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { CalmNames } from "./calmNames";
+import type { Measure, Wish } from "./names";
+
+const measure: Measure = (_font, text) => text.length * 6;
+const wish = (text: string, x: number, more: Partial<Wish> = {}): Wish => ({
+  ...{ key: text, text, x, y: 100, weight: 1, font: "10px x", size: 10, room: 999, folder: false },
+  ...more,
+});
+
+/** Shows one frame of 0.05 seconds after another and gives back the names in the last one. */
+const setUp = () => {
+  const calm = new CalmNames();
+  const show = (list: Wish[], frames = 1, moving = true) => {
+    let names: string[] = [];
+    for (let i = 0; i < frames; i++)
+      names = calm.next(list, [], [400, 300], measure, 0.05, moving).map((n) => n.text);
+    return names;
+  };
+  return { calm, show };
+};
+
+describe("calm names", () => {
+  it("appear only when their place has been free for a moment", () => {
+    const { calm, show } = setUp();
+    expect(show([wish("new", 200)], 3)).toEqual([]);
+    expect(calm.isWaiting()).toBe(true);
+    // Its place was gone for one frame, so it begins to wait anew.
+    show([]);
+    expect(show([wish("new", 200)], 3)).toEqual([]);
+    expect(show([wish("new", 200)], 2)).toEqual(["new"]);
+    expect(calm.isWaiting()).toBe(false);
+  });
+
+  it("are there at once in the first picture and without motion", () => {
+    const names = new CalmNames().next([wish("a", 200)], [], [400, 300], measure, Infinity, false);
+    expect(names.map((n) => n.text)).toEqual(["a"]);
+  });
+
+  it("don't appear while they are about to leave the window", () => {
+    const { show } = setUp();
+    for (let x = 250; x < 360; x += 10) expect(show([wish("leaving", x)])).toEqual([]);
+    // Once the map stands still it may come.
+    expect(show([wish("leaving", 360)], 1, false)).toEqual(["leaving"]);
+  });
+
+  it("only make way for a clearly larger name, and not right after they came", () => {
+    const { show } = setUp();
+    const old = wish("old", 200);
+    show([old], 6);
+    expect(show([old, wish("a bit larger", 205, { weight: 1.8 })], 20)).toEqual(["old"]);
+    expect(show([old, wish("much larger", 205, { weight: 3 })], 3)).toEqual(["old"]);
+    expect(show([old, wish("much larger", 205, { weight: 3 })], 3)).toEqual(["much larger"]);
+  });
+
+  it("keep a shortened text until the whole name has room", () => {
+    const { show } = setUp();
+    const at = (room: number) => [wish("a-very-long-file-name.ts", 200, { room, apart: [0, 0] })];
+    const [short] = show(at(60), 20);
+    expect(short).toMatch(/…$/);
+    for (let room = 60; room < 144; room += 4) expect(show(at(room))).toEqual([short]);
+    expect(show(at(150))).toEqual(["a-very-long-file-name.ts"]);
+  });
+});

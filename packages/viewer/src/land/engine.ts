@@ -1,4 +1,5 @@
 import type { Files } from "../bundle/data";
+import { CalmNames } from "./calmNames";
 import { clamp, frame, type Lens, smooth, stageFor } from "./camera";
 import { listen } from "./controls";
 import type { Land } from "./data";
@@ -8,7 +9,7 @@ import type { GroundFacts } from "./ground";
 import { columnWidth, type Layout, landWidth, layOut } from "./layout";
 import { Mover } from "./mover";
 import { NamePainter } from "./namePainter";
-import { type Box, boxOf, choose, type Name, type Wish, wishes } from "./names";
+import { type Box, boxOf, type Name, wishes } from "./names";
 import { billows } from "./noise";
 import { type Parcel, plant } from "./parcels";
 import { Pace, QUALITIES } from "./quality";
@@ -36,6 +37,7 @@ export class Engine {
   readonly mover: Mover;
   private scene: Scene | null = null;
   private readonly painter: NamePainter;
+  private readonly names = new CalmNames();
   private readonly place: ReturnType<typeof placeFurrows>;
   private facts: GroundFacts | null = null;
   private furrows: Furrows | null = null;
@@ -322,11 +324,17 @@ export class Engine {
     if (this.scene) this.scene.draw(moment);
     this.ground.style.visibility = this.scene ? "" : "hidden";
 
-    const { list, names } = this.chooseNames(lens);
-    const places = new Map(list.map((wish) => [wish.key, wish]));
     const moving = this.mover.isBusy();
+    // Without motion, and in the first picture, names are there at once.
     const dt = this.calm.matches || seconds === 0 ? Number.POSITIVE_INFINITY : seconds;
-    this.fading = this.painter.paint(names, (wish) => places.get(wish), dt, moment.dawn, moving);
+    const names = this.chooseNames(lens, dt, moving);
+    const place = ({ land }: Name) => {
+      if (!land) return;
+      const [x, y] = this.mover.toScreen(...land);
+      return { x, y };
+    };
+    this.fading = this.painter.paint(names, place, dt, moment.dawn, moving);
+    this.fading ||= this.names.isWaiting();
     if (!this.scene) this.paintStill({ camera, lens, stage });
     this.tellOutlook(lens);
     if (!this.started) {
@@ -336,12 +344,15 @@ export class Engine {
   }
   private started = false;
 
-  private chooseNames(lens: Lens): { list: Wish[]; names: Name[] } {
-    const { mover, painter } = this;
+  private chooseNames(lens: Lens, seconds: number, moving: boolean): Name[] {
+    const { mover, painter, names } = this;
     const toScreen = (x: number, y: number) => mover.toScreen(x, y);
-    const list = wishes(this.layout, mover.stage, lens, toScreen, this.lamp, painter.measure);
-    const { w, h } = mover.stage;
-    return { list, names: choose(list, this.wordsOnThePage(), [w, h], painter.measure) };
+    const { stage } = mover;
+    const { measure } = painter;
+    const pointer = { ...this.lamp, moving };
+    const list = wishes(this.layout, stage, lens, toScreen, pointer, measure, names.has);
+    const words = this.wordsOnThePage();
+    return names.next(list, words, [stage.w, stage.h], measure, seconds, moving);
   }
   /** Where the sentence, the legend and the buttons are, so that no name runs into them. */
   private wordsOnThePage(): Box[] {
@@ -390,7 +401,7 @@ export class Engine {
 
   /** The map has come to rest. Tests and measurements read what it shows from here. */
   private rest() {
-    const { names } = this.chooseNames(this.mover.lens);
+    const names = this.names.names();
     const { x, y, z } = this.mover.camera;
     this.ground.dataset.names = JSON.stringify(
       names.map((n) => ({ text: n.text, box: boxOf(n).map((v) => Math.round(v * 10) / 10) })),
