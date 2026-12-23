@@ -21,6 +21,11 @@ export interface Wish {
   others?: number[];
   /** For a group of islands: how long the line is that spans them, in pixels. */
   span?: number;
+  /**
+   * If given, the name may be shortened to fit. Then it keeps this distance to other names, to the
+   * side and up or down, so that only some of the fields carry a shortened name.
+   */
+  apart?: [x: number, y: number];
 }
 export interface Name extends Wish {
   w: number;
@@ -113,7 +118,10 @@ export function wishes(
     const [x, y, k] = toScreen(f.x + f.w / 2, f.y + f.h / 2);
     const w = flatWidth * k;
     const h = flatHeight * k;
-    if (far(x, y, w, h) || Math.max(w / W, h / H) > 0.74) continue;
+    if (far(x, y, w, h)) continue;
+    // The path at the top names a field that fills the window, if the middle of the window is in it.
+    const inTheMiddle = Math.abs(x - W / 2) < w / 2 && Math.abs(y - H / 2) < h / 2;
+    if (inTheMiddle && Math.max(w / W, h / H) > 0.74) continue;
     // From high up only the lamp reads the names of files.
     const near = lamp.on * (1 - smooth(70, 150, Math.hypot(x - lamp.x, y - lamp.y)));
     if (near < 0.5 && (high || w < 84 || h < 34)) continue;
@@ -123,6 +131,7 @@ export function wishes(
       text: f.parcel.name,
       ...{ x, y, size, font: `500 ${Math.round(size * 2) / 2}px ${SANS}`, folder: false },
       room: near >= 0.5 ? 400 : w * 0.96,
+      apart: [w * 1.2, h * 1.2],
       weight: Math.sqrt(w * h) * 0.8 + near * 60,
     });
   }
@@ -143,9 +152,28 @@ export function boxOf(name: Name, gap = 0): Box {
   ];
 }
 
+/** Fewer letters than this say too little about a file. */
+const FEWEST = 6;
+
 /**
- * Lets the names choose their places, largest first. A name is there or it isn't: one that would
- * touch another name, a word of the page (`taken`) or the edge of the window stays away.
+ * Cuts the end off a name until it fits, and puts "…" there. It ends with a whole word if that
+ * costs at most a third of the letters: "method-call…" instead of "method-call-ow…". More would leave
+ * several files with the same name.
+ */
+export function shorten(text: string, fits: (text: string) => boolean): string | null {
+  if (fits(text)) return text;
+  let end = text.length - 1;
+  while (end >= FEWEST && !fits(`${text.slice(0, end)}…`)) end--;
+  if (end < FEWEST) return null;
+  for (let word = end; word >= Math.max(FEWEST, (end * 2) / 3); word--)
+    if (/[a-z0-9][^a-z0-9]/i.test(text.slice(word - 1, word + 1))) return `${text.slice(0, word)}…`;
+  return `${text.slice(0, end)}…`;
+}
+
+/**
+ * Lets the names choose their places: first the whole ones, then the shortened ones, each time the
+ * largest first. A name that would touch another name, a word of the page (`taken`) or the edge of
+ * the window stays away.
  */
 export function choose(
   list: Wish[],
@@ -155,16 +183,24 @@ export function choose(
 ): Name[] {
   const boxes = [...taken];
   const chosen: Name[] = [];
-  for (const wish of list.sort((a, b) => b.weight - a.weight || (a.key < b.key ? -1 : 1))) {
-    const width = measure(wish.font, wish.text);
-    if (width > wish.room) continue;
+  const sorted = list.sort((a, b) => b.weight - a.weight || (a.key < b.key ? -1 : 1));
+  const fits = (wish: Wish) => measure(wish.font, wish.text) <= wish.room;
+  const whole = sorted.filter(fits);
+  const tooLong = sorted.filter((wish) => wish.apart && !fits(wish));
+  for (const wish of [...whole, ...tooLong]) {
+    const text = shorten(wish.text, (part) => measure(wish.font, part) <= wish.room);
+    if (!text) continue;
+    const width = measure(wish.font, text);
+    const [besides, above] = (text !== wish.text && wish.apart) || [0, 0];
     for (const [i, aside] of [0, ...(wish.others ?? [])].entries()) {
       // In another place it is another name, so it fades over instead of jumping.
       const key = i ? `${wish.key} ${i}` : wish.key;
-      const name: Name = { ...wish, key, y: wish.y + aside, w: width };
+      const name: Name = { ...wish, key, text, y: wish.y + aside, w: width };
       const box = boxOf(name, 12);
       if (box[0] < 4 || box[1] < 4 || box[2] > W - 4 || box[3] > H - 4) continue;
-      if (boxes.some((other) => touches(box, other))) continue;
+      const [left, top, right, bottom] = box;
+      const around: Box = [left - besides, top - above, right + besides, bottom + above];
+      if (boxes.some((other) => touches(around, other))) continue;
       boxes.push(box);
       chosen.push(name);
       break;

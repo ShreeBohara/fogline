@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { frame, lensAt, stageFor, toScreen } from "./camera";
 import { layOut } from "./layout";
-import { type Box, boxOf, choose, type Measure, type Wish, wishes } from "./names";
+import { type Box, boxOf, choose, type Measure, shorten, type Wish, wishes } from "./names";
 import { plantForest } from "./sample";
 
 // About as wide as real letters. The browser tests measure the real ones.
@@ -31,6 +31,24 @@ describe("names", () => {
   });
   it("stay away when there is not enough room for the whole name", () => {
     expect(texts([wish("too long for its field", 200, 100, 1, { room: 40 })])).toEqual([]);
+  });
+  it("are shortened if they may be, at the end of a word where that costs little", () => {
+    const to = (letters: number) => (text: string) => text.length <= letters;
+    expect(shorten("short.ts", to(12))).toBe("short.ts");
+    expect(shorten("method-call-owner-class.test.ts", to(14))).toBe("method-call…");
+    expect(shorten("explore-diagnostics.test.ts", to(13))).toBe("explore-diag…");
+    expect(shorten("internationalization.py", to(12))).toBe("internation…");
+    // The word "test" alone would say too little.
+    expect(shorten("test_multitablemodels.py", to(12))).toBe("test_multit…");
+    expect(shorten("anything-at-all.ts", to(5))).toBe(null);
+  });
+  it("leave the fields next to a shortened name without one, but not a whole name", () => {
+    const long = (key: string, x: number, weight: number) =>
+      wish(`${key}-is-far-too-long.ts`, x, 100, weight, { room: 60, apart: [50, 50] });
+    const row = [long("first", 80, 3), long("second", 170, 2), long("third", 300, 1)];
+    expect(texts(row)).toEqual(["first-is…", "third-is…"]);
+    // A whole name chooses first, however small its field is.
+    expect(texts([...row, wish("a.ts", 80, 100, 0)])).toEqual(["a.ts", "third-is…"]);
   });
   it("move aside for a larger name if they can", () => {
     const list = [wish("group", 200, 100, 9), wish("island", 200, 100, 1, { others: [-40, 40] })];

@@ -5,9 +5,12 @@ export interface Land {
   schema: "kenmap.land/0";
   /** 2021-06-29T00:00:00Z, the day the preview of GitHub Copilot came out, in seconds since 1970. */
   before: number;
-  /** One entry per origin commit, oldest first. */
+  /**
+   * Where lines come from, oldest first. Commits of the same day and class share one entry, so the
+   * border between two commits is not in here.
+   */
   commits: {
-    /** Committer date in seconds since 1970, 0 when git can't read it. */
+    /** Start of the UTC day of the committer date, in seconds since 1970. 0: git can't read it. */
     at: number[];
     /** 0 no mark, 1 bot, 2 agent-attributed, 3 unknown (behind a shallow clone's edge). */
     class: number[];

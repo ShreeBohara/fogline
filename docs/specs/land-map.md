@@ -21,7 +21,7 @@ The map draws text files without generated and vendored ones, like the old map.
 
 ## Data
 
-`land.json` holds the origin commit and the width of every line. The manifest announces it with `options.land`. `data.ts` describes its format and refuses a file that can't be right. Without it, the counts per file from `surviving.json` decide: agent-attributed lines are fog and the rest is haze, because there are no dates. The furrows are even then.
+`land.json` holds the day and class of the origin commit of every line, and its width. It holds no time of day, because a published map should not show at what hour somebody worked. Commits of the same day and class share one entry, so the border between two commits is not in there. The manifest announces it with `options.land`. `data.ts` describes its format and refuses a file that can't be right. Without it, the counts per file from `surviving.json` decide: agent-attributed lines are fog and the rest is haze, because there are no dates. The furrows are even then.
 
 The land is drawn from `files.json` alone, so it is there first. When the facts about the lines arrive, the fog rolls in and nothing moves.
 
@@ -32,6 +32,7 @@ The land is drawn from `files.json` alone, so it is there first. When the facts 
 - **Haze.** Blue, flat mist that covers the real share of every field. The furrows show through it.
 - **Groups.** A folder that holds a large part of the repository becomes several islands. Its name sits on a thin line over all of them.
 - **Fog.** Clouds follow the real share of every field. A field with no agent-attributed line has none, not even from its neighbours. The fog is a true volume that the graphics card walks through step by step, because flat pictures of clouds look like stains when the camera tilts.
+- **Names.** Names never touch each other, and larger ones choose their places first. A file name that is wider than its field is cut at the end and gets "…". Whole names go first, and next to a shortened name the neighbouring fields stay without one, so that the map stays calm.
 - **Way down.** From above the camera is tilted and the land gently bent. Both fade on the way down, while evening falls: the ground gets dark and calm, and the lines glow. The view is flat before a line is 8 px high. The way ends there. Readable text comes in a later step.
 - **Rest.** The wind dies down a few seconds after the last touch. A map at rest, in a hidden tab, or with reduced motion draws nothing.
 - **Slow computers.** Four levels of quality differ only in sharpness. The map chooses by its measured frame times and starts at the lowest without a graphics card. Without WebGL2 it shows a still picture with the same names, colours and words.
