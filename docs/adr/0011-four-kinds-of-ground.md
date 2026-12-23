@@ -10,7 +10,7 @@ The new map shows a repository as land seen from the air, and every line of code
 
 | Ground | Fact behind it | Words on screen |
 |---|---|---|
-| Fog | The line's commit is agent-attributed | From a commit an agent marked |
+| Fog | The line's commit is agent-attributed | From a commit marked by an AI agent |
 | Clear | Otherwise, when that commit is known and has a readable date before 2021-06-29, 00:00 UTC | Last changed before GitHub Copilot came out |
 | Haze | Everything else: no agent mark since that day, a bot since that day, a commit whose date git cannot read, or an unknown commit behind the edge of a shallow clone | Changed since then, no agent mark. Nobody can tell |
 | Sun | A passed exercise that still counts covers the line | You passed an exercise on it |

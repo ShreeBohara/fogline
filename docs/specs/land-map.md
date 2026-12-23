@@ -13,7 +13,7 @@ Every island is a folder, every field is a file, every furrow is a line of code.
 | Haze | Everything else, including lines from behind the edge of a shallow clone and commits whose date git can't read | Changed since then, no agent mark. Nobody can tell |
 | Sun | A passed exercise covers the line. Not drawn yet | You passed an exercise on it |
 
-The map never says that a person wrote something, because git doesn't know that. The rule is one function, `groundOf` in `ground.ts`.
+The map never says that a person wrote something, because git doesn't know that. The rule is one function, `groundOf` in `ground.ts`. [Why these four, and why that date](../adr/0011-four-kinds-of-ground.md)
 
 The sentence at the top puts the picture into words. Its number is worked out from the lines of the drawn files. Fog leads the sentence from 20% on, otherwise the largest ground does.
 
@@ -21,7 +21,7 @@ The map draws text files without generated and vendored ones, like the old map.
 
 ## Data
 
-`land.json` holds the day and class of the origin commit of every line, and its width. It holds no time of day, because a published map should not show at what hour somebody worked. Commits of the same day and class share one entry, so the border between two commits is not in there. The manifest announces it with `options.land`. `data.ts` describes its format and refuses a file that can't be right. Without it, the counts per file from `surviving.json` decide: agent-attributed lines are fog and the rest is haze, because there are no dates. The furrows are even then. If the manifest announces the file and it can't be read, the words at the top and the info dialog say so.
+`land.json` holds the day and class of the origin commit of every line, and its width. It holds no time of day, because a published map should not show at what hour somebody worked. Commits of the same day and class share one entry, so the border between two commits is not in there. The manifest announces it with `options.land`. [Its format and its limits](land.md) belong to the engine. `data.ts` refuses a file that can't be right. Without it, the counts per file from `surviving.json` decide: agent-attributed lines are fog and the rest is haze, because there are no dates. The furrows are even then. If the manifest announces the file and it can't be read, the words at the top and the info dialog say so. If nothing is known about the lines, because the history was left out or `kenmap open` was stopped too early, the legend calls the green ground bare and not clear.
 
 The land is drawn from `files.json` alone, so it is there first. When the facts about the lines arrive, the fog rolls in and nothing moves.
 
