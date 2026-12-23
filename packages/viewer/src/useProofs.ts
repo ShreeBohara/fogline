@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-export const proofChanged = "fogline:proof-changed";
+export const proofChanged = "kenmap:proof-changed";
 export type PracticeRange = {
   first: number;
   last: number;

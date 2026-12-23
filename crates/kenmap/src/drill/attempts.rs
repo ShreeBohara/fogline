@@ -2,7 +2,7 @@
 //! answer could be followed straight away by the next guess, and every guess
 //! eventually passes. The limit stops an honest person from guessing again;
 //! it does not stop someone who cheats on purpose, who can delete the record
-//! or point Fogline at a new state folder.
+//! or point Kenmap at a new state folder.
 //!
 //! A claim is a file in the state folder, locked while the answer is graded.
 //! When the test gives a verdict, passed or failed, the claim is marked as
@@ -19,7 +19,7 @@
 //! the same path shares the day's answer as well.
 use super::schedule::{self, DAY};
 use super::state;
-use fogline_core::repo::Repository;
+use kenmap_core::repo::Repository;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};

@@ -1,6 +1,6 @@
 //! Reuse the two per-file origin counts on repeated opens. Neither the full
 //! history nor a file's source or name goes into the on-disk cache.
-use fogline_core::{
+use kenmap_core::{
     attribution::Class,
     files::Files,
     git,
@@ -16,7 +16,7 @@ use std::{
 
 // Bump when the replay or cache format changes. Release builds also key the
 // exact build commit; development builds fingerprint the actual class results.
-const FORMAT: &[u8] = b"fogline-line-counts-v1";
+const FORMAT: &[u8] = b"kenmap-line-counts-v1";
 
 fn digest(field: &[u8]) -> String {
     Sha256::digest(field)
@@ -26,11 +26,11 @@ fn digest(field: &[u8]) -> String {
 }
 
 fn cache_root() -> Option<PathBuf> {
-    env::var_os("FOGLINE_CACHE_DIR")
+    env::var_os("KENMAP_CACHE_DIR")
         .map(PathBuf::from)
-        .or_else(|| env::var_os("XDG_CACHE_HOME").map(|p| PathBuf::from(p).join("fogline")))
-        .or_else(|| env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Fogline/cache")))
-        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".cache/fogline")))
+        .or_else(|| env::var_os("XDG_CACHE_HOME").map(|p| PathBuf::from(p).join("kenmap")))
+        .or_else(|| env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Kenmap/cache")))
+        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".cache/kenmap")))
 }
 
 fn location(repo: &Repository, root: &Path) -> Option<PathBuf> {
@@ -55,7 +55,7 @@ fn snapshot(repo: &Repository, files: &Files, classes: &CommitIndex) -> Sha256 {
     add(&mut hash, env!("CARGO_PKG_VERSION").as_bytes());
     add(
         &mut hash,
-        option_env!("FOGLINE_BUILD_COMMIT")
+        option_env!("KENMAP_BUILD_COMMIT")
             .unwrap_or_default()
             .as_bytes(),
     );
@@ -166,7 +166,7 @@ impl Cache {
         if Sha256::digest(&bytes)[..] != checksum {
             return None;
         }
-        let counts: fogline_core::bundle::SurvivingCounts = serde_json::from_slice(&bytes).ok()?;
+        let counts: kenmap_core::bundle::SurvivingCounts = serde_json::from_slice(&bytes).ok()?;
         if counts.surviving_agent.len() != files.entries.len()
             || counts.surviving_automation.len() != files.entries.len()
         {
@@ -235,8 +235,8 @@ pub(super) fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fogline_core::{files, history, repo};
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_core::{files, history, repo};
+    use kenmap_testkit::{Identity, RepoBuilder};
 
     #[test]
     fn reuse_uses_pinned_classes_and_config_and_recovers_from_corruption() {

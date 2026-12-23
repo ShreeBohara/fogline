@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fogline_core::files::{self, FileEntry};
-use fogline_core::origins::FileOrigins;
-use fogline_core::records::{self, Contributor, Records};
-use fogline_core::repo::Repository;
+use kenmap_core::files::{self, FileEntry};
+use kenmap_core::origins::FileOrigins;
+use kenmap_core::records::{self, Contributor, Records};
+use kenmap_core::repo::Repository;
 use serde::Serialize;
 
 use super::{Failure, failed};

@@ -6,8 +6,8 @@
 use std::fs;
 use std::path::Path;
 
-use fogline_core::repo::{self, Error, ObjectFormat};
-use fogline_testkit::{f1, f4, f5};
+use kenmap_core::repo::{self, Error, ObjectFormat};
+use kenmap_testkit::{f1, f4, f5};
 
 /// Compares two paths after resolving symbolic links, because git reports
 /// the real path (on macOS the temporary folder is behind a link).

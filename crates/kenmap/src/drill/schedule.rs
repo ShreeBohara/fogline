@@ -1,8 +1,8 @@
 //! Derive the FSRS review queue from immutable, locally graded sessions.
 //! Dates use UTC days so a time zone change cannot create an extra review.
 use super::receipts::{self, Receipt};
-use fogline_core::{bundle::utc_date, files, repo};
 use fsrs::FSRS;
+use kenmap_core::{bundle::utc_date, files, repo};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};

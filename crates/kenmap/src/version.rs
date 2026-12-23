@@ -1,10 +1,10 @@
-//! `fogline version`.
+//! `kenmap version`.
 
 use std::io::{self, Write};
 
 use serde::Serialize;
 
-/// What `fogline version --json` prints. Field order is the output order.
+/// What `kenmap version --json` prints. Field order is the output order.
 #[derive(Serialize)]
 struct Report<'a> {
     name: &'a str,
@@ -18,7 +18,7 @@ struct Report<'a> {
     git: Option<String>,
 }
 
-/// Writes the plain form (`fogline 0.1.0`) or one line of JSON.
+/// Writes the plain form (`kenmap 0.1.0`) or one line of JSON.
 pub fn write(out: &mut impl Write, json: bool) -> io::Result<()> {
     let name = env!("CARGO_PKG_NAME");
     let version = env!("CARGO_PKG_VERSION");
@@ -28,9 +28,9 @@ pub fn write(out: &mut impl Write, json: bool) -> io::Result<()> {
     let report = Report {
         name,
         version,
-        target: env!("FOGLINE_TARGET"),
-        commit: option_env!("FOGLINE_BUILD_COMMIT"),
-        git: fogline_core::git::detect_version()
+        target: env!("KENMAP_TARGET"),
+        commit: option_env!("KENMAP_BUILD_COMMIT"),
+        git: kenmap_core::git::detect_version()
             .ok()
             .map(|found| found.to_string()),
     };
@@ -52,7 +52,7 @@ mod tests {
     fn the_plain_form_is_name_then_version() {
         assert_eq!(
             output(false),
-            format!("fogline {}\n", env!("CARGO_PKG_VERSION"))
+            format!("kenmap {}\n", env!("CARGO_PKG_VERSION"))
         );
     }
 

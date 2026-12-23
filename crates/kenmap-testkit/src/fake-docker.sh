@@ -1,7 +1,7 @@
 #!/bin/sh
 # A stand-in for the Docker command line, for tests that must run without
-# Docker. It answers the few commands Fogline sends, and grades by reading the
-# answer Fogline streams to it. `fogline_testkit::docker` installs it as
+# Docker. It answers the few commands Kenmap sends, and grades by reading the
+# answer Kenmap streams to it. `kenmap_testkit::docker` installs it as
 # `docker` in a folder of its own, beside these files:
 #
 #   pass      Text the edited file must contain for the test to pass, on one
@@ -82,7 +82,7 @@ run)
     report='"outcome":"unavailable","reason":"'$(cat "$here/say")'"'
   elif head -n 1 "$input" | grep -q '"edit":null'; then
     report=$passed
-  elif grep -aq FOGLINE_COVERAGE_PROBE "$input"; then
+  elif grep -aq KENMAP_COVERAGE_PROBE "$input"; then
     report=$failed',"probe":true'
   elif [ "$(one_line "$input" | LC_ALL=C grep -aoF -- "$(one_line "$here/pass")" | wc -l)" -ge 2 ]; then
     report=$passed

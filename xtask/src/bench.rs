@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::Instant;
 
-use fogline_core::{git, repo};
+use kenmap_core::{git, repo};
 use serde_json::Value;
 
 use crate::{cargo_program, workspace_root};
@@ -189,7 +189,7 @@ pub(super) fn build_release(root: &Path, require_viewer: bool) -> Result<PathBuf
     println!("==> build the release CLI");
     let mut cargo = Command::new(cargo_program());
     if require_viewer {
-        cargo.env("FOGLINE_REQUIRE_VIEWER", "1");
+        cargo.env("KENMAP_REQUIRE_VIEWER", "1");
     }
     let output = checked(
         cargo
@@ -199,9 +199,9 @@ pub(super) fn build_release(root: &Path, require_viewer: bool) -> Result<PathBuf
                 "--release",
                 "--locked",
                 "--package",
-                "fogline",
+                "kenmap",
                 "--bin",
-                "fogline",
+                "kenmap",
                 "--message-format=json-render-diagnostics",
             ])
             .stderr(Stdio::inherit()),
@@ -214,7 +214,7 @@ pub(super) fn build_release(root: &Path, require_viewer: bool) -> Result<PathBuf
             continue;
         };
         if message["reason"] == "compiler-artifact"
-            && message["target"]["name"] == "fogline"
+            && message["target"]["name"] == "kenmap"
             && message["target"]["kind"][0] == "bin"
             && let Some(path) = message["executable"].as_str()
         {

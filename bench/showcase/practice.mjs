@@ -19,7 +19,7 @@ if (positionals.length !== 1 || !repo) {
     `Usage: node bench/showcase/practice.mjs ${examples.map((r) => r.slug).join("|")} [--no-browser]`,
   );
 }
-const corpus = process.env.FOGLINE_DRILL_CORPUS;
+const corpus = process.env.KENMAP_DRILL_CORPUS;
 const checkout = corpus
   ? resolve(corpus, repo.slug)
   : [
@@ -28,15 +28,11 @@ const checkout = corpus
     ].find(existsSync);
 if (!checkout || !existsSync(checkout)) {
   throw Error(
-    `Missing pinned ${repo.name} checkout. See bench/README.md or set FOGLINE_DRILL_CORPUS to its parent.`,
+    `Missing pinned ${repo.name} checkout. See bench/README.md or set KENMAP_DRILL_CORPUS to its parent.`,
   );
 }
-const built = join(
-  root,
-  "target/release",
-  process.platform === "win32" ? "fogline.exe" : "fogline",
-);
-const binary = process.env.FOGLINE_BIN || (existsSync(built) ? built : "fogline");
+const built = join(root, "target/release", process.platform === "win32" ? "kenmap.exe" : "kenmap");
+const binary = process.env.KENMAP_BIN || (existsSync(built) ? built : "kenmap");
 const server = spawn(binary, ["open", checkout, "--json", "--no-browser"], {
   stdio: ["ignore", "pipe", "inherit"],
 });
@@ -56,14 +52,14 @@ try {
   }
   if (!address) {
     const { error, code } = await stopped;
-    throw Error(error?.message || `Fogline exited before opening the map (status ${code}).`);
+    throw Error(error?.message || `Kenmap exited before opening the map (status ${code}).`);
   }
   if (
     address.protocol !== "http:" ||
     address.hostname !== "127.0.0.1" ||
     !/^\/[a-f0-9]{32}\/$/.test(address.pathname)
   )
-    throw Error("Expected a private Fogline map URL.");
+    throw Error("Expected a private Kenmap map URL.");
   async function bundle(name) {
     const response = await fetch(new URL(`bundle/${name}.json`, address), { redirect: "error" });
     if (!response.ok)
@@ -110,7 +106,7 @@ try {
     });
   }
   const { code, error } = await stopped;
-  if (error || code) throw Error(error?.message || `Fogline exited with status ${code}.`);
+  if (error || code) throw Error(error?.message || `Kenmap exited with status ${code}.`);
 } finally {
   stop();
   process.removeListener("SIGINT", stop);

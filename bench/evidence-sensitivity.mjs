@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { evidenceDefaults, priorities } from "../packages/viewer/src/evidence.ts";
 import { readStructure } from "../packages/viewer/src/structure.ts";
 
-const binary = resolve(process.argv[2] ?? "target/release/fogline");
+const binary = resolve(process.argv[2] ?? "target/release/kenmap");
 const corpus = resolve(process.argv[3] ?? "bench/repos");
 const pins = [...readFileSync("bench/corpus.toml", "utf8").matchAll(/^(\w+) = "([a-f0-9]{40})"/gm)];
 assert.equal(pins.length, 4);
@@ -16,7 +16,7 @@ const repos = pins.map(([, name, sha]) => ({ name, sha, repo: join(corpus, name)
 if (process.argv[4]) {
   const repo = resolve(process.argv[4]);
   const sha = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "ascii" }).trim();
-  repos.push({ name: "fogline", repo, sha });
+  repos.push({ name: "kenmap", repo, sha });
 }
 const trials = [
   ["human", 0.35],
@@ -89,7 +89,7 @@ function overlap(first, second, k) {
 }
 
 const repositories = [];
-const dir = mkdtempSync(join(tmpdir(), "fogline-evidence-"));
+const dir = mkdtempSync(join(tmpdir(), "kenmap-evidence-"));
 try {
   for (const { name, sha, repo } of repos) {
     const { data, counts } = loadExport(join(dir, name), repo, sha, "all");

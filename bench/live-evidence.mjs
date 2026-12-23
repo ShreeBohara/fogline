@@ -9,13 +9,13 @@ import { createInterface } from "node:readline";
 
 import { evidenceModel, fileEvidence } from "../packages/viewer/src/evidence.ts";
 
-const [executable, corpusDir, foglineDir] = process.argv.slice(2);
-if (!executable || !corpusDir || !foglineDir)
-  throw Error("Usage: node bench/live-evidence.mjs BINARY CORPUS_DIRECTORY FOGLINE_REPOSITORY");
+const [executable, corpusDir, kenmapDir] = process.argv.slice(2);
+if (!executable || !corpusDir || !kenmapDir)
+  throw Error("Usage: node bench/live-evidence.mjs BINARY CORPUS_DIRECTORY KENMAP_REPOSITORY");
 const binary = resolve(executable);
 const pins = readFileSync("bench/corpus.toml", "utf8");
 const cases = [
-  ["fogline", "packages/viewer/src/App.tsx"],
+  ["kenmap", "packages/viewer/src/App.tsx"],
   ["codegraph", "src/search/query-parser.ts"],
   ["django", "django/db/models/query.py"],
   ["graphify", "graphify/analyze.py"],
@@ -23,9 +23,9 @@ const cases = [
 ];
 const results = [];
 for (const [name, path] of cases) {
-  const repo = name === "fogline" ? resolve(foglineDir) : resolve(join(corpusDir, name));
+  const repo = name === "kenmap" ? resolve(kenmapDir) : resolve(join(corpusDir, name));
   const sha = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  if (name !== "fogline") assert(pins.includes(`${name} = "${sha}"`));
+  if (name !== "kenmap") assert(pins.includes(`${name} = "${sha}"`));
   const server = spawn(binary, ["open", repo, "--no-browser", "--json"], {
     stdio: ["ignore", "pipe", "ignore"],
   });

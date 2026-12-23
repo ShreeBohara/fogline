@@ -93,13 +93,13 @@ async function localMap(repo, env) {
 }
 
 async function runCase(c) {
-  const state = await mkdtemp(join(tmpdir(), "fogline-journey-"));
-  const fresh = await mkdtemp(join(tmpdir(), "fogline-journey-"));
+  const state = await mkdtemp(join(tmpdir(), "kenmap-journey-"));
+  const fresh = await mkdtemp(join(tmpdir(), "kenmap-journey-"));
   const repo = c.name === "viewer" ? process.cwd() : join(corpus, c.name);
-  const env = { ...process.env, FOGLINE_STATE_DIR: state, CI: "1" };
+  const env = { ...process.env, KENMAP_STATE_DIR: state, CI: "1" };
   const browser = await c.engine.launch(
-    c.engine === chromium && process.env.FOGLINE_CHROME
-      ? { executablePath: process.env.FOGLINE_CHROME }
+    c.engine === chromium && process.env.KENMAP_CHROME
+      ? { executablePath: process.env.KENMAP_CHROME }
       : {},
   );
   let server;
@@ -459,7 +459,7 @@ async function runCase(c) {
 
     // Someone else, with no practice yet, answers wrong.
     await server.close();
-    const freshEnv = { ...env, FOGLINE_STATE_DIR: fresh };
+    const freshEnv = { ...env, KENMAP_STATE_DIR: fresh };
     server = await localMap(repo, freshEnv);
     await page.setViewportSize(viewport);
     await page.goto(server.url + route);

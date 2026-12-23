@@ -1,6 +1,6 @@
 "use strict";
 
-// What `npx fogline` runs. It finds the fogline binary for this machine, runs
+// What `npx kenmap` runs. It finds the kenmap binary for this machine, runs
 // it with the same arguments and the same terminal, and ends the way the
 // binary ended. It has no dependencies and runs on Node 18 or newer.
 
@@ -29,8 +29,8 @@ const RERAISED = new Set([...STOP_SIGNALS, "SIGKILL"]);
 function locate({ env, platform, arch, resolve }) {
   // An explicit path always wins. It is how a binary built from source is
   // used, on any platform.
-  if (env.FOGLINE_BINARY) {
-    return { binary: env.FOGLINE_BINARY };
+  if (env.KENMAP_BINARY) {
+    return { binary: env.KENMAP_BINARY };
   }
 
   const match = findPlatform(platform, arch);
@@ -48,8 +48,8 @@ function locate({ env, platform, arch, resolve }) {
       problem: explain(
         `the package ${name} is not installed.`,
         "It holds the binary for this machine. It is an optional dependency of",
-        "fogline, so an install that leaves out optional dependencies skips it",
-        "(for example `npm install --omit=optional`). Install fogline again with",
+        "kenmap, so an install that leaves out optional dependencies skips it",
+        "(for example `npm install --omit=optional`). Install kenmap again with",
         "optional dependencies turned on.",
       ),
     };
@@ -59,7 +59,7 @@ function locate({ env, platform, arch, resolve }) {
 /** Builds the text shown when there is no binary to run. */
 function explain(summary, ...details) {
   const supported = PLATFORMS.map((platform) => `${platform.os}-${platform.cpu}`).join(", ");
-  const lines = [`fogline: ${summary}`, ""];
+  const lines = [`kenmap: ${summary}`, ""];
   if (details.length > 0) {
     lines.push(...details, "");
   }
@@ -67,10 +67,10 @@ function explain(summary, ...details) {
     "Prebuilt binaries exist for:",
     `  ${supported}`,
     "",
-    "Other ways to run fogline:",
+    "Other ways to run kenmap:",
     "  - Build it from source:",
-    `      cargo install --locked --git ${REPOSITORY} fogline`,
-    "  - Set FOGLINE_BINARY to the path of a fogline binary you already have.",
+    `      cargo install --locked --git ${REPOSITORY} kenmap`,
+    "  - Set KENMAP_BINARY to the path of a kenmap binary you already have.",
   );
   return lines.join("\n");
 }
@@ -126,7 +126,7 @@ function run(binary, args) {
 function endBySignal(signal) {
   process.exitCode = 128 + (os.constants.signals[signal] || 0);
   if (!RERAISED.has(signal)) {
-    console.error(`fogline: the binary was stopped by ${signal}.`);
+    console.error(`kenmap: the binary was stopped by ${signal}.`);
     return;
   }
   process.kill(process.pid, signal);
@@ -136,7 +136,7 @@ function endBySignal(signal) {
   setTimeout(() => {}, 1000);
 }
 
-/** The whole program. `bin/fogline.js` calls this and nothing else. */
+/** The whole program. `bin/kenmap.js` calls this and nothing else. */
 async function main() {
   const found = locate({
     env: process.env,
@@ -152,7 +152,7 @@ async function main() {
 
   const outcome = await run(found.binary, process.argv.slice(2));
   if (outcome.error) {
-    console.error(`fogline: could not run ${found.binary}: ${outcome.error.message}`);
+    console.error(`kenmap: could not run ${found.binary}: ${outcome.error.message}`);
     process.exitCode = 1;
   } else if (outcome.signal) {
     endBySignal(outcome.signal);

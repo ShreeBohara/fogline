@@ -1,4 +1,4 @@
-.fogline .source-call {
+.kenmap .source-call {
   display: inline;
   padding: 0;
   border: 0;
@@ -11,7 +11,7 @@
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
-.fogline .declaration-preview {
+.kenmap .declaration-preview {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -26,28 +26,28 @@
   border-radius: 6px;
   box-shadow: 0 4px 22px #10271f33;
 }
-.fogline .declaration-preview::backdrop {
+.kenmap .declaration-preview::backdrop {
   background: transparent;
 }
-.fogline .declaration-preview header {
+.kenmap .declaration-preview header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
-.fogline .declaration-preview header strong {
+.kenmap .declaration-preview header strong {
   overflow-wrap: anywhere;
 }
-.fogline .declaration-preview header span {
+.kenmap .declaration-preview header span {
   color: var(--muted);
   white-space: nowrap;
 }
-.fogline .declaration-preview header button {
+.kenmap .declaration-preview header button {
   margin-inline-start: auto;
 }
-.fogline .declaration-preview pre {
+.kenmap .declaration-preview pre {
   overflow: auto;
   font: 0.8rem / 1.5 var(--mono);
 }
-.fogline .declaration-preview code {
+.kenmap .declaration-preview code {
   display: block;
 }

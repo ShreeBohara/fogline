@@ -6,10 +6,10 @@
 
 use std::fs;
 
-use fogline_core::classify::Flags;
-use fogline_core::files::{self, Files};
-use fogline_core::repo;
-use fogline_testkit::{Fixture, Identity, RepoBuilder, f1, f3, f5};
+use kenmap_core::classify::Flags;
+use kenmap_core::files::{self, Files};
+use kenmap_core::repo;
+use kenmap_testkit::{Fixture, Identity, RepoBuilder, f1, f3, f5};
 
 fn list(fixture: &Fixture) -> Files {
     let found = repo::discover(&fixture.path()).expect("the fixture is a repository");

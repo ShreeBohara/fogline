@@ -10,7 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = Path("/work/tree")
-PROBE = "FOGLINE_COVERAGE_PROBE"
+PROBE = "KENMAP_COVERAGE_PROBE"
 WIRE = sys.stdin.buffer
 
 
@@ -91,7 +91,7 @@ def run(spec):
     if spec["runner"] in ("jest", "vitest"):
         modules = ROOT / "node_modules"
         if not modules.exists():
-            modules.symlink_to("/opt/fogline/node_modules", target_is_directory=True)
+            modules.symlink_to("/opt/kenmap/node_modules", target_is_directory=True)
     if spec["runner"] == "pytest":
         args = ["/usr/local/bin/python3", "-m", "pytest", "-q", "--disable-warnings",
                 "-o", "addopts=", "--junitxml=" + str(out), target + ("::" + selector if selector else "")]
@@ -102,22 +102,22 @@ def run(spec):
         elif (cwd == ROOT and selector and target.startswith("tests/")
               and all((ROOT / name).is_file() for name in
                       ("tests/runtests.py", "tests/test_sqlite.py", "django/__init__.py"))):
-            args = ["/usr/local/bin/python3", "-I", "/opt/fogline/django_tests.py", target, selector]
+            args = ["/usr/local/bin/python3", "-I", "/opt/kenmap/django_tests.py", target, selector]
     elif spec["runner"] == "vitest":
         # Vite writes a compiled copy beside its input config. Keep this in tmpfs.
-        config = Path("/tmp/fogline-vitest.config.mjs")
-        config.write_bytes(Path("/opt/fogline/vitest.config.mjs").read_bytes())
-        args = ["/usr/local/bin/node", "/opt/fogline/node_modules/vitest/vitest.mjs",
+        config = Path("/tmp/kenmap-vitest.config.mjs")
+        config.write_bytes(Path("/opt/kenmap/vitest.config.mjs").read_bytes())
+        args = ["/usr/local/bin/node", "/opt/kenmap/node_modules/vitest/vitest.mjs",
                 "run", "--config", str(config), "--reporter=json",
                 "--outputFile=" + str(out)]
         if selector:
             args.extend(["-t", selector])
         args.append("./" + target)
     elif spec["runner"] == "jest":
-        config = {"rootDir": str(cwd), "cacheDirectory": "/tmp/fogline-jest",
+        config = {"rootDir": str(cwd), "cacheDirectory": "/tmp/kenmap-jest",
                   "testEnvironment": "node",
-                  "transform": {r"^.+\.[cm]?[jt]sx?$": "/opt/fogline/jest-transform.cjs"}}
-        args = ["/usr/local/bin/node", "/opt/fogline/node_modules/jest/bin/jest.js",
+                  "transform": {r"^.+\.[cm]?[jt]sx?$": "/opt/kenmap/jest-transform.cjs"}}
+        args = ["/usr/local/bin/node", "/opt/kenmap/node_modules/jest/bin/jest.js",
                 "--config", json.dumps(config), "--runInBand", "--runTestsByPath",
                 "--json", "--outputFile=" + str(out)]
         if selector:

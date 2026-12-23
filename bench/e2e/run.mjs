@@ -1,4 +1,4 @@
-// Exercise the shipped viewer through Fogline's real loopback server.
+// Exercise the shipped viewer through Kenmap's real loopback server.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -61,8 +61,8 @@ function options() {
   const runs = Number(values.runs ?? (values.django ? 5 : 3));
   if (!Number.isInteger(runs) || runs < 1 || runs > 25) throw Error("--runs must be 1 to 25.");
   const target = resolve(root, process.env.CARGO_TARGET_DIR ?? "target");
-  const relative = process.env.FOGLINE_E2E_CWD ?? process.cwd();
-  const binary = process.platform === "win32" ? "fogline.exe" : "fogline";
+  const relative = process.env.KENMAP_E2E_CWD ?? process.cwd();
+  const binary = process.platform === "win32" ? "kenmap.exe" : "kenmap";
   return {
     runs,
     engine: values.engine,
@@ -93,9 +93,9 @@ async function makeFixture(repo, largeFixture) {
     ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: resolve(repo, ".git", "fixture.gitconfig"),
-    GIT_AUTHOR_NAME: "Fogline Fixture",
+    GIT_AUTHOR_NAME: "Kenmap Fixture",
     GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-    GIT_COMMITTER_NAME: "Fogline Fixture",
+    GIT_COMMITTER_NAME: "Kenmap Fixture",
     GIT_COMMITTER_EMAIL: "fixture@example.invalid",
     GIT_AUTHOR_DATE: "2026-01-01T12:00:00Z",
     GIT_COMMITTER_DATE: "2026-01-01T12:00:00Z",
@@ -195,12 +195,12 @@ async function withServer(binary, repo, opened) {
   try {
     const url = await new Promise((done, fail) => {
       deadline = setTimeout(
-        () => fail(Error("Fogline timed out before reporting its URL.")),
+        () => fail(Error("Kenmap timed out before reporting its URL.")),
         timeout,
       );
-      child.once("error", (error) => fail(Error(`Could not start Fogline: ${error.message}`)));
+      child.once("error", (error) => fail(Error(`Could not start Kenmap: ${error.message}`)));
       child.once("close", (code) =>
-        fail(Error(`Fogline stopped before reporting its URL (${code}).`)),
+        fail(Error(`Kenmap stopped before reporting its URL (${code}).`)),
       );
       lines.once("line", (line) => {
         try {
@@ -211,7 +211,7 @@ async function withServer(binary, repo, opened) {
           assert(base.port && /^\/[a-zA-Z0-9_-]+\/$/.test(base.pathname));
           done(base);
         } catch {
-          fail(Error("Fogline did not report its loopback viewer URL as JSON."));
+          fail(Error("Kenmap did not report its loopback viewer URL as JSON."));
         }
       });
     });
@@ -323,10 +323,10 @@ async function sample(browser, config, repo, screenshot = null) {
     page.setDefaultTimeout(timeout);
     if (config.largeFixture) await page.addInitScript(installDrawProbe);
     await page.addInitScript(() => {
-      window.foglineReadyEvents = [];
-      window.addEventListener("fogline:ready", ({ detail }) => {
+      window.kenmapReadyEvents = [];
+      window.addEventListener("kenmap:ready", ({ detail }) => {
         const frame = { at: performance.now(), cells: detail.cells, paintedAt: null };
-        window.foglineReadyEvents.push(frame);
+        window.kenmapReadyEvents.push(frame);
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
             frame.paintedAt = performance.now();
@@ -359,7 +359,7 @@ async function sample(browser, config, repo, screenshot = null) {
       try {
         await page.goto(base.href, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(
-          () => window.__fogline?.ready && window.foglineReadyEvents[0]?.paintedAt != null,
+          () => window.__kenmap?.ready && window.kenmapReadyEvents[0]?.paintedAt != null,
         );
       } catch {
         throw Error(
@@ -367,7 +367,7 @@ async function sample(browser, config, repo, screenshot = null) {
         );
       }
       const timing = await page.evaluate(() => ({
-        ...window.foglineReadyEvents[0],
+        ...window.kenmapReadyEvents[0],
         origin: performance.timeOrigin,
         resources: performance.getEntriesByType("resource").map((entry) => ({
           url: entry.name,
@@ -394,7 +394,7 @@ async function sample(browser, config, repo, screenshot = null) {
         if (manifest.options.structure) {
           // The fog remains the default. Measure a real provenance frame by
           // selecting it as soon as its columns arrive, then waiting for paint.
-          await page.waitForFunction(() => window.__fogline?.origins === true);
+          await page.waitForFunction(() => window.__kenmap?.origins === true);
           await page.getByRole("combobox", { name: "Map layer" }).selectOption("surviving");
         } else {
           await page
@@ -465,7 +465,7 @@ async function sample(browser, config, repo, screenshot = null) {
       assert(jsGzipBytes > 0 && jsGzipBytes <= gzipBudget, `JS gzip budget: ${jsGzipBytes} bytes`);
       if (config.largeFixture === 50000) await checkRangeNavigation(page);
       assert.equal(
-        await page.evaluate(() => window.foglineReadyEvents.length),
+        await page.evaluate(() => window.kenmapReadyEvents.length),
         1,
         "one ready event",
       );
@@ -500,7 +500,7 @@ function median(values) {
 }
 
 async function run(config) {
-  const temp = await mkdtemp(join(tmpdir(), "fogline-e2e-"));
+  const temp = await mkdtemp(join(tmpdir(), "kenmap-e2e-"));
   try {
     const repo =
       config.repo ?? join(temp, config.largeFixture ? `fixture-${config.largeFixture}` : "fixture");
@@ -518,8 +518,8 @@ async function run(config) {
     await mkdir(config.artifacts, { recursive: true });
     const engine = requireViewer("playwright")[config.engine];
     const browser = await engine.launch(
-      config.engine === "chromium" && process.env.FOGLINE_CHROME
-        ? { executablePath: process.env.FOGLINE_CHROME }
+      config.engine === "chromium" && process.env.KENMAP_CHROME
+        ? { executablePath: process.env.KENMAP_CHROME }
         : {},
     );
     try {
@@ -656,6 +656,6 @@ try {
   if (config) await run(config);
   else console.log(help);
 } catch (error) {
-  console.error(`fogline e2e: ${error.message}`);
+  console.error(`kenmap e2e: ${error.message}`);
   process.exitCode = 1;
 }

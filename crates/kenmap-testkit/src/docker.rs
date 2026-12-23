@@ -1,7 +1,7 @@
 //! A stand-in for Docker, so tests of the exercise flow run anywhere.
 //!
-//! Fogline grades an answer by running a project's test in a Docker
-//! container. The script installed here answers Fogline's Docker commands
+//! Kenmap grades an answer by running a project's test in a Docker
+//! container. The script installed here answers Kenmap's Docker commands
 //! instead and grades by looking for a piece of text in the answer, so a
 //! test can say which answers pass. It needs only `sh` and `gzip`, which is
 //! why it exists for Unix only.
@@ -49,7 +49,7 @@ impl FakeDocker {
         std::env::join_paths(folders).expect("PATH folders join")
     }
 
-    /// While slow, every test run waits until Fogline removes its container.
+    /// While slow, every test run waits until Kenmap removes its container.
     pub fn set_slow(&self, slow: bool) -> io::Result<()> {
         let flag = self.dir.path().join("slow");
         if slow {

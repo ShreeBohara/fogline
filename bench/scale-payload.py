@@ -30,7 +30,7 @@ def fixture(root, count):
 
 
 def measure(binary, count):
-    with tempfile.TemporaryDirectory(prefix="fogline-payload-") as directory:
+    with tempfile.TemporaryDirectory(prefix="kenmap-payload-") as directory:
         root = pathlib.Path(directory)
         repo = fixture(root, count)
         start = time.monotonic()
@@ -54,7 +54,7 @@ def measure(binary, count):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bin", default="target/release/fogline")
+    parser.add_argument("--bin", default="target/release/kenmap")
     parser.add_argument("--files", type=int, default=100_000)
     args = parser.parse_args()
     print(json.dumps(measure(str(pathlib.Path(args.bin).resolve()), args.files), indent=2))

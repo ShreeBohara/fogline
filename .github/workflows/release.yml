@@ -100,18 +100,18 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @fogline/viewer run build
+      - run: pnpm --filter @kenmap/viewer run build
       # No build cache on purpose: a release is built from scratch.
       - name: Build
         env:
-          # The binary reports this as its commit in `fogline version --json`.
-          FOGLINE_REQUIRE_VIEWER: "1"
-          FOGLINE_BUILD_COMMIT: ${{ github.sha }}
-        run: cargo build --release --locked --target "$TARGET" -p fogline
+          # The binary reports this as its commit in `kenmap version --json`.
+          KENMAP_REQUIRE_VIEWER: "1"
+          KENMAP_BUILD_COMMIT: ${{ github.sha }}
+        run: cargo build --release --locked --target "$TARGET" -p kenmap
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: fogline-${{ matrix.target }}
-          path: target/${{ matrix.target }}/release/fogline${{ matrix.exe }}
+          name: kenmap-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/kenmap${{ matrix.exe }}
           if-no-files-found: error
           retention-days: 7
           # A job that runs again replaces what its earlier attempt uploaded.
@@ -136,7 +136,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: fogline-*
+          pattern: kenmap-*
           path: artifacts
       # Uploading an artifact drops the executable bit. The pack script puts
       # it back, and tarballs and archives carry it from here on.
@@ -160,17 +160,17 @@ jobs:
       - name: Make the release archives and their checksums
         run: |
           mkdir archives
-          for dir in artifacts/fogline-*; do
-            target="${dir#artifacts/fogline-}"
-            if [ -f "$dir/fogline.exe" ]; then
-              zip --quiet --junk-paths "archives/fogline-$target.zip" "$dir/fogline.exe" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
+          for dir in artifacts/kenmap-*; do
+            target="${dir#artifacts/kenmap-}"
+            if [ -f "$dir/kenmap.exe" ]; then
+              zip --quiet --junk-paths "archives/kenmap-$target.zip" "$dir/kenmap.exe" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
             else
-              chmod 755 "$dir/fogline"
-              tar -czf "archives/fogline-$target.tar.gz" -C "$dir" fogline -C "$GITHUB_WORKSPACE" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
+              chmod 755 "$dir/kenmap"
+              tar -czf "archives/kenmap-$target.tar.gz" -C "$dir" kenmap -C "$GITHUB_WORKSPACE" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
             fi
           done
           cd archives
-          sha256sum fogline-* > SHA256SUMS
+          sha256sum kenmap-* > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -210,7 +210,7 @@ jobs:
           path: archives
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: archives/fogline-*
+          subject-path: archives/kenmap-*
 
   # No token is stored anywhere. npm accepts this job's identity because the
   # packages name this repository, this workflow file and this environment as
@@ -333,14 +333,14 @@ jobs:
           # be reused by every later attempt.
           output=""
           for attempt in 1 2 3 4 5 6; do
-            if output="$(npm_config_cache="$RUNNER_TEMP/npm-cache-$attempt" npx --yes "fogline@$version" version)"; then
+            if output="$(npm_config_cache="$RUNNER_TEMP/npm-cache-$attempt" npx --yes "kenmap@$version" version)"; then
               break
             fi
             echo "Attempt $attempt failed. Waiting 20 seconds."
             sleep 20
           done
           echo "$output"
-          [ "$output" = "fogline $version" ]
+          [ "$output" = "kenmap $version" ]
           node "$GITHUB_WORKSPACE/scripts/scan-smoke.mjs" make fixture
-          npm_config_cache="$RUNNER_TEMP/npm-cache-$attempt" npx --yes "fogline@$version" scan fixture --json |
+          npm_config_cache="$RUNNER_TEMP/npm-cache-$attempt" npx --yes "kenmap@$version" scan fixture --json |
             node "$GITHUB_WORKSPACE/scripts/scan-smoke.mjs" check

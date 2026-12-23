@@ -1,6 +1,6 @@
 [package]
-name = "fogline-core"
-description = "The Fogline engine: reads a git repository and produces the facts behind its map."
+name = "kenmap-core"
+description = "The Kenmap engine: reads a git repository and produces the facts behind its map."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,7 +24,7 @@ tree-sitter-rust = "0.24.2"
 tree-sitter-typescript = "0.23.2"
 
 [dev-dependencies]
-fogline-testkit.workspace = true
+kenmap-testkit.workspace = true
 tempfile.workspace = true
 
 [lints]

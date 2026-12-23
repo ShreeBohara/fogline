@@ -8,14 +8,14 @@
 
 use std::collections::BTreeMap;
 
-use fogline_core::aggregate::{self, SignatureTotals};
-use fogline_core::attribution::{self, Class};
-use fogline_core::history::{self, Commit, History};
-use fogline_core::repo;
-use fogline_core::signatures::{self, Kind};
-use fogline_testkit::{f1, f2, f3};
+use kenmap_core::aggregate::{self, SignatureTotals};
+use kenmap_core::attribution::{self, Class};
+use kenmap_core::history::{self, Commit, History};
+use kenmap_core::repo;
+use kenmap_core::signatures::{self, Kind};
+use kenmap_testkit::{f1, f2, f3};
 
-fn read(fixture: &fogline_testkit::Fixture) -> History {
+fn read(fixture: &kenmap_testkit::Fixture) -> History {
     let found = repo::discover(&fixture.path()).expect("the fixture is a repository");
     history::read(&found, 3).expect("its history can be read")
 }

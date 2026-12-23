@@ -1,7 +1,7 @@
 //! The review queue consumes the original on-disk receipt format without
 //! migration, and practice follows the code: across squash merges, amended
 //! commits, linked worktrees and fresh clones of the same repository.
-use fogline_testkit::{Identity, RepoBuilder};
+use kenmap_testkit::{Identity, RepoBuilder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -60,11 +60,11 @@ fn existing_receipts_schedule_by_exact_function_and_distinct_utc_days() {
     record("past-end.json", 4, 6, today * 86400, &blob);
     let before = fixture.snapshot().unwrap();
     let run = |args: &[&str]| -> Value {
-        let output = Command::new(env!("CARGO_BIN_EXE_fogline"))
+        let output = Command::new(env!("CARGO_BIN_EXE_kenmap"))
             .args(args)
             .arg("--repo")
             .arg(&root)
-            .env("FOGLINE_STATE_DIR", local.path())
+            .env("KENMAP_STATE_DIR", local.path())
             .output()
             .unwrap();
         assert!(
@@ -84,7 +84,7 @@ fn existing_receipts_schedule_by_exact_function_and_distinct_utc_days() {
     let first = fsrs.next_states(None, 0.9, 0).unwrap().good;
     let second = fsrs.next_states(Some(first.memory), 0.9, 5).unwrap().good;
     let next = old + 5 + second.interval.round().max(1.0) as u64;
-    let (year, month, day) = fogline_core::bundle::utc_date((next * 86400) as i64);
+    let (year, month, day) = kenmap_core::bundle::utc_date((next * 86400) as i64);
     assert_eq!(
         due["reviews"][0]["due_date"],
         format!("{year:04}-{month:02}-{day:02}")
@@ -156,9 +156,9 @@ fn identical_source_and_test_carry_practice_to_any_revision() {
             .git(["checkout", "--quiet", "--detach", revision])
             .unwrap();
         let before = fixture.snapshot().unwrap();
-        let report = Command::new(env!("CARGO_BIN_EXE_fogline"))
+        let report = Command::new(env!("CARGO_BIN_EXE_kenmap"))
             .current_dir(&root)
-            .env("FOGLINE_STATE_DIR", local.path())
+            .env("KENMAP_STATE_DIR", local.path())
             .args(["who", "total.py"])
             .output()
             .unwrap();
@@ -217,12 +217,12 @@ fn receipts_for(state: &Path, first_commit: &str, revision: &str) -> PathBuf {
 }
 
 fn verified_lines(dir: &Path, state: &Path) -> u64 {
-    let report = Command::new(env!("CARGO_BIN_EXE_fogline"))
+    let report = Command::new(env!("CARGO_BIN_EXE_kenmap"))
         .current_dir(dir)
-        .env("FOGLINE_STATE_DIR", state)
+        .env("KENMAP_STATE_DIR", state)
         .args(["who", "total.py"])
         .output()
-        .expect("run fogline who");
+        .expect("run kenmap who");
     assert!(
         report.status.success(),
         "{}",
@@ -467,10 +467,10 @@ fn old_receipts_from_other_folders_count_where_source_and_test_are_identical() {
         4,
         "practice from a worktree and from a clone"
     );
-    let queue = Command::new(env!("CARGO_BIN_EXE_fogline"))
+    let queue = Command::new(env!("CARGO_BIN_EXE_kenmap"))
         .args(["reviews", "--all", "--json", "--repo"])
         .arg(&main)
-        .env("FOGLINE_STATE_DIR", state.path())
+        .env("KENMAP_STATE_DIR", state.path())
         .output()
         .unwrap();
     let queue: Value = serde_json::from_slice(&queue.stdout).unwrap();
@@ -570,10 +570,10 @@ fn a_receipt_with_a_path_outside_the_repository_is_skipped() {
             odd["symbol"] = json!("odd");
             odd[field] = json!(path);
             write(&receipts_for(state.path(), "another", &head), &odd);
-            let output = Command::new(env!("CARGO_BIN_EXE_fogline"))
+            let output = Command::new(env!("CARGO_BIN_EXE_kenmap"))
                 .args(["reviews", "--all", "--json", "--repo"])
                 .arg(fixture.path())
-                .env("FOGLINE_STATE_DIR", state.path())
+                .env("KENMAP_STATE_DIR", state.path())
                 .output()
                 .unwrap();
             assert!(

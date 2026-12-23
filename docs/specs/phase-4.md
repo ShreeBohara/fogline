@@ -20,7 +20,7 @@ Links use a URL fragment so a static server needs no routing rules. The state in
 
 ## Export boundary
 
-`fogline open` serves source to the local reader on demand. `fogline export` omits source text and per-line source files by default. An export with `--include-source` contains the pinned source for supported text files. Each source response names its file index and revision. Switching to the commit-author gutter uses numbers assigned by first appearance within that file. Explicitly sharing such an export shares those files. Structure metadata includes identifiers and paths. The bundle omits commit author names and addresses.
+`kenmap open` serves source to the local reader on demand. `kenmap export` omits source text and per-line source files by default. An export with `--include-source` contains the pinned source for supported text files. Each source response names its file index and revision. Switching to the commit-author gutter uses numbers assigned by first appearance within that file. Explicitly sharing such an export shares those files. Structure metadata includes identifiers and paths. The bundle omits commit author names and addresses.
 
 ## Gallery and revision comparison
 

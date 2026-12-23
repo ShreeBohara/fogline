@@ -266,7 +266,7 @@ byId("filters").addEventListener("submit", (event) => event.preventDefault());
     const result = await fetch("comparison.json");
     if (!result.ok) throw new Error("unavailable");
     comparison = await result.json();
-    document.title = `${comparison.name} · Revision comparison · Fogline`;
+    document.title = `${comparison.name} · Revision comparison · Kenmap`;
     byId("name").textContent = comparison.name;
     const revisions = `${comparison.base.slice(0, 10)} → ${comparison.head.slice(0, 10)}`;
     byId("revisions").textContent = comparison.mergeBase ? `Merge base ${revisions}` : revisions;

@@ -34,7 +34,7 @@ use crate::repo::Repository;
 use crate::signatures;
 
 /// The format of the bundle. The viewer reads this one and refuses others.
-pub const SCHEMA: &str = "fogline.bundle/0";
+pub const SCHEMA: &str = "kenmap.bundle/0";
 
 /// The names of the four files.
 pub const MANIFEST: &str = "manifest.json";
@@ -173,7 +173,7 @@ pub fn build_with_evidence(
     let manifest = Manifest {
         schema: SCHEMA,
         engine: Engine {
-            name: "fogline",
+            name: "kenmap",
             version: env!("CARGO_PKG_VERSION"),
             signatures: signatures::VERSION,
         },
@@ -787,8 +787,8 @@ mod tests {
     fn the_manifest_names_the_commit_the_engine_and_the_options() {
         let bundle = build(&repository(), &files(vec![]), Some(&history()));
         let manifest = parsed(&bundle.manifest);
-        assert_eq!(manifest["schema"], "fogline.bundle/0");
-        assert_eq!(manifest["engine"]["name"], "fogline");
+        assert_eq!(manifest["schema"], "kenmap.bundle/0");
+        assert_eq!(manifest["engine"]["name"], "kenmap");
         assert_eq!(manifest["engine"]["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(manifest["engine"]["signatures"], signatures::VERSION);
         assert_eq!(

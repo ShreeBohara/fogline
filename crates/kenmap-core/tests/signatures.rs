@@ -6,7 +6,7 @@
 //! tool `gh`, signed in, so it does not run with the other tests:
 //!
 //! ```text
-//! cargo test -p fogline-core --test signatures -- --ignored --nocapture
+//! cargo test -p kenmap-core --test signatures -- --ignored --nocapture
 //! ```
 //!
 //! A commit can disappear with its repository. When this fails for that
@@ -14,7 +14,7 @@
 
 use std::process::Command;
 
-use fogline_core::signatures::{self, Rule};
+use kenmap_core::signatures::{self, Rule};
 
 /// Asks GitHub for one field of a commit, as plain text.
 fn ask(repository: &str, commit: &str, field: &str) -> String {

@@ -99,12 +99,12 @@ await withServer(directory, async (base) => {
       }
       for (const repo of repos) {
         await page.getByRole("link", { name: repo.name, exact: true }).press("Enter");
-        await page.waitForFunction(() => window.__fogline?.ready && window.__fogline.cells > 0);
+        await page.waitForFunction(() => window.__kenmap?.ready && window.__kenmap.cells > 0);
         assert.equal(new URL(page.url()).pathname, `/maps/${repo.slug}/`);
         const metadata = page.locator('meta[property="og:image"]');
         const image = new URL(await metadata.getAttribute("content"), page.url());
         assert(image.pathname.endsWith(`/maps/${repo.slug}/social.png`));
-        assert.equal(await page.title(), `${repo.name} · Fogline atlas`);
+        assert.equal(await page.title(), `${repo.name} · Kenmap atlas`);
         await page.locator(".guide li button").first().click();
         await page.getByRole("heading", { name: "Source was omitted" }).waitFor();
         await page.goto(base);

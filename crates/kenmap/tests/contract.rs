@@ -1,8 +1,8 @@
 //! Black-box contract tests (spec section 7).
 //!
-//! These run a `fogline` executable and look only at what a user can observe:
+//! These run a `kenmap` executable and look only at what a user can observe:
 //! exit code, stdout and stderr, and the bundle it writes. They know nothing
-//! about the code behind it. Set `FOGLINE_BIN` to point them at another
+//! about the code behind it. Set `KENMAP_BIN` to point them at another
 //! build, such as a release binary or a different implementation of the
 //! engine.
 
@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fogline_testkit::{Fixture, f1, f2, f3, f4, f5};
+use kenmap_testkit::{Fixture, f1, f2, f3, f4, f5};
 use sha2::{Digest, Sha256};
 
 #[derive(Debug)]
@@ -23,15 +23,15 @@ struct Outcome {
 }
 
 fn binary() -> PathBuf {
-    env::var_os("FOGLINE_BIN").map_or_else(
-        || PathBuf::from(env!("CARGO_BIN_EXE_fogline")),
+    env::var_os("KENMAP_BIN").map_or_else(
+        || PathBuf::from(env!("CARGO_BIN_EXE_kenmap")),
         PathBuf::from,
     )
 }
 
 /// The binary with these arguments, ready for a test to adjust its
 /// environment before running it.
-fn fogline_command<I, S>(args: I) -> Command
+fn kenmap_command<I, S>(args: I) -> Command
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
@@ -42,7 +42,7 @@ where
 }
 
 fn run(mut command: Command) -> Outcome {
-    let output = command.output().expect("the fogline binary should start");
+    let output = command.output().expect("the kenmap binary should start");
     Outcome {
         code: output.status.code(),
         stdout: String::from_utf8(output.stdout).expect("stdout should be UTF-8"),
@@ -50,16 +50,16 @@ fn run(mut command: Command) -> Outcome {
     }
 }
 
-fn fogline<I, S>(args: I) -> Outcome
+fn kenmap<I, S>(args: I) -> Outcome
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    run(fogline_command(args))
+    run(kenmap_command(args))
 }
 
 fn scan(path: &Path) -> Outcome {
-    fogline([OsStr::new("scan"), path.as_os_str()])
+    kenmap([OsStr::new("scan"), path.as_os_str()])
 }
 
 /// Every failure looks the same from outside: its exit code, nothing on
@@ -67,7 +67,7 @@ fn scan(path: &Path) -> Outcome {
 fn assert_fails(run: &Outcome, code: i32, says: &str) {
     assert_eq!(run.code, Some(code), "{run:?}");
     assert_eq!(run.stdout, "", "{run:?}");
-    assert!(run.stderr.starts_with("fogline: "), "{run:?}");
+    assert!(run.stderr.starts_with("kenmap: "), "{run:?}");
     assert!(run.stderr.contains(says), "expected {says:?} in {run:?}");
 }
 
@@ -83,7 +83,7 @@ fn is_version(text: &str) -> bool {
 
 #[test]
 fn version_prints_the_name_and_a_version_on_stdout() {
-    let run = fogline(["version"]);
+    let run = kenmap(["version"]);
     assert_eq!(run.code, Some(0));
     assert_eq!(run.stderr, "");
     let line = run
@@ -91,21 +91,21 @@ fn version_prints_the_name_and_a_version_on_stdout() {
         .strip_suffix('\n')
         .expect("output should end with a newline");
     let version = line
-        .strip_prefix("fogline ")
+        .strip_prefix("kenmap ")
         .expect("output should start with the name");
     assert!(is_version(version), "not a version: {version:?}");
 }
 
 #[test]
 fn the_version_flag_prints_the_same_line_as_the_version_command() {
-    let flag = fogline(["--version"]);
+    let flag = kenmap(["--version"]);
     assert_eq!(flag.code, Some(0));
-    assert_eq!(flag.stdout, fogline(["version"]).stdout);
+    assert_eq!(flag.stdout, kenmap(["version"]).stdout);
 }
 
 #[test]
 fn version_json_is_one_line_with_the_documented_fields() {
-    let run = fogline(["version", "--json"]);
+    let run = kenmap(["version", "--json"]);
     assert_eq!(run.code, Some(0));
     assert_eq!(run.stderr, "");
     assert_eq!(run.stdout.lines().count(), 1);
@@ -120,7 +120,7 @@ fn version_json_is_one_line_with_the_documented_fields() {
     fields.sort_unstable();
     assert_eq!(fields, ["commit", "git", "name", "target", "version"]);
 
-    assert_eq!(report["name"], "fogline");
+    assert_eq!(report["name"], "kenmap");
     assert!(report["version"].as_str().is_some_and(is_version));
     assert!(report["target"].as_str().is_some_and(|t| !t.is_empty()));
     assert!(report["commit"].is_null() || report["commit"].is_string());
@@ -130,7 +130,7 @@ fn version_json_is_one_line_with_the_documented_fields() {
 
 #[test]
 fn an_unknown_flag_is_a_usage_error_and_prints_nothing_on_stdout() {
-    let run = fogline(["--no-such-flag"]);
+    let run = kenmap(["--no-such-flag"]);
     assert_eq!(run.code, Some(2));
     assert_eq!(run.stdout, "");
     assert!(!run.stderr.is_empty());
@@ -138,7 +138,7 @@ fn an_unknown_flag_is_a_usage_error_and_prints_nothing_on_stdout() {
 
 #[test]
 fn help_goes_to_stdout_and_names_the_commands() {
-    let run = fogline(["--help"]);
+    let run = kenmap(["--help"]);
     assert_eq!(run.code, Some(0));
     assert_eq!(run.stderr, "");
     for command in ["scan", "version"] {
@@ -161,7 +161,7 @@ fn assert_scanned(run: &Outcome, commit: &str) {
     assert_eq!(run.code, Some(0), "{run:?}");
     assert_eq!(run.stdout, "", "{run:?}");
     let header = run.stderr.lines().next().unwrap_or_default();
-    assert!(header.starts_with("fogline "), "{run:?}");
+    assert!(header.starts_with("kenmap "), "{run:?}");
     assert!(header.contains(&format!(" @ {commit} ")), "{run:?}");
 }
 
@@ -285,7 +285,7 @@ fn notes_about_git(run: &Outcome) -> Vec<&str> {
 
 /// The git that the binary found, as its major and minor number.
 fn git_in_use() -> (u32, u32) {
-    let run = fogline(["version", "--json"]);
+    let run = kenmap(["version", "--json"]);
     let report: serde_json::Value = serde_json::from_str(&run.stdout).expect("stdout is JSON");
     let version = report["git"].as_str().expect("the version of git");
     let mut numbers = version.split('.').map(str::parse::<u32>);
@@ -351,7 +351,7 @@ fn scan_prints_the_same_summary_for_any_number_of_jobs() {
         let by_default = scan(&path);
         assert_eq!(by_default.code, Some(0), "{by_default:?}");
         for jobs in ["1", "4", "11", "64"] {
-            let run = fogline([
+            let run = kenmap([
                 OsStr::new("scan"),
                 OsStr::new("--jobs"),
                 OsStr::new(jobs),
@@ -367,7 +367,7 @@ fn scan_prints_the_same_summary_for_any_number_of_jobs() {
 #[test]
 fn scan_with_history_none_reads_only_the_files() {
     let fixture = f3::build().unwrap();
-    let run = fogline([
+    let run = kenmap([
         OsStr::new("scan"),
         OsStr::new("--history"),
         OsStr::new("none"),
@@ -383,7 +383,7 @@ fn scan_with_history_none_reads_only_the_files() {
 #[test]
 fn a_number_of_jobs_that_is_not_1_to_64_is_a_usage_error() {
     for jobs in ["0", "65", "many"] {
-        let run = fogline(["scan", "--jobs", jobs]);
+        let run = kenmap(["scan", "--jobs", jobs]);
         assert_eq!(run.code, Some(2), "--jobs {jobs}: {run:?}");
         assert_eq!(run.stdout, "", "{run:?}");
         assert!(run.stderr.contains("--jobs"), "{run:?}");
@@ -392,7 +392,7 @@ fn a_number_of_jobs_that_is_not_1_to_64_is_a_usage_error() {
 
 #[test]
 fn a_history_choice_that_does_not_exist_is_a_usage_error() {
-    let run = fogline(["scan", "--history", "some"]);
+    let run = kenmap(["scan", "--history", "some"]);
     assert_eq!(run.code, Some(2), "{run:?}");
     assert_eq!(run.stdout, "", "{run:?}");
     assert!(run.stderr.contains("--history"), "{run:?}");
@@ -415,7 +415,7 @@ fn scan_ignores_the_attributes_file_of_the_user() {
         "*.py binary\n*.md binary\n",
     )
     .unwrap();
-    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
     command.env("XDG_CONFIG_HOME", config.path());
     let run = run(command);
 
@@ -441,7 +441,7 @@ fn scan_ignores_the_big_file_threshold_of_the_user() {
         "[core]\n\tbigFileThreshold = 1\n",
     )
     .unwrap();
-    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
     command
         .env("HOME", home.path())
         .env_remove("GIT_CONFIG_GLOBAL");
@@ -514,7 +514,7 @@ fn scan_of_a_partial_clone_reads_the_files_when_history_is_left_out() {
     let clone = source.partial_clone(true).unwrap();
     let before = clone.snapshot().unwrap();
 
-    let run = fogline([
+    let run = kenmap([
         OsStr::new("scan"),
         OsStr::new("--history"),
         OsStr::new("none"),
@@ -644,7 +644,7 @@ fn scan_never_takes_git_from_the_scanned_folder() {
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let scan_with = |path: String| {
-        let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+        let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
         command.env("PATH", &path);
         let run = run(command);
         assert!(!marker.exists(), "PATH={path} started the program: {run:?}");
@@ -685,7 +685,7 @@ fn scan_never_starts_a_program_that_lies_in_the_folder() {
     let mut path = env::var_os("PATH").unwrap();
     path.push(":.");
 
-    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
     command.env("PATH", path);
     let run = run(command);
 
@@ -790,9 +790,9 @@ fn scan_and_who_start_no_program_that_the_repository_names() {
     let before = fixture.snapshot().unwrap();
 
     let scanned = scan(&fixture.path());
-    let mut who = fogline_command(["who", "src/app.py", "--repo"]);
+    let mut who = kenmap_command(["who", "src/app.py", "--repo"]);
     who.arg(fixture.path())
-        .env("FOGLINE_STATE_DIR", outside.path().join("state"));
+        .env("KENMAP_STATE_DIR", outside.path().join("state"));
     let explained = run(who);
 
     assert_eq!(fs::read_to_string(&started).unwrap_or_default(), "");
@@ -858,7 +858,7 @@ fn scan_says_when_head_is_detached() {
 fn scan_ignores_git_dir_in_the_environment() {
     let fixture = f1::build().unwrap();
     let other = f4::build().unwrap();
-    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
     command.env("GIT_DIR", other.path().join(".git"));
     let run = run(command);
     assert_scanned(&run, F1_SHORT);
@@ -896,7 +896,7 @@ fn scan_of_a_repository_with_no_commits_exits_with_3() {
 fn scan_without_git_exits_with_4() {
     let fixture = f1::build().unwrap();
     let empty = tempfile::tempdir().unwrap();
-    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
     command.env("PATH", empty.path());
     let run = run(command);
     assert_fails(&run, 4, "git was not found");
@@ -916,7 +916,7 @@ fn scan_with_a_git_older_than_2_25_exits_with_4() {
     fs::write(&fake, "#!/bin/sh\necho 'git version 2.20.1'\n").unwrap();
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
 
-    let mut command = fogline_command([OsStr::new("scan"), fixture.path().as_os_str()]);
+    let mut command = kenmap_command([OsStr::new("scan"), fixture.path().as_os_str()]);
     command.env("PATH", bin.path());
     let run = run(command);
     assert_fails(&run, 4, "git 2.20.1 is too old");
@@ -938,7 +938,7 @@ fn scan_out(repo: &Path, out: &Path, options: &[&str]) -> Outcome {
     let mut args: Vec<&OsStr> = vec![OsStr::new("scan")];
     args.extend(options.iter().map(OsStr::new));
     args.extend([OsStr::new("--out"), out.as_os_str(), repo.as_os_str()]);
-    fogline(args)
+    kenmap(args)
 }
 
 /// A scan that wrote its bundle: a summary that ends with the bundle's
@@ -995,7 +995,7 @@ fn scan_out_writes_the_four_files_of_a_bundle() {
     assert!(run.stderr.starts_with(&plain.stderr), "{run:?}");
 
     let manifest = json(&out, "manifest.json");
-    assert_eq!(manifest["schema"], "fogline.bundle/0");
+    assert_eq!(manifest["schema"], "kenmap.bundle/0");
     assert_eq!(manifest["repo"]["head"]["sha"], f1::HEAD);
     assert_eq!(manifest["repo"]["head"]["ref"], "main");
     assert_eq!(manifest["repo"]["head"]["committed_at"], f1::COMMITTED_AT);
@@ -1072,12 +1072,12 @@ fn two_scans_write_the_same_bytes_except_run_json() {
 
 /// The golden bundles in `tests/contract/` pin the format and every number
 /// in it. When a change to either is intended, write them again with
-/// `FOGLINE_BLESS=1 cargo test -p fogline --test contract`, and review the
+/// `KENMAP_BLESS=1 cargo test -p kenmap --test contract`, and review the
 /// difference like any other change.
 #[test]
 fn the_bundles_of_the_fixtures_match_their_golden_copies() {
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/contract");
-    let bless = env::var_os("FOGLINE_BLESS").is_some();
+    let bless = env::var_os("KENMAP_BLESS").is_some();
     for (name, fixture) in [
         ("f1", f1::build().unwrap()),
         ("f2", f2::build().unwrap()),
@@ -1095,7 +1095,7 @@ fn the_bundles_of_the_fixtures_match_their_golden_copies() {
                 continue;
             }
             let expected = fs::read_to_string(&path).unwrap_or_else(|err| {
-                panic!("{}: {err}. FOGLINE_BLESS=1 writes it.", path.display())
+                panic!("{}: {err}. KENMAP_BLESS=1 writes it.", path.display())
             });
             let (expected, actual) = comparable(file, expected, actual);
             assert!(

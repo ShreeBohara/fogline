@@ -4,12 +4,12 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use fogline_testkit::f1;
+use kenmap_testkit::f1;
 use serde_json::Value;
 
-fn fogline(dir: &Path) -> Command {
+fn kenmap(dir: &Path) -> Command {
     let mut command = Command::new(
-        std::env::var_os("FOGLINE_BIN").unwrap_or_else(|| env!("CARGO_BIN_EXE_fogline").into()),
+        std::env::var_os("KENMAP_BIN").unwrap_or_else(|| env!("CARGO_BIN_EXE_kenmap").into()),
     );
     command.current_dir(dir);
     command
@@ -26,9 +26,9 @@ fn json_is_the_same_manifest_for_defaults_subdirectories_and_worker_counts() {
     let repo = fixture.path();
     let original = fixture.snapshot().unwrap();
 
-    let first = fogline(&repo).args(["scan", "--json"]).output().unwrap();
+    let first = kenmap(&repo).args(["scan", "--json"]).output().unwrap();
     let stderr = success(&first);
-    assert!(stderr.starts_with("fogline "));
+    assert!(stderr.starts_with("kenmap "));
     assert!(!stderr.contains("  timings"));
     assert!(first.stdout.ends_with(b"\n"));
     assert_eq!(
@@ -36,10 +36,10 @@ fn json_is_the_same_manifest_for_defaults_subdirectories_and_worker_counts() {
         1
     );
     let manifest: Value = serde_json::from_slice(&first.stdout).unwrap();
-    assert_eq!(manifest["schema"], "fogline.bundle/0");
+    assert_eq!(manifest["schema"], "kenmap.bundle/0");
     assert_eq!(manifest["repo"]["head"]["sha"], f1::HEAD);
 
-    let other = fogline(&repo)
+    let other = kenmap(&repo)
         .args(["scan", "src", "--jobs", "1", "--json"])
         .output()
         .unwrap();
@@ -53,7 +53,7 @@ fn json_out_and_timings_share_manifest_and_run_measurements() {
     let fixture = f1::build().unwrap();
     let temp = tempfile::tempdir().unwrap();
     let destination = temp.path().join("bundle");
-    let output = fogline(&fixture.path())
+    let output = kenmap(&fixture.path())
         .args(["scan", "--json", "--timings", "--jobs", "64", "--out"])
         .arg(&destination)
         .output()
@@ -86,7 +86,7 @@ fn json_out_and_timings_share_manifest_and_run_measurements() {
 #[test]
 fn global_timings_without_json_or_history_leave_stdout_empty() {
     let fixture = f1::build().unwrap();
-    let output = fogline(&fixture.path())
+    let output = kenmap(&fixture.path())
         .args(["--timings", "scan", "--history", "none"])
         .output()
         .unwrap();
@@ -100,7 +100,7 @@ fn global_timings_without_json_or_history_leave_stdout_empty() {
 #[test]
 fn json_without_history_reports_the_scan_option() {
     let fixture = f1::build().unwrap();
-    let output = fogline(&fixture.path())
+    let output = kenmap(&fixture.path())
         .args(["scan", "--json", "--history", "none"])
         .output()
         .unwrap();
@@ -117,7 +117,7 @@ fn failure_leaves_stdout_empty_even_with_json_and_timings() {
         ["scan", "--json", "--timings", "--jobs", "0"],
         ["scan", "--json", "--timings", "--out", "."],
     ] {
-        let output = fogline(&fixture.path()).args(args).output().unwrap();
+        let output = kenmap(&fixture.path()).args(args).output().unwrap();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         assert!(output.stdout.is_empty());
         assert!(!output.stderr.is_empty());

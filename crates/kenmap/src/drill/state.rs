@@ -1,6 +1,6 @@
 //! Private storage shared by coverage observations, learner receipts and the
 //! daily answer limit. It always lives outside the scanned repository.
-use fogline_core::repo::Repository;
+use kenmap_core::repo::Repository;
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
@@ -20,11 +20,11 @@ pub(super) fn digest(bytes: &[u8]) -> String {
 }
 
 fn location() -> Result<PathBuf, String> {
-    std::env::var_os("FOGLINE_STATE_DIR")
+    std::env::var_os("KENMAP_STATE_DIR")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_STATE_HOME").map(|p| PathBuf::from(p).join("fogline")))
-        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Fogline")))
-        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/state/fogline")))
+        .or_else(|| std::env::var_os("XDG_STATE_HOME").map(|p| PathBuf::from(p).join("kenmap")))
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Kenmap")))
+        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/state/kenmap")))
         .filter(|p| p.is_absolute())
         .ok_or_else(|| {
             "An absolute local state directory is required for local exercise state.".into()
@@ -48,7 +48,7 @@ pub(super) fn first_commit(repo: &Repository) -> Result<Option<String>, String> 
     }
     // Following first parents ends at one root even when a merge brought in
     // an unrelated history.
-    let output = fogline_core::git::output_in_with(
+    let output = kenmap_core::git::output_in_with(
         &repo.root,
         &[("GIT_ALLOW_PROTOCOL", "")],
         &["rev-list", "--first-parent", "--max-parents=0", &repo.head],
@@ -64,7 +64,7 @@ pub(super) fn first_commit(repo: &Repository) -> Result<Option<String>, String> 
     // A shallow repository can still hold its whole main line, so the commit
     // itself decides: a real first commit names no parent.
     let cut_off = repo.shallow
-        && fogline_core::history::recorded_parents(repo, &root).map_err(|e| e.to_string())? > 0;
+        && kenmap_core::history::recorded_parents(repo, &root).map_err(|e| e.to_string())? > 0;
     let first = (!cut_off).then_some(root);
     cache
         .lock()
@@ -185,8 +185,8 @@ pub(super) fn publish(path: &Path, bytes: &[u8]) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fogline_core::repo::discover;
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_core::repo::discover;
+    use kenmap_testkit::{Identity, RepoBuilder};
 
     #[test]
     fn only_a_history_cut_off_on_the_main_line_hides_the_first_commit() {
@@ -206,7 +206,7 @@ mod tests {
         builder.write("a.txt", "b\n").unwrap();
         builder.commit(author, 1_700_000_030, "More").unwrap();
         let full = builder.finish().unwrap();
-        let first = |checkout: &fogline_testkit::Fixture| {
+        let first = |checkout: &kenmap_testkit::Fixture| {
             let repo = discover(&checkout.path()).unwrap();
             (repo.shallow, first_commit(&repo).unwrap())
         };

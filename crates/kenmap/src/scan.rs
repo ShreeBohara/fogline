@@ -1,4 +1,4 @@
-//! `fogline scan`. It finds the repository, lists its files with their
+//! `kenmap scan`. It finds the repository, lists its files with their
 //! sizes and line counts, reads its history, says how many commits are
 //! agent-attributed, and with `--out` writes all of it as a bundle.
 
@@ -13,15 +13,15 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use fogline_core::aggregate::{self, SignatureTotals, Totals};
-use fogline_core::bundle;
-use fogline_core::caveats::{self, Caveat};
-use fogline_core::files::{self, Files};
-use fogline_core::git::{self, Version};
-use fogline_core::history::{self, History};
-use fogline_core::repo::{self, Error, Repository};
-use fogline_core::signatures::{self, Kind};
-use fogline_core::{evidence, records, structure, surviving};
+use kenmap_core::aggregate::{self, SignatureTotals, Totals};
+use kenmap_core::bundle;
+use kenmap_core::caveats::{self, Caveat};
+use kenmap_core::files::{self, Files};
+use kenmap_core::git::{self, Version};
+use kenmap_core::history::{self, History};
+use kenmap_core::repo::{self, Error, Repository};
+use kenmap_core::signatures::{self, Kind};
+use kenmap_core::{evidence, records, structure, surviving};
 
 use crate::cli::HistoryChoice;
 use crate::out;
@@ -322,7 +322,7 @@ pub(crate) fn default_jobs() -> usize {
 fn summary(found: &Repository, files: &Files, history: Option<&History>) -> String {
     let branch = found.branch.as_deref().unwrap_or("detached");
     let mut text = format!(
-        "fogline {} \u{b7} {} @ {} ({branch})\n",
+        "kenmap {} \u{b7} {} @ {} ({branch})\n",
         env!("CARGO_PKG_VERSION"),
         found.name,
         short(&found.head),
@@ -489,7 +489,7 @@ pub(crate) fn explain_listing(error: files::Error, found: &Repository) -> Failur
             EXIT_NOT_A_REPOSITORY,
             format!(
                 "the repository at {} is a partial clone, and {} that this commit needs {} not \
-                 in it. Fogline never downloads anything. Use a full clone, or fetch the missing \
+                 in it. Kenmap never downloads anything. Use a full clone, or fetch the missing \
                  objects with git, then run it again.",
                 shown(&found.root),
                 count(missing, "object"),
@@ -507,7 +507,7 @@ pub(crate) fn explain_history(error: history::Error, found: &Repository) -> Fail
             EXIT_NOT_A_REPOSITORY,
             format!(
                 "the repository at {} is a partial clone, and {} that its history needs {} not \
-                 in it. Fogline never downloads anything. Use a full clone, or pass \
+                 in it. Kenmap never downloads anything. Use a full clone, or pass \
                  `--history none` to scan the files without their history.",
                 shown(&found.root),
                 count(missing, "object"),
@@ -553,7 +553,7 @@ pub(crate) fn explain(error: Error) -> Failure {
         ),
         Error::GitTooOld { found } => Failure::new(
             EXIT_GIT_UNUSABLE,
-            format!("git {found} is too old. Fogline needs git {minimum} or newer."),
+            format!("git {found} is too old. Kenmap needs git {minimum} or newer."),
         ),
         Error::Git(git::Error::NotFound) => Failure::new(
             EXIT_GIT_UNUSABLE,
@@ -565,7 +565,7 @@ pub(crate) fn explain(error: Error) -> Failure {
             EXIT_GIT_UNUSABLE,
             format!(
                 "could not tell which git is installed: `git --version` printed {output:?}. \
-                 Fogline needs git {minimum} or newer."
+                 Kenmap needs git {minimum} or newer."
             ),
         ),
         Error::Git(other) => Failure::new(EXIT_FAILURE, other.to_string()),
@@ -589,10 +589,10 @@ fn short(id: &str) -> &str {
 mod tests {
     use std::path::PathBuf;
 
-    use fogline_core::classify::Flags;
-    use fogline_core::files::FileEntry;
-    use fogline_core::history::{Change, Commit};
-    use fogline_core::repo::ObjectFormat;
+    use kenmap_core::classify::Flags;
+    use kenmap_core::files::FileEntry;
+    use kenmap_core::history::{Change, Commit};
+    use kenmap_core::repo::ObjectFormat;
 
     use super::*;
 
@@ -734,7 +734,7 @@ mod tests {
         ]);
         let history = history(vec![commit(1, 1_200, 16), commit(0, 50, 0)]);
         let expected = format!(
-            "fogline {} \u{b7} demo @ 822e353 (main)\n\
+            "kenmap {} \u{b7} demo @ 822e353 (main)\n\
              \x20 files     2 (1,234 lines)\n\
              \x20 history   2 commits, 1,250 lines added, 16 deleted\n\
              \x20 agents    no agent signatures found\n",

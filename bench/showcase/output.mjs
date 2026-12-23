@@ -9,7 +9,7 @@ async function physical(path) {
 }
 
 // Run before mkdir. A symlink or a linked worktree’s separate Git directory can
-// otherwise put a staging directory amongst the objects Fogline is reading.
+// otherwise put a staging directory amongst the objects Kenmap is reading.
 export async function guardOutput(output, cache, checkouts) {
   const destination = await physical(output);
   const inputs = [cache, ...checkouts];

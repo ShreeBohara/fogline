@@ -1,7 +1,7 @@
-//! The `fogline` command line.
+//! The `kenmap` command line.
 //!
 //! This binary owns everything a user sees: argument parsing, printing and
-//! exit codes. The facts come from `fogline-core`.
+//! exit codes. The facts come from `kenmap-core`.
 
 mod cli;
 mod drill;
@@ -53,7 +53,7 @@ fn main() -> ExitCode {
         Err(failure) => {
             // A message can quote a path or other text from the repository.
             eprintln!(
-                "fogline: {}",
+                "kenmap: {}",
                 drill::terminal::terminal_text(&failure.message)
             );
             ExitCode::from(failure.code)

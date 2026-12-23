@@ -16,7 +16,7 @@ import test from "node:test";
 import { guardOutput, publish } from "./output.mjs";
 
 test("reject output inside a checkout, symlink or either linked-worktree Git directory before writing", async (t) => {
-  const temp = await mkdtemp(join(tmpdir(), "fogline-gallery-guard-"));
+  const temp = await mkdtemp(join(tmpdir(), "kenmap-gallery-guard-"));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const repo = join(temp, "upstream"),
     checkout = join(temp, "linked"),
@@ -52,7 +52,7 @@ test("reject output inside a checkout, symlink or either linked-worktree Git dir
   await guardOutput(join(temp, "checkout-independent", "gallery"), cache, [checkout]);
 });
 test("two gallery builds targeting the same new path preserve the winner", async (t) => {
-  const temp = await mkdtemp(join(tmpdir(), "fogline-gallery-publish-"));
+  const temp = await mkdtemp(join(tmpdir(), "kenmap-gallery-publish-"));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const out = join(temp, "gallery");
   async function stage(id) {

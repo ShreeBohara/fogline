@@ -1,6 +1,6 @@
 "use strict";
 
-// The platforms fogline ships a binary for.
+// The platforms kenmap ships a binary for.
 //
 // This table is the one place that knows them. The launcher reads it to pick
 // a package, and scripts/npm-pack.mjs reads it to build the packages.
@@ -13,10 +13,10 @@
 // every distribution and no "libc" field is needed.
 
 /** The npm scope that holds the platform packages. */
-const SCOPE = "@fogline";
+const SCOPE = "@kenmap";
 
 /** The binary's file name, without the Windows extension. */
-const BINARY = "fogline";
+const BINARY = "kenmap";
 
 const PLATFORMS = [
   { target: "aarch64-apple-darwin", os: "darwin", cpu: "arm64" },

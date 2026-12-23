@@ -24,12 +24,12 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::Stdio;
 
-use fogline_core::aggregate::{self, PathHistory, Totals};
-use fogline_core::attribution::{self, Class};
-use fogline_core::git::{self, Version};
-use fogline_core::history::{self, Change, Commit, History};
-use fogline_core::repo::{self, Repository};
-use fogline_testkit::{Fixture, Identity, RepoBuilder, f1, f3, f5};
+use kenmap_core::aggregate::{self, PathHistory, Totals};
+use kenmap_core::attribution::{self, Class};
+use kenmap_core::git::{self, Version};
+use kenmap_core::history::{self, Change, Commit, History};
+use kenmap_core::repo::{self, Repository};
+use kenmap_testkit::{Fixture, Identity, RepoBuilder, f1, f3, f5};
 
 const DAY: i64 = 86_400;
 
@@ -1235,14 +1235,14 @@ fn a_large_rewrite_is_counted_as_git_counts_it() {
 /// test. Django's history takes about half a minute:
 ///
 /// ```text
-/// FOGLINE_HISTORY_REPO=/path/to/django cargo test --release -p fogline-core \
+/// KENMAP_HISTORY_REPO=/path/to/django cargo test --release -p kenmap-core \
 ///     --test history -- --ignored --nocapture
 /// ```
 #[test]
-#[ignore = "set FOGLINE_HISTORY_REPO to the path of a repository"]
+#[ignore = "set KENMAP_HISTORY_REPO to the path of a repository"]
 fn a_repository_of_your_choice_passes_the_checks() {
-    let path = env::var_os("FOGLINE_HISTORY_REPO")
-        .expect("FOGLINE_HISTORY_REPO names the repository to read");
+    let path = env::var_os("KENMAP_HISTORY_REPO")
+        .expect("KENMAP_HISTORY_REPO names the repository to read");
     let found = repo::discover(Path::new(&path)).unwrap();
     let alone = history::read(&found, 1).unwrap();
     for jobs in [4, 11] {
@@ -1582,14 +1582,14 @@ fn projected_file_history_preserves_renames_cochanges_and_branch_edits() {
         let repo = discover(&fixture);
         let full = read(&fixture);
         let full_paths = aggregate::by_path(&full);
-        for entry in fogline_core::files::list(&repo).unwrap().entries {
+        for entry in kenmap_core::files::list(&repo).unwrap().entries {
             let projected = history::read_for_path(&repo, 2, entry.git_path()).unwrap();
             assert_eq!(
                 full_paths.get(entry.path.as_str()),
                 aggregate::by_path(&projected).get(entry.path.as_str())
             );
             let metrics = |h: &history::History| {
-                fogline_core::file_metrics::for_file(h, entry.git_path(), [], repo.committed_at)
+                kenmap_core::file_metrics::for_file(h, entry.git_path(), [], repo.committed_at)
             };
             assert_eq!(metrics(&full), metrics(&projected), "{}", entry.path);
         }

@@ -82,12 +82,12 @@ pub enum Error {
     #[error("`git --version` printed {output:?}, which is not a version")]
     UnrecognizedVersion { output: String },
     /// git succeeded but printed something the engine cannot read.
-    #[error("`git {command}` printed {output:?}, which fogline cannot read")]
+    #[error("`git {command}` printed {output:?}, which kenmap cannot read")]
     Unexpected { command: String, output: String },
 }
 
 /// Variables that would make git read a repository other than the one it is
-/// run in. Git sets some of them itself while it runs hooks, so a fogline
+/// run in. Git sets some of them itself while it runs hooks, so a kenmap
 /// started from a hook would otherwise scan the wrong repository.
 ///
 /// `GIT_ATTR_SOURCE` is here for a related reason: it chooses where git
@@ -112,7 +112,7 @@ const NO_PROTOCOL: &str = "/";
 ///
 /// Git runs in the scanned folder, and on Unix every other entry leads into
 /// that folder: `.`, an empty one, or the `./node_modules/.bin` that `pnpm
-/// exec` puts in front. On Windows it leads into the folder Fogline was
+/// exec` puts in front. On Windows it leads into the folder Kenmap was
 /// started in, often the same one. The folder could then bring a `git` of its
 /// own, and a scan would start it.
 fn full_paths_only(path: &OsStr) -> Option<OsString> {
@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn scanner_overrides_both_kinds_of_repository_file_monitor() {
-        let fixture = fogline_testkit::f1::build().unwrap();
+        let fixture = kenmap_testkit::f1::build().unwrap();
         for setting in ["fixture-file-monitor", "true"] {
             fixture.git(["config", "core.fsmonitor", setting]).unwrap();
             let before = fixture.snapshot().unwrap();
@@ -496,7 +496,7 @@ mod tests {
             // runs that, and git itself runs only `fetch`.
             ("vcs", "/", "alias.remote-/.command", &alias, &["fetch"]),
         ] {
-            let fixture = fogline_testkit::f1::build().unwrap();
+            let fixture = kenmap_testkit::f1::build().unwrap();
             let address = format!("remote.away.{address}");
             fixture.git(["config", &address, value]).unwrap();
             fixture.git(["config", "protocol.allow", "always"]).unwrap();
@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn output_in_does_not_blame_git_for_a_missing_folder() {
-        let missing = Path::new("fogline-test-no-such-folder");
+        let missing = Path::new("kenmap-test-no-such-folder");
         let error = output_in(missing, &["--version"]).unwrap_err();
         assert!(matches!(error, Error::Io(_)), "got {error:?}");
     }
@@ -584,7 +584,7 @@ mod tests {
 
     #[test]
     fn reports_a_missing_git_as_not_found() {
-        let missing = Command::new("fogline-test-no-such-git");
+        let missing = Command::new("kenmap-test-no-such-git");
         assert!(matches!(read_version(missing), Err(Error::NotFound)));
     }
 }

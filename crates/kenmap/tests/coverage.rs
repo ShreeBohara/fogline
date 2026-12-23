@@ -1,5 +1,5 @@
 //! Coverage observations record project behavior without granting learner credit.
-use fogline_testkit::{Fixture, Identity, RepoBuilder};
+use kenmap_testkit::{Fixture, Identity, RepoBuilder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -53,9 +53,9 @@ fn fixture() -> (Fixture, String, String) {
 }
 
 fn command(repo: &Fixture, state: &Path, args: &[&str]) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_fogline"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kenmap"));
     cmd.current_dir(repo.path())
-        .env("FOGLINE_STATE_DIR", state)
+        .env("KENMAP_STATE_DIR", state)
         .args(args);
     cmd
 }
@@ -63,13 +63,13 @@ fn command(repo: &Fixture, state: &Path, args: &[&str]) -> Command {
 fn report(repo: &Fixture, state: &Path, args: &[&str]) -> Value {
     let result = command(repo, state, args)
         .output()
-        .expect("run Fogline command");
+        .expect("run Kenmap command");
     assert!(
         result.status.success(),
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    serde_json::from_slice(&result.stdout).expect("read Fogline JSON")
+    serde_json::from_slice(&result.stdout).expect("read Kenmap JSON")
 }
 
 fn no_credit(repo: &Fixture, state: &Path) {

@@ -6,7 +6,7 @@ use std::process::Stdio;
 use std::thread;
 
 use flate2::{Compression, write::GzEncoder};
-use fogline_core::{classify::Flags, files::Files, git, repo::Repository};
+use kenmap_core::{classify::Flags, files::Files, git, repo::Repository};
 use std::sync::Mutex;
 
 pub(super) struct Snapshot(Mutex<std::fs::File>);
@@ -131,7 +131,7 @@ pub(super) fn safe_path(path: &str) -> bool {
 mod tests {
     use super::*;
     use flate2::read::GzDecoder;
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
 
     /// Reads the stream back into (path, contents) pairs, as the grader does.
     fn decode(snapshot: &Snapshot) -> Vec<(String, Vec<u8>)> {
@@ -217,8 +217,8 @@ mod tests {
                 "Add odd names",
             ])
             .unwrap();
-        let repo = fogline_core::repo::discover(&fixture.path()).unwrap();
-        let files = fogline_core::files::list(&repo).unwrap();
+        let repo = kenmap_core::repo::discover(&fixture.path()).unwrap();
+        let files = kenmap_core::files::list(&repo).unwrap();
         assert!(files.entries.iter().any(|f| f.path == "docs/a\\b.txt"));
         assert!(files.entries.iter().any(|f| f.path == too_long));
         let snapshot = Snapshot::new(&repo, &files).unwrap();

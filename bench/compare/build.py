@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare two Git trees and build two source-free, revision-pinned Fogline maps."""
+"""Compare two Git trees and build two source-free, revision-pinned Kenmap maps."""
 import argparse
 import json
 import os
@@ -144,7 +144,7 @@ def build(repo, from_ref, to_ref, output, binary, merge_base=False):
         base = bases[0].decode("ascii")
     changes = changed_paths(repo, base, head)
     # All writes, including HEAD changes, happen outside the repository being scanned.
-    with tempfile.TemporaryDirectory(prefix="fogline-compare-", dir=output.parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix="kenmap-compare-", dir=output.parent) as tmp:
         stage = Path(tmp) / "site"
         stage.mkdir()
         mirror = Path(tmp) / "mirror" / (root.name.removesuffix(".git") + ".git")
@@ -180,10 +180,10 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--merge-base", action="store_true",
                         help="compare the unique common ancestor with head, as in a pull request")
-    parser.add_argument("--fogline", default="fogline", help="path to a built Fogline CLI")
+    parser.add_argument("--kenmap", default="kenmap", help="path to a built Kenmap CLI")
     args = parser.parse_args()
     try:
-        data = build(args.repo, args.base, args.head, args.out, args.fogline, args.merge_base)
+        data = build(args.repo, args.base, args.head, args.out, args.kenmap, args.merge_base)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"comparison failed: {exc}\n")
     print(f"{len(data['changes'])} changed paths from {data['base'][:10]} to {data['head'][:10]}")

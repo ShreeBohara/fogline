@@ -1,8 +1,8 @@
 "use strict";
 
-// A stand-in for the fogline binary. The tests set FOGLINE_BINARY to Node
+// A stand-in for the kenmap binary. The tests set KENMAP_BINARY to Node
 // itself and pass this file as the first argument, so the launcher ends up
-// running `node fake-fogline.js <mode> ...`. That works on every platform,
+// running `node fake-kenmap.js <mode> ...`. That works on every platform,
 // Windows included, where a script cannot be started directly.
 
 const [mode, ...rest] = process.argv.slice(2);
@@ -43,6 +43,6 @@ switch (mode) {
     break;
 
   default:
-    process.stderr.write(`fake-fogline: unknown mode ${mode}\n`);
+    process.stderr.write(`fake-kenmap: unknown mode ${mode}\n`);
     process.exitCode = 99;
 }

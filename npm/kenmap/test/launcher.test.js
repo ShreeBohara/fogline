@@ -1,8 +1,8 @@
 "use strict";
 
 // Tests for the launcher. Run them with `npm test` in this package. They
-// need no install and no fogline binary: where a binary is needed, Node runs
-// fake-fogline.js in its place.
+// need no install and no kenmap binary: where a binary is needed, Node runs
+// fake-kenmap.js in its place.
 
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
@@ -13,19 +13,19 @@ const { test } = require("node:test");
 const { locate } = require("../lib/launcher.js");
 const { PLATFORMS, binaryName, findPlatform, packageName } = require("../lib/platforms.js");
 
-const LAUNCHER = path.join(__dirname, "..", "bin", "fogline.js");
-const FAKE = path.join(__dirname, "fake-fogline.js");
+const LAUNCHER = path.join(__dirname, "..", "bin", "kenmap.js");
+const FAKE = path.join(__dirname, "fake-kenmap.js");
 const NO_SIGNALS = process.platform === "win32" ? "Windows has no signals" : false;
 
 // ---- The platform table ----
 
 test("the table lists five platforms, each with its own package", () => {
   assert.deepEqual(PLATFORMS.map(packageName), [
-    "@fogline/cli-darwin-arm64",
-    "@fogline/cli-darwin-x64",
-    "@fogline/cli-linux-x64",
-    "@fogline/cli-linux-arm64",
-    "@fogline/cli-win32-x64",
+    "@kenmap/cli-darwin-arm64",
+    "@kenmap/cli-darwin-x64",
+    "@kenmap/cli-linux-x64",
+    "@kenmap/cli-linux-arm64",
+    "@kenmap/cli-win32-x64",
   ]);
   assert.equal(new Set(PLATFORMS.map((platform) => platform.target)).size, 5);
 });
@@ -45,9 +45,9 @@ test("each target triple agrees with its os and cpu", () => {
 });
 
 test("only the Windows binary has an extension", () => {
-  assert.equal(binaryName(findPlatform("win32", "x64")), "fogline.exe");
-  assert.equal(binaryName(findPlatform("linux", "arm64")), "fogline");
-  assert.equal(binaryName(findPlatform("darwin", "x64")), "fogline");
+  assert.equal(binaryName(findPlatform("win32", "x64")), "kenmap.exe");
+  assert.equal(binaryName(findPlatform("linux", "arm64")), "kenmap");
+  assert.equal(binaryName(findPlatform("darwin", "x64")), "kenmap");
 });
 
 test("platforms outside the table are not found", () => {
@@ -78,19 +78,19 @@ function assertListsTheWaysOut(problem) {
   assert.match(problem, /darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64/);
   assert.match(
     problem,
-    /cargo install --locked --git https:\/\/github\.com\/ShreeBohara\/fogline fogline\n/,
+    /cargo install --locked --git https:\/\/github\.com\/ShreeBohara\/fogline kenmap\n/,
   );
-  assert.match(problem, /Set FOGLINE_BINARY to the path/);
+  assert.match(problem, /Set KENMAP_BINARY to the path/);
 }
 
-test("FOGLINE_BINARY wins, even where no package exists", () => {
+test("KENMAP_BINARY wins, even where no package exists", () => {
   const found = locate({
-    env: { FOGLINE_BINARY: "/opt/fogline" },
+    env: { KENMAP_BINARY: "/opt/kenmap" },
     platform: "freebsd",
     arch: "x64",
     resolve: mustNotResolve,
   });
-  assert.deepEqual(found, { binary: "/opt/fogline" });
+  assert.deepEqual(found, { binary: "/opt/kenmap" });
 });
 
 test("a supported platform resolves the binary inside its package", () => {
@@ -103,11 +103,11 @@ test("a supported platform resolves the binary inside its package", () => {
   const onLinux = locate({ env: {}, platform: "linux", arch: "x64", resolve });
   const onWindows = locate({ env: {}, platform: "win32", arch: "x64", resolve });
 
-  assert.deepEqual(onLinux, { binary: "/modules/@fogline/cli-linux-x64/bin/fogline" });
-  assert.deepEqual(onWindows, { binary: "/modules/@fogline/cli-win32-x64/bin/fogline.exe" });
+  assert.deepEqual(onLinux, { binary: "/modules/@kenmap/cli-linux-x64/bin/kenmap" });
+  assert.deepEqual(onWindows, { binary: "/modules/@kenmap/cli-win32-x64/bin/kenmap.exe" });
   assert.deepEqual(asked, [
-    "@fogline/cli-linux-x64/bin/fogline",
-    "@fogline/cli-win32-x64/bin/fogline.exe",
+    "@kenmap/cli-linux-x64/bin/kenmap",
+    "@kenmap/cli-win32-x64/bin/kenmap.exe",
   ]);
 });
 
@@ -116,7 +116,7 @@ test("a missing package is explained, with the ways out", () => {
   assert.equal(found.binary, undefined);
   assert.match(
     found.problem,
-    /^fogline: the package @fogline\/cli-darwin-arm64 is not installed\.\n/,
+    /^kenmap: the package @kenmap\/cli-darwin-arm64 is not installed\.\n/,
   );
   assert.match(found.problem, /npm install --omit=optional/);
   assertListsTheWaysOut(found.problem);
@@ -125,26 +125,26 @@ test("a missing package is explained, with the ways out", () => {
 test("an unsupported platform is named, with the ways out", () => {
   const found = locate({ env: {}, platform: "freebsd", arch: "x64", resolve: mustNotResolve });
   assert.equal(found.binary, undefined);
-  assert.match(found.problem, /^fogline: there is no prebuilt binary for freebsd-x64\.\n/);
+  assert.match(found.problem, /^kenmap: there is no prebuilt binary for freebsd-x64\.\n/);
   assertListsTheWaysOut(found.problem);
 });
 
 // ---- Running it, the way a user does ----
 
 /**
- * Runs `bin/fogline.js` and collects what it did.
+ * Runs `bin/kenmap.js` and collects what it did.
  *
- * By default the binary is Node running fake-fogline.js, so `args` start
+ * By default the binary is Node running fake-kenmap.js, so `args` start
  * with one of the fake's modes. Pass `binary: null` to run with no
- * FOGLINE_BINARY at all, or a path to point it somewhere else. With
+ * KENMAP_BINARY at all, or a path to point it somewhere else. With
  * `signalWhenReady`, that signal is sent to the launcher, and only to the
  * launcher, once the fake has printed "ready".
  */
 function launch(args, { binary = process.execPath, input = "", signalWhenReady } = {}) {
   const env = { ...process.env };
-  delete env.FOGLINE_BINARY;
+  delete env.KENMAP_BINARY;
   if (binary !== null) {
-    env.FOGLINE_BINARY = binary;
+    env.KENMAP_BINARY = binary;
   }
   const launcherArgs = binary === process.execPath ? [FAKE, ...args] : args;
 
@@ -208,14 +208,14 @@ test("a crash signal becomes an exit code and a message", { skip: NO_SIGNALS }, 
   const result = await launch(["signal", "SIGUSR2"]);
   assert.equal(result.code, 128 + os.constants.signals.SIGUSR2);
   assert.equal(result.signal, null);
-  assert.equal(result.stderr, "fogline: the binary was stopped by SIGUSR2.\n");
+  assert.equal(result.stderr, "kenmap: the binary was stopped by SIGUSR2.\n");
 });
 
 test("a binary that cannot be started is reported", async () => {
   const result = await launch(["version"], { binary: path.join(__dirname, "no-such-binary") });
   assert.equal(result.code, 1);
   assert.equal(result.stdout, "");
-  assert.match(result.stderr, /^fogline: could not run .*no-such-binary: /);
+  assert.match(result.stderr, /^kenmap: could not run .*no-such-binary: /);
 });
 
 test("with nothing to run, the launcher says what to do and exits with 1", async () => {
@@ -225,6 +225,6 @@ test("with nothing to run, the launcher says what to do and exits with 1", async
   const result = await launch(["version"], { binary: null });
   assert.equal(result.code, 1);
   assert.equal(result.stdout, "");
-  assert.match(result.stderr, /^fogline: /);
+  assert.match(result.stderr, /^kenmap: /);
   assert.match(result.stderr, /Prebuilt binaries exist for:/);
 });

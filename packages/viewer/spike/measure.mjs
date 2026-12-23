@@ -45,7 +45,7 @@ if (manifest.files.sha256 !== createHash("sha256").update(files).digest("hex"))
   throw Error("File checksum differs from manifest");
 const out = values.out ? resolve(values.out) : undefined;
 if (out) await mkdir(out);
-const dist = await mkdtemp(join(tmpdir(), "fogline-renderer-"));
+const dist = await mkdtemp(join(tmpdir(), "kenmap-renderer-"));
 let browser, server;
 try {
   await build({

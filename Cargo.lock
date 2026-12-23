@@ -292,53 +292,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fogline"
-version = "0.0.1"
-dependencies = [
- "clap",
- "flate2",
- "fogline-core",
- "fogline-testkit",
- "fsrs",
- "getrandom",
- "http-body-util",
- "hyper",
- "hyper-util",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "fogline-core"
-version = "0.0.1"
-dependencies = [
- "fogline-testkit",
- "schemars",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
- "tree-sitter",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-javascript",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
-]
-
-[[package]]
-name = "fogline-testkit"
-version = "0.0.1"
-dependencies = [
- "tempfile",
-]
-
-[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -508,6 +461,53 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "kenmap"
+version = "0.0.1"
+dependencies = [
+ "clap",
+ "flate2",
+ "fsrs",
+ "getrandom",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "kenmap-core",
+ "kenmap-testkit",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "kenmap-core"
+version = "0.0.1"
+dependencies = [
+ "kenmap-testkit",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "tree-sitter",
+ "tree-sitter-go",
+ "tree-sitter-java",
+ "tree-sitter-javascript",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+]
+
+[[package]]
+name = "kenmap-testkit"
+version = "0.0.1"
+dependencies = [
+ "tempfile",
+]
 
 [[package]]
 name = "libc"
@@ -1141,7 +1141,7 @@ dependencies = [
 name = "xtask"
 version = "0.0.1"
 dependencies = [
- "fogline-core",
+ "kenmap-core",
  "serde_json",
 ]
 

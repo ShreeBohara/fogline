@@ -9,9 +9,9 @@
 use std::collections::VecDeque;
 use std::ops::Range;
 
-use fogline_core::files::{FileEntry, Files};
-use fogline_core::repo::Repository;
-use fogline_core::{
+use kenmap_core::files::{FileEntry, Files};
+use kenmap_core::repo::Repository;
+use kenmap_core::{
     git,
     structure::{self, Callable, Expectation, Link, TestCase},
 };
@@ -60,8 +60,8 @@ impl TestRun {
 
 /// Text from the repository (paths, names, code, commit IDs) travels only in
 /// its own fields, which every screen shows as code. `instruction` and `hint`
-/// are Fogline's own words and never contain repository text, so a hostile
-/// function name cannot pose as Fogline speaking.
+/// are Kenmap's own words and never contain repository text, so a hostile
+/// function name cannot pose as Kenmap speaking.
 #[derive(Clone, Debug, Serialize)]
 pub struct Prompt {
     pub kind: String,
@@ -585,7 +585,7 @@ fn coverage_probe(
     if func.expression_body {
         body.replace_range(
             func.statements[0].clone(),
-            "(() => {throw new Error('FOGLINE_COVERAGE_PROBE')})()",
+            "(() => {throw new Error('KENMAP_COVERAGE_PROBE')})()",
         );
         return Ok(Edit {
             path: entry.path.clone(),
@@ -593,8 +593,8 @@ fn coverage_probe(
         });
     }
     let marker = match runner {
-        Runner::Pytest => "raise AssertionError('FOGLINE_COVERAGE_PROBE'); ",
-        Runner::Vitest | Runner::Jest => "throw new Error('FOGLINE_COVERAGE_PROBE'); ",
+        Runner::Pytest => "raise AssertionError('KENMAP_COVERAGE_PROBE'); ",
+        Runner::Vitest | Runner::Jest => "throw new Error('KENMAP_COVERAGE_PROBE'); ",
     };
     // A separate line preserves compound statements (Python forbids "raise; if").
     let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);

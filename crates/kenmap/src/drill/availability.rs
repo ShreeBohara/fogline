@@ -63,6 +63,10 @@ fn sample(project: &str, repo: &Repository, files: &Files, skip: usize) -> Vec<(
                 continue;
             }
             let key = [
+                // This keeps the name from before the rename (ADR-0010) on
+                // purpose. It goes into the hash that orders the pool, so a
+                // new value would pick other functions, and the committed
+                // availability numbers could not be repeated.
                 "fogline-availability-v1",
                 &repo.head,
                 &entry.path,
@@ -180,7 +184,7 @@ fn run_sample(skip: usize, execute: bool) {
 #[test]
 #[ignore = "preregistered sequential 60-issue audit, at most 550 sampled and two hours"]
 fn extended_reliability() {
-    let seconds = std::env::var("FOGLINE_DRILL_RELIABILITY_SECONDS").map_or(7200, |s| {
+    let seconds = std::env::var("KENMAP_DRILL_RELIABILITY_SECONDS").map_or(7200, |s| {
         s.parse().expect("positive whole number of seconds")
     });
     assert!((1..=7200).contains(&seconds));
@@ -227,7 +231,7 @@ fn extended_reliability() {
 
 fn sample_round(skip: usize, sandbox: Option<&Sandbox>, run_deadline: Instant) -> Vec<Row> {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let corpus = std::env::var_os("FOGLINE_DRILL_CORPUS")
+    let corpus = std::env::var_os("KENMAP_DRILL_CORPUS")
         .map_or_else(|| workspace.join("bench/repos"), PathBuf::from);
     let mut results = vec![];
     'projects: for &(project, pin, _) in REPOS {
@@ -235,7 +239,7 @@ fn sample_round(skip: usize, sandbox: Option<&Sandbox>, run_deadline: Instant) -
             break;
         }
         let repo = pinned_repo(&workspace, &corpus, project, pin);
-        let files = fogline_core::files::list(&repo).expect("files");
+        let files = kenmap_core::files::list(&repo).expect("files");
         let snapshot = OnceCell::new();
         for (id, mut row) in sample(project, &repo, &files, skip) {
             if Instant::now() >= run_deadline {

@@ -43,7 +43,7 @@ fn exactly(headers: &HeaderMap, name: &str, value: &str) -> bool {
 fn authorized(host: &str, headers: &HeaderMap) -> bool {
     exactly(headers, "origin", &format!("http://{host}"))
         && exactly(headers, "content-type", "application/json")
-        && exactly(headers, "x-fogline-drill", "1")
+        && exactly(headers, "x-kenmap-drill", "1")
         && (!headers.contains_key("sec-fetch-site")
             || exactly(headers, "sec-fetch-site", "same-origin"))
 }
@@ -204,10 +204,10 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert("origin", "http://127.0.0.1:8011".parse().unwrap());
         h.insert("content-type", "application/json".parse().unwrap());
-        h.insert("x-fogline-drill", "1".parse().unwrap());
+        h.insert("x-kenmap-drill", "1".parse().unwrap());
         assert!(authorized("127.0.0.1:8011", &h));
         assert!(!authorized("127.0.0.1:8012", &h));
-        for key in ["origin", "content-type", "x-fogline-drill"] {
+        for key in ["origin", "content-type", "x-kenmap-drill"] {
             let mut missing = h.clone();
             missing.remove(key);
             assert!(!authorized("127.0.0.1:8011", &missing));

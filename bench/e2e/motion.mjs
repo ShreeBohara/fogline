@@ -3,7 +3,7 @@
 // of its synchronous Canvas2D work and any WebGL command submissions.
 export function installDrawProbe() {
   const state = { phase: null, renderer: null };
-  window.foglineDrawProbe = state;
+  window.kenmapDrawProbe = state;
 
   const transform = CanvasRenderingContext2D.prototype.setTransform;
   CanvasRenderingContext2D.prototype.setTransform = function (...args) {
@@ -75,7 +75,7 @@ export async function checkRangeNavigation(page) {
   if (!enteredLabel.startsWith("Range ·") || !count.includes("mapped files"))
     throw Error("Range selection did not open a named territory.");
   await page.reload();
-  await page.waitForFunction(() => window.__fogline?.ready);
+  await page.waitForFunction(() => window.__kenmap?.ready);
   if (
     (await crumb.textContent()) !== enteredLabel ||
     (await page.locator(".range-focus").textContent()) !== count
@@ -126,7 +126,7 @@ export async function checkFogMotion(page) {
 
 export async function measureMotion(page, fileCount) {
   return page.evaluate(async (fileCount) => {
-    const probe = window.foglineDrawProbe;
+    const probe = window.kenmapDrawProbe;
     const canvas = document.querySelector(".map-interaction");
     const panControl = document.querySelector('.map-controls button[aria-label="Zoom in"]');
     const reset = document.querySelector(".map-controls button[title]");

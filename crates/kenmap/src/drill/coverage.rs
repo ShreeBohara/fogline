@@ -3,7 +3,7 @@ use super::{
     mission::{self, Mission, Runner, Starter},
     state::{self, Folder},
 };
-use fogline_core::{
+use kenmap_core::{
     files::{self, Files},
     repo::{self, Repository},
     structure,
@@ -271,7 +271,7 @@ pub(crate) fn run(path: &Path, json: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
 
     #[test]
     fn observed_guide_entries_are_verified_deduplicated_and_precede_catalog_examples() {

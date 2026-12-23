@@ -1,6 +1,6 @@
 pub(crate) use super::literal::is_hidden_control;
 use super::{Answer, Service, runner::Sandbox};
-use fogline_core::{files, repo};
+use kenmap_core::{files, repo};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -48,7 +48,7 @@ pub(crate) fn setup() -> Result<(), String> {
         .env_remove("DOCKER_CONTEXT")
         .env_remove("DOCKER_TLS_VERIFY")
         .env_remove("DOCKER_CERT_PATH")
-        .args(["--host", &endpoint, "build", "--tag", "fogline-grader:v1"])
+        .args(["--host", &endpoint, "build", "--tag", "kenmap-grader:v1"])
         .arg(context.path())
         .status()
         .map_err(|e| e.to_string())?;
@@ -100,7 +100,7 @@ pub(crate) fn inert_json_text(text: &str) -> String {
 }
 
 /// Every line of repository code gets a margin, so no line of a file can
-/// pose as Fogline's own output.
+/// pose as Kenmap's own output.
 fn quoted(text: &str) -> String {
     // Split first: `lines` drops a CRLF ending, and a carriage return left
     // anywhere else is shown escaped, so it cannot move back over the margin.

@@ -82,7 +82,7 @@ const START: i64 = 1_770_022_800;
 const DAY: i64 = 86_400;
 
 /// The first bytes of a PNG file. The zero bytes are what makes git, and
-/// fogline, treat a file as binary.
+/// kenmap, treat a file as binary.
 const BINARY: [u8; 16] = [
     0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R',
 ];

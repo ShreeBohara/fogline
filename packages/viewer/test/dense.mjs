@@ -225,7 +225,7 @@ export async function checkDenseAtlas({
   await page.setViewportSize(phone);
   await frame(page);
   const phoneFileLabels = await labelTexts();
-  assert.equal(await page.evaluate(() => window.__fogline.cells), rangeCount);
+  assert.equal(await page.evaluate(() => window.__kenmap.cells), rangeCount);
   assert(
     phoneFileLabels.length > rangeCount && phoneFileLabels.some((label) => /^…\w/u.test(label)),
     "narrow focused tiles wrap filenames and expose their distinguishing part",

@@ -1,6 +1,6 @@
 [package]
-name = "fogline-testkit"
-description = "Test support for Fogline: small git repositories built on demand."
+name = "kenmap-testkit"
+description = "Test support for Kenmap: small git repositories built on demand."
 publish = false
 version.workspace = true
 edition.workspace = true

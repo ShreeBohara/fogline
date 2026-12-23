@@ -8,7 +8,7 @@ export function Brand() {
       <span className="brand-mark" aria-hidden="true">
         ≋
       </span>
-      Fogline
+      Kenmap
     </div>
   );
 }

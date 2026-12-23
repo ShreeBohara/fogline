@@ -7,7 +7,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "fogline",
+    name = "kenmap",
     version,
     about = "Maps which parts of a codebase arrived in agent-attributed commits.",
     after_help = "With no command, open the map of PATH (the current directory by default).",
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn scan_reads_all_history_unless_told_otherwise() {
-        let cli = Cli::try_parse_from(["fogline", "scan"]).unwrap();
+        let cli = Cli::try_parse_from(["kenmap", "scan"]).unwrap();
         let Some(Command::Scan {
             source: super::Source { history, jobs, .. },
             ..
@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(jobs, None);
 
         let cli =
-            Cli::try_parse_from(["fogline", "scan", "--history", "none", "--jobs", "4"]).unwrap();
+            Cli::try_parse_from(["kenmap", "scan", "--history", "none", "--jobs", "4"]).unwrap();
         let Some(Command::Scan {
             source: super::Source { history, jobs, .. },
             ..
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn bare_paths_open_and_global_timings_still_precede_scan() {
-        let cli = Cli::try_parse_from(["fogline", "project", "--history", "none", "--no-browser"])
+        let cli = Cli::try_parse_from(["kenmap", "project", "--history", "none", "--no-browser"])
             .unwrap();
         assert!(cli.command.is_none());
         assert_eq!(
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(cli.default_open.source.history, HistoryChoice::None);
         assert!(cli.default_open.no_browser);
         let cli =
-            Cli::try_parse_from(["fogline", "--timings", "scan", "project", "--json"]).unwrap();
+            Cli::try_parse_from(["kenmap", "--timings", "scan", "project", "--json"]).unwrap();
         assert!(cli.timings);
         assert!(matches!(
             cli.command,
@@ -224,13 +224,13 @@ mod tests {
     #[test]
     fn jobs_is_a_number_from_1_to_64() {
         // The engine's own limit, which the grammar and its help text repeat.
-        assert_eq!(fogline_core::history::MOST_JOBS, 64);
+        assert_eq!(kenmap_core::history::MOST_JOBS, 64);
         for good in ["1", "11", "64"] {
-            assert!(Cli::try_parse_from(["fogline", "scan", "--jobs", good]).is_ok());
+            assert!(Cli::try_parse_from(["kenmap", "scan", "--jobs", good]).is_ok());
         }
         for bad in ["0", "65", "-1", "many", ""] {
             assert!(
-                Cli::try_parse_from(["fogline", "scan", "--jobs", bad]).is_err(),
+                Cli::try_parse_from(["kenmap", "scan", "--jobs", bad]).is_err(),
                 "--jobs {bad:?} should be refused"
             );
         }

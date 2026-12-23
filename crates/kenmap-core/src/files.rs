@@ -403,7 +403,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn historical_projection_matches_full_inventory_for_literal_paths() {
-        use fogline_testkit::{Identity, RepoBuilder};
+        use kenmap_testkit::{Identity, RepoBuilder};
 
         let who = Identity {
             name: "Fixture",

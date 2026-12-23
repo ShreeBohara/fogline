@@ -475,10 +475,10 @@ mod tests {
     #[test]
     fn names_the_repository_for_people() {
         let cases = [
-            ("/work/fogline", false, "fogline"),
-            ("/srv/git/fogline.git", true, "fogline"),
-            ("/srv/git/fogline", true, "fogline"),
-            ("/work/fogline/.git", true, "fogline"),
+            ("/work/kenmap", false, "kenmap"),
+            ("/srv/git/kenmap.git", true, "kenmap"),
+            ("/srv/git/kenmap", true, "kenmap"),
+            ("/work/kenmap/.git", true, "kenmap"),
             ("/", false, "repository"),
         ];
         for (root, in_git_folder, expected) in cases {

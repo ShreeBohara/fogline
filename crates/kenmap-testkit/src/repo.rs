@@ -58,7 +58,7 @@ impl Sandbox {
     /// that holds an empty git configuration.
     fn new() -> io::Result<Self> {
         let dir = tempfile::Builder::new()
-            .prefix("fogline-fixture-")
+            .prefix("kenmap-fixture-")
             .tempdir()?;
         let sandbox = Sandbox { dir };
         fs::create_dir_all(sandbox.repo())?;

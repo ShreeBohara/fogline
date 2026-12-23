@@ -3,7 +3,7 @@
 use super::mission::{Edit, MAX_ASSERTION_BYTES, Mission};
 use super::schedule;
 use super::state::{self, Folder};
-use fogline_core::{
+use kenmap_core::{
     files::{FileEntry, Files},
     repo::Repository,
 };
@@ -171,7 +171,7 @@ pub(super) fn read(repo: &Repository) -> Result<Vec<Receipt>, String> {
     });
     if !other.is_empty() {
         let paths: BTreeSet<_> = other.iter().map(|r| r.test.as_bytes()).collect();
-        let files = fogline_core::files::list_paths(repo, &paths).map_err(|e| e.to_string())?;
+        let files = kenmap_core::files::list_paths(repo, &paths).map_err(|e| e.to_string())?;
         let tests: HashMap<_, _> = files
             .entries
             .iter()

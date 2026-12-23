@@ -33,7 +33,7 @@ pub struct Region {
     pub months: Vec<u64>,
 }
 
-pub const MODEL: &str = "fogline.evidence/2";
+pub const MODEL: &str = "kenmap.evidence/2";
 
 /// Full weight belongs to exact passed lines. A human line record describes
 /// authorship; a review trailer describes engagement with a file change.
@@ -321,7 +321,7 @@ mod tests {
     #[test]
     fn counts_only_explicit_disjoint_coverage_in_the_pinned_note()
     -> Result<(), Box<dyn std::error::Error>> {
-        use fogline_testkit::{Identity, RepoBuilder};
+        use kenmap_testkit::{Identity, RepoBuilder};
 
         let builder = RepoBuilder::new()?;
         builder.write("code", "1\n2\n3\n4\n5\n")?;

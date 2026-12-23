@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Turns built fogline binaries into the folders that are published to npm:
+// Turns built kenmap binaries into the folders that are published to npm:
 // the launcher, and one package per platform holding that platform's binary.
 //
 //   node scripts/npm-pack.mjs --artifacts <dir> --out <dir>
@@ -17,18 +17,18 @@ import { parseArgs } from "node:util";
 
 // The launcher's own table of platforms. Reading it here means the launcher
 // and the packages cannot disagree about names.
-import platforms from "../npm/fogline/lib/platforms.js";
+import platforms from "../npm/kenmap/lib/platforms.js";
 
 const { PLATFORMS, binaryName, findPlatform, packageName } = platforms;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const LAUNCHER = path.join(ROOT, "npm", "fogline");
+const LAUNCHER = path.join(ROOT, "npm", "kenmap");
 
 const USAGE = `\
 Usage: node scripts/npm-pack.mjs --artifacts <dir> --out <dir> [options]
 
   --artifacts <dir>  Folder with one sub-folder per target, named
-                     fogline-<target>, each holding that target's binary.
+                     kenmap-<target>, each holding that target's binary.
   --out <dir>        Where the publishable folders go. Must be new or empty.
   --allow-missing    Pack only the platforms whose binary is present.
                      Without it, a missing binary is an error.
@@ -86,7 +86,7 @@ export function platformManifest(platform, template, version) {
   return {
     name: packageName(platform),
     version,
-    description: `The fogline binary for ${platform.os}-${platform.cpu}. Install "${template.name}" instead; it picks the package that fits the machine.`,
+    description: `The kenmap binary for ${platform.os}-${platform.cpu}. Install "${template.name}" instead; it picks the package that fits the machine.`,
     homepage: template.homepage,
     bugs: template.bugs,
     repository: template.repository,
@@ -160,7 +160,7 @@ export function plan({ version, template, artifacts, allowMissing }) {
   for (const platform of PLATFORMS) {
     const name = packageName(platform);
     const binary = binaryName(platform);
-    const folder = `fogline-${platform.target}`;
+    const folder = `kenmap-${platform.target}`;
     const source = artifacts ? path.join(artifacts, folder, binary) : null;
 
     if (source && !fs.existsSync(source)) {
@@ -196,7 +196,7 @@ export function plan({ version, template, artifacts, allowMissing }) {
     );
   }
   if (artifacts && missing.length === PLATFORMS.length) {
-    throw new PackError(`${artifacts} holds no fogline binary at all.`);
+    throw new PackError(`${artifacts} holds no kenmap binary at all.`);
   }
   return packages;
 }
@@ -221,7 +221,7 @@ export function removeScratch(dir) {
 function askBinary(binary) {
   // Downloaded build artifacts lose their executable bit, so run a private
   // copy and leave the input as it was.
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "fogline-pack-"));
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "kenmap-pack-"));
   try {
     const copy = path.join(scratch, path.basename(binary));
     fs.copyFileSync(binary, copy);
@@ -256,7 +256,7 @@ function checkHostBinary(packages, version, ask) {
   const report = ask(binary);
   if (report.target !== host.target) {
     throw new PackError(
-      `the binary in fogline-${host.target} says it was built for ${report.target}.`,
+      `the binary in kenmap-${host.target} says it was built for ${report.target}.`,
     );
   }
   if (report.version !== version) {
@@ -318,7 +318,7 @@ export function pack({
     ? checkHostBinary(packages, version, ask)
     : "Host binary: no artifacts given, so none was run.";
 
-  const lines = [`fogline ${version}`, ""];
+  const lines = [`kenmap ${version}`, ""];
   const width = Math.max(...packages.map((pkg) => pkg.name.length));
   for (const pkg of packages) {
     const contents = pkg.skipped

@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use fogline_core::{files, origins, repo};
+use kenmap_core::{files, origins, repo};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);

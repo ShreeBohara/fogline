@@ -5,11 +5,11 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use fogline_core::files::{self, FileEntry};
-use fogline_core::history::History;
-use fogline_core::origins::FileOrigins;
-use fogline_core::records::{self, AgentTrace, Records};
-use fogline_core::repo::Repository;
+use kenmap_core::files::{self, FileEntry};
+use kenmap_core::history::History;
+use kenmap_core::origins::FileOrigins;
+use kenmap_core::records::{self, AgentTrace, Records};
+use kenmap_core::repo::Repository;
 
 use crate::{EXIT_FAILURE, EXIT_USAGE, Failure, scan};
 
@@ -30,7 +30,7 @@ pub(crate) fn read_optional_note(
     match records::read_note(repo, blob, inventory, paths) {
         Ok(records) => Some(records),
         Err(error) => {
-            eprintln!("fogline: skipped Git AI note at {revision}: {error}");
+            eprintln!("kenmap: skipped Git AI note at {revision}: {error}");
             None
         }
     }

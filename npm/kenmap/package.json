@@ -1,5 +1,5 @@
 {
-  "name": "fogline",
+  "name": "kenmap",
   "private": true,
   "description": "Maps which parts of a codebase arrived in agent-attributed commits.",
   "keywords": [
@@ -17,7 +17,7 @@
   "license": "MIT",
   "type": "commonjs",
   "bin": {
-    "fogline": "bin/fogline.js"
+    "kenmap": "bin/kenmap.js"
   },
   "files": [
     "bin/",

@@ -7,8 +7,8 @@
 use super::*;
 use std::collections::HashMap;
 
-fn fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
-    use fogline_testkit::{Identity, RepoBuilder};
+fn fixture() -> (kenmap_testkit::Fixture, Repository, Files, usize) {
+    use kenmap_testkit::{Identity, RepoBuilder};
     let who = Identity {
         name: "Fixture",
         email: "fixture@example.invalid",
@@ -34,8 +34,8 @@ fn fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
     r.commit(who, 1_700_000_100, "Fix singular labels")
         .expect("commit");
     let fixture = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&fixture.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&fixture.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -202,7 +202,7 @@ fn real_repair_grading_runs_every_test_of_the_function() {
 
 #[test]
 fn ordering_needs_four_distinct_statements_and_rejects_every_neighbour_swap() {
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     r.write(
         "pair.py",
@@ -224,8 +224,8 @@ fn ordering_needs_four_distinct_statements_and_rejects_every_neighbour_swap() {
     )
     .expect("commit");
     let pairs = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&pairs.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&pairs.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -256,8 +256,8 @@ fn ordering_needs_four_distinct_statements_and_rejects_every_neighbour_swap() {
 }
 
 /// A project of these files, and the first one's position in its listing.
-fn project(contents: &[(&str, &str)]) -> (fogline_testkit::Fixture, Repository, Files, usize) {
-    use fogline_testkit::{Identity, RepoBuilder};
+fn project(contents: &[(&str, &str)]) -> (kenmap_testkit::Fixture, Repository, Files, usize) {
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     for (path, text) in contents {
         r.write(path, text).expect("a file");
@@ -269,8 +269,8 @@ fn project(contents: &[(&str, &str)]) -> (fogline_testkit::Fixture, Repository, 
     r.commit(who, 1_700_000_000, "Add a project")
         .expect("commit");
     let fixture = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&fixture.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&fixture.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -570,7 +570,7 @@ fn a_test_without_a_verdict_is_asked_again_before_it_is_left_out() {
 /// written in the test's own lines, in its name or in the function.
 #[test]
 fn values_shown_on_screen_are_never_hidden() {
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     r.write(
         "owner.py",
@@ -592,8 +592,8 @@ fn values_shown_on_screen_are_never_hidden() {
     )
     .expect("commit");
     let owners = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&owners.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&owners.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -624,7 +624,7 @@ fn values_shown_on_screen_are_never_hidden() {
 /// earlier check of the same function shows its call but not its value.
 #[test]
 fn answers_the_shown_lines_give_away_are_not_asked() {
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     r.write(
         "shapes.py",
@@ -646,8 +646,8 @@ fn answers_the_shown_lines_give_away_are_not_asked() {
     )
     .expect("commit");
     let shapes = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&shapes.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&shapes.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -1075,9 +1075,9 @@ fn examine(f: &Reviewed, repo: &Repository, files: &Files, grader: Option<Grader
 /// the prompt shows can now expect to pass. Counting choices needs no
 /// grading, so this needs the pinned corpus but not Docker:
 ///
-/// `cargo test -p fogline --bin fogline -- --ignored --nocapture guessing_on_the_reviewed_sample`
+/// `cargo test -p kenmap --bin kenmap -- --ignored --nocapture guessing_on_the_reviewed_sample`
 ///
-/// With `FOGLINE_DRILL_GRADE=1` and the local grader, it also prepares an
+/// With `KENMAP_DRILL_GRADE=1` and the local grader, it also prepares an
 /// ordering and a prediction for each function the way the map does, though
 /// with more patience, and counts how many it can offer. It examines three
 /// functions at a time.
@@ -1090,16 +1090,16 @@ fn guessing_on_the_reviewed_sample() {
         atomic::{AtomicUsize, Ordering},
     };
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let corpus = std::env::var_os("FOGLINE_DRILL_CORPUS")
+    let corpus = std::env::var_os("KENMAP_DRILL_CORPUS")
         .map_or_else(|| workspace.join("bench/repos"), PathBuf::from);
     let sample = reviewed_sample(&workspace);
-    let sandbox = (std::env::var_os("FOGLINE_DRILL_GRADE").is_some_and(|v| v == "1"))
+    let sandbox = (std::env::var_os("KENMAP_DRILL_GRADE").is_some_and(|v| v == "1"))
         .then(|| super::super::runner::Sandbox::connect().expect("local grader"));
     let mut opened = HashMap::new();
     for f in &sample {
         opened.entry((&f.project, &f.head)).or_insert_with(|| {
             let repo = super::benchmark::pinned_repo(&workspace, &corpus, &f.project, &f.head);
-            let files = fogline_core::files::list(&repo).expect("files");
+            let files = kenmap_core::files::list(&repo).expect("files");
             let snapshot = sandbox
                 .as_ref()
                 .map(|_| super::super::snapshot::Snapshot::new(&repo, &files).expect("snapshot"));

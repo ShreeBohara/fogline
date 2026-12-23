@@ -11,9 +11,9 @@ import { createInterface } from "node:readline";
 import { makeFixture } from "./scan-smoke.mjs";
 
 const [executable, source = "."] = process.argv.slice(2);
-if (!executable) throw Error("Usage: node scripts/map-smoke.mjs <fogline binary> [repository]");
+if (!executable) throw Error("Usage: node scripts/map-smoke.mjs <kenmap binary> [repository]");
 const binary = resolve(executable);
-const scratch = await mkdtemp(join(tmpdir(), "fogline-map-smoke-"));
+const scratch = await mkdtemp(join(tmpdir(), "kenmap-map-smoke-"));
 const out = join(scratch, "site");
 const repo = resolve(source);
 try {
@@ -272,7 +272,7 @@ try {
     const startExercise = new URL("drill/start", url);
     assert.equal((await fetch(startExercise)).status, 405);
     assert.equal((await fetch(startExercise, { method: "OPTIONS" })).status, 405);
-    const headers = { "Content-Type": "application/json", "X-Fogline-Drill": "1" };
+    const headers = { "Content-Type": "application/json", "X-Kenmap-Drill": "1" };
     for (const origin of [null, "https://example.invalid", "null"]) {
       const res = await fetch(startExercise, {
         method: "POST",

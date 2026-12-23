@@ -5,7 +5,7 @@ use super::{
     runner::Sandbox,
     snapshot::Snapshot,
 };
-use fogline_testkit::{Identity, RepoBuilder};
+use kenmap_testkit::{Identity, RepoBuilder};
 
 #[test]
 #[ignore = "requires the local offline grader image"]
@@ -47,8 +47,8 @@ def test_local_runtime():
     let f = builder.finish().expect("fixture");
     std::fs::write(f.path().join("untracked.txt"), "working tree only").expect("untracked");
     let before = f.snapshot().expect("before");
-    let repo = fogline_core::repo::discover(&f.path()).expect("repo");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&f.path()).expect("repo");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let input = Snapshot::new(&repo, &files).expect("snapshot");
     let run = TestRun {
         runner: Runner::Pytest,

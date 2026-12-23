@@ -1,6 +1,6 @@
 //! Known line owners, independent of a blame implementation.
-use fogline_core::{files, origins, repo};
-use fogline_testkit::{Identity, RepoBuilder};
+use kenmap_core::{files, origins, repo};
+use kenmap_testkit::{Identity, RepoBuilder};
 
 const WHO: Identity = Identity {
     name: "Fixture",
@@ -167,7 +167,7 @@ fn traces_into_a_binary_ancestor_and_ignores_patch_like_source() {
 
 #[test]
 fn a_shallow_boundary_gets_the_lines_with_no_earlier_visible_parent() {
-    let fixture = fogline_testkit::f5::build().unwrap();
+    let fixture = kenmap_testkit::f5::build().unwrap();
     let repo = repo::discover(&fixture.path()).unwrap();
     let files = files::list(&repo).unwrap();
     let before = fixture.snapshot().unwrap();
@@ -224,7 +224,7 @@ fn non_utf8_paths_that_display_the_same_keep_distinct_origins() {
     let tree = |names: &[&[u8]]| {
         // Build the trees directly so no host filesystem needs to accept
         // a name containing invalid UTF-8.
-        let mut git = fogline_core::git::command()
+        let mut git = kenmap_core::git::command()
             .current_dir(f.path())
             .args(["mktree", "-z"])
             .stdin(Stdio::piped())
@@ -330,7 +330,7 @@ fn original_positions_survive_a_rename_a_shift_and_a_merge() {
 
 #[test]
 fn a_uniform_signature_history_matches_its_full_exact_line_trace() {
-    use fogline_core::{attribution, history, surviving};
+    use kenmap_core::{attribution, history, surviving};
     for (author, message) in [
         (WHO, "unsigned"),
         (
@@ -380,7 +380,7 @@ fn a_uniform_signature_history_matches_its_full_exact_line_trace() {
 
 #[test]
 fn large_edited_moves_preserve_origins_and_history() {
-    use fogline_core::{history, surviving};
+    use kenmap_core::{history, surviving};
 
     let builder = RepoBuilder::new().unwrap();
     const FILES: usize = 1001;

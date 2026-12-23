@@ -1,6 +1,6 @@
 //! Fast paths for real project tests. Both files and the function must still
 //! exist at the scanned revision; every exercise passes ordinary preflight.
-use fogline_core::files::Files;
+use kenmap_core::files::Files;
 use serde::Serialize;
 
 type Example = (&'static str, &'static str, &'static str, &'static str);

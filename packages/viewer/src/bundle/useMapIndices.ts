@@ -60,9 +60,9 @@ export function useMapIndices(data: Bundle, bundleUrl: URL, wantStructure: boole
     if (!files.surviving_agent) return;
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        if (window.__fogline) {
-          window.__fogline.origins = true;
-          window.dispatchEvent(new Event("fogline:origins"));
+        if (window.__kenmap) {
+          window.__kenmap.origins = true;
+          window.dispatchEvent(new Event("kenmap:origins"));
         }
       });
     });

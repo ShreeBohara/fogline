@@ -1,5 +1,5 @@
 [package]
-name = "fogline"
+name = "kenmap"
 description = "Maps which parts of a codebase arrived in agent-attributed commits. Pre-alpha."
 version.workspace = true
 edition.workspace = true
@@ -14,7 +14,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 tokio = { version = "1", features = ["rt", "net", "time", "sync"] }
 getrandom = "0.4"
 clap.workspace = true
-fogline-core.workspace = true
+kenmap-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -23,7 +23,7 @@ fsrs = { version = "=7.0.0", default-features = false }
 flate2 = { version = "1.1.11", default-features = false, features = ["miniz_oxide"] }
 
 [dev-dependencies]
-fogline-testkit.workspace = true
+kenmap-testkit.workspace = true
 
 [lints]
 workspace = true

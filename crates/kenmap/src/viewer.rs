@@ -10,13 +10,13 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use fogline_core::bundle::Bundle;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode, header};
 use hyper_util::rt::TokioIo;
+use kenmap_core::bundle::Bundle;
 
 use crate::source::SourceReader;
 use crate::{EXIT_FAILURE, Failure};
@@ -26,7 +26,7 @@ pub const ASSETS: &[(&str, &str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/v
 pub fn require_assets() -> Result<(), Failure> {
     if ASSETS.is_empty() {
         return Err(failed(
-            "This build has no viewer. Run pnpm install --frozen-lockfile and pnpm --filter @fogline/viewer run build, then rebuild fogline.",
+            "This build has no viewer. Run pnpm install --frozen-lockfile and pnpm --filter @kenmap/viewer run build, then rebuild kenmap.",
         ));
     }
     Ok(())
@@ -51,8 +51,8 @@ impl LazyJson {
                 Ok(Ok(bytes)) => {
                     sender.send_replace(Some(Bytes::from(bytes)));
                 }
-                Ok(Err(err)) => eprintln!("fogline: could not read {label}: {err}"),
-                Err(err) => eprintln!("fogline: {label} worker failed: {err}"),
+                Ok(Err(err)) => eprintln!("kenmap: could not read {label}: {err}"),
+                Err(err) => eprintln!("kenmap: {label} worker failed: {err}"),
             }
             // Dropping the sender also wakes waiting clients on an error.
         });
@@ -262,7 +262,7 @@ pub fn serve(
             std::thread::spawn(move || {
                 let opened = open_in_browser(&url, scratch.as_deref()).is_ok_and(|opened| opened);
                 if let Some(hint) = browser_hint(opened) {
-                    eprintln!("fogline: {hint}");
+                    eprintln!("kenmap: {hint}");
                 }
             });
         }
@@ -377,7 +377,7 @@ fn by_page(mut opener: Command, url: &str, scratch: &Path, keep: Duration) -> io
     // A new folder that only this user can enter, removed on drop. tempfile
     // otherwise creates it with the default permissions, readable by all.
     let mut folder = tempfile::Builder::new();
-    folder.prefix("fogline-");
+    folder.prefix("kenmap-");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -398,7 +398,7 @@ fn by_page(mut opener: Command, url: &str, scratch: &Path, keep: Duration) -> io
                 "<!doctype html><meta charset=\"utf-8\">",
                 "<meta name=\"referrer\" content=\"no-referrer\">",
                 "<meta http-equiv=\"refresh\" content=\"0;url={url}\">",
-                "<title>Fogline</title><a href=\"{url}\">Open the Fogline map</a>\n"
+                "<title>Kenmap</title><a href=\"{url}\">Open the Kenmap map</a>\n"
             ),
             url = url
         )

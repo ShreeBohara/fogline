@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use fogline_testkit::{Fixture, f1, f2, f3, f4, f5};
+use kenmap_testkit::{Fixture, f1, f2, f3, f4, f5};
 
 /// The lines of every file at HEAD, counted by reading each blob: one per
 /// line ending, plus one for a last line that has none. `None` for a blob

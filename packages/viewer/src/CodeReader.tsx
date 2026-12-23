@@ -538,7 +538,7 @@ export function CodeReader({
             </h3>
             <p>
               {!sourceAvailable
-                ? "Open this repository locally with fogline open, or export it with --include-source."
+                ? "Open this repository locally with kenmap open, or export it with --include-source."
                 : source && "reason" in source
                   ? source.reason
                   : ""}

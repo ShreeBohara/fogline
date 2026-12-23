@@ -1,6 +1,6 @@
 //! Hands two build-time facts to the crate: the target triple, which only
 //! build scripts can see, and the commit a release was built from, which the
-//! release workflow passes in `FOGLINE_BUILD_COMMIT`. The script never runs
+//! release workflow passes in `KENMAP_BUILD_COMMIT`. The script never runs
 //! git, so a build from a source archive works the same way.
 
 use std::{env, fmt::Write, fs, path::PathBuf};
@@ -8,20 +8,20 @@ use std::{env, fmt::Write, fs, path::PathBuf};
 fn main() {
     embed_viewer();
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-env-changed=FOGLINE_BUILD_COMMIT");
+    println!("cargo:rerun-if-env-changed=KENMAP_BUILD_COMMIT");
 
     let target = env::var("TARGET").unwrap_or_else(|_| "unknown".to_owned());
-    println!("cargo:rustc-env=FOGLINE_TARGET={target}");
+    println!("cargo:rustc-env=KENMAP_TARGET={target}");
 
-    if let Ok(commit) = env::var("FOGLINE_BUILD_COMMIT")
+    if let Ok(commit) = env::var("KENMAP_BUILD_COMMIT")
         && !commit.is_empty()
     {
-        println!("cargo:rustc-env=FOGLINE_BUILD_COMMIT={commit}");
+        println!("cargo:rustc-env=KENMAP_BUILD_COMMIT={commit}");
     }
 }
 
 /// A normal Rust-only checkout can still scan without Node. Release builders
-/// set FOGLINE_REQUIRE_VIEWER after building Vite's output from this checkout.
+/// set KENMAP_REQUIRE_VIEWER after building Vite's output from this checkout.
 fn embed_viewer() {
     // Cargo may reuse the compiled build script across worktrees. Resolve the
     // current crate when the script runs so the packaged viewer is its sibling.
@@ -30,7 +30,7 @@ fn embed_viewer() {
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let snapshot = output.join("viewer");
     println!("cargo:rerun-if-changed={}", dist.display());
-    println!("cargo:rerun-if-env-changed=FOGLINE_REQUIRE_VIEWER");
+    println!("cargo:rerun-if-env-changed=KENMAP_REQUIRE_VIEWER");
     let mut files = Vec::new();
     if dist.join("index.html").is_file() {
         files.push(("index.html".to_owned(), "text/html; charset=utf-8"));
@@ -57,8 +57,8 @@ fn embed_viewer() {
             "viewer JavaScript is missing"
         );
         files.sort_unstable();
-    } else if env::var_os("FOGLINE_REQUIRE_VIEWER").is_some() {
-        panic!("Build the viewer first: pnpm --filter @fogline/viewer run build");
+    } else if env::var_os("KENMAP_REQUIRE_VIEWER").is_some() {
+        panic!("Build the viewer first: pnpm --filter @kenmap/viewer run build");
     }
     let mut generated = String::from("&[\n");
     fs::create_dir_all(snapshot.join("assets")).expect("create viewer snapshot directory");

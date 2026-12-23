@@ -35,7 +35,7 @@ export function App({ bundleUrl }: { bundleUrl: URL }) {
   if (state.kind === "ready") return <Atlas data={state.bundle} bundleUrl={bundleUrl} />;
   const message =
     state.kind === "none"
-      ? ["No bundle loaded", "Run npx fogline inside a git repository to scan it and open its map."]
+      ? ["No bundle loaded", "Run npx kenmap inside a git repository to scan it and open its map."]
       : state.kind === "unsupported"
         ? [
             "This bundle needs a different viewer",
@@ -289,7 +289,7 @@ function Atlas({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
         about ||
         e.altKey ||
         e.isComposing ||
-        document.querySelector(".fogline dialog[open]")
+        document.querySelector(".kenmap dialog[open]")
       )
         return;
       if (

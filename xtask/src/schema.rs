@@ -48,13 +48,13 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
 }
 
 fn generate(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
-    let schemas = fogline_core::bundle::schemas();
+    let schemas = kenmap_core::bundle::schemas();
     let mut definitions = BTreeMap::new();
     let mut files = Vec::new();
     let mut schema_id = None;
     for (name, schema) in &schemas {
         let schema = schema.as_value();
-        if *name == fogline_core::bundle::MANIFEST {
+        if *name == kenmap_core::bundle::MANIFEST {
             schema_id = schema["properties"]["schema"]["const"].as_str();
         }
         let title = text_field(schema, "title")?;

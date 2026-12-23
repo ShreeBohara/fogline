@@ -1,4 +1,4 @@
-//! Test support for Fogline: small git repositories built on demand.
+//! Test support for Kenmap: small git repositories built on demand.
 //!
 //! A fixture is built by running git with every source of variation pinned:
 //! names, dates, configuration and line endings. The same recipe therefore

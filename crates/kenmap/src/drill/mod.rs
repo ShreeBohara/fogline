@@ -13,7 +13,7 @@ mod snapshot;
 mod state;
 pub mod terminal;
 
-use fogline_core::{files::Files, repo::Repository};
+use kenmap_core::{files::Files, repo::Repository};
 pub use mission::Answer;
 use mission::Mission;
 pub(crate) use receipts::verified_lines;

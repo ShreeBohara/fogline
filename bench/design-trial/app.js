@@ -34,7 +34,7 @@ for (const link of document.querySelectorAll("[data-design]")) {
 document.querySelector(".brand").href = location.pathname + location.search;
 $("eyebrow").textContent = eyebrow[mode];
 $("name").textContent = titles[mode];
-document.title = `${titles[mode]} · ${repo} · Fogline`;
+document.title = `${titles[mode]} · ${repo} · Kenmap`;
 const SVG = "http://www.w3.org/2000/svg";
 function make(tag, attrs = {}, str = "") {
   const el = document.createElementNS(SVG, tag);
@@ -479,7 +479,7 @@ async function showFile(n) {
   if (!$("detail").open) $("detail").showModal();
   try {
     const res = await fetch(`/source?${new URLSearchParams({ repo, path: n.path })}`, {
-      headers: { "X-Fogline-Read": "preview" },
+      headers: { "X-Kenmap-Read": "preview" },
     });
     if (!res.ok) throw Error();
     const data = await res.json();

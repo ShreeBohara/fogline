@@ -26,7 +26,7 @@ PREVIEW_BYTES = 2 * 1024 * 1024
 
 def prepare():
     DATA.mkdir(parents=True, exist_ok=True)
-    binary = ROOT / "target/release/fogline"
+    binary = ROOT / "target/release/kenmap"
     for name, expected_sha in PINS.items():
         repo = CHECKOUTS / name
         with tempfile.TemporaryDirectory(dir=DATA.parent) as directory:
@@ -62,7 +62,7 @@ class TrialHandler(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         if url.path == "/source":
-            if self.headers.get("X-Fogline-Read") != "preview":
+            if self.headers.get("X-Kenmap-Read") != "preview":
                 self.send_error(403)
                 return
             params = parse_qs(url.query)

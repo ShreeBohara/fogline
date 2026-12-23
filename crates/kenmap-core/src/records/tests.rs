@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{files, repo};
-use fogline_testkit::{Identity, RepoBuilder};
+use kenmap_testkit::{Identity, RepoBuilder};
 use serde_json::json;
 
 const WHO: Identity = Identity {

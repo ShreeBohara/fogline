@@ -105,7 +105,7 @@ pub(super) fn pinned_repo(workspace: &Path, corpus: &Path, project: &str, pin: &
     } else {
         corpus.join(project)
     };
-    let mut repo = fogline_core::repo::discover(&path).expect("pinned repository");
+    let mut repo = kenmap_core::repo::discover(&path).expect("pinned repository");
     // All trees, source blobs, historical diffs and test snapshots below read
     // this object, even if a contributor advances the worktree's branch.
     repo.head = pin.to_owned();
@@ -114,7 +114,7 @@ pub(super) fn pinned_repo(workspace: &Path, corpus: &Path, project: &str, pin: &
 
 fn sweep(execute: bool) {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let corpus = std::env::var_os("FOGLINE_DRILL_CORPUS")
+    let corpus = std::env::var_os("KENMAP_DRILL_CORPUS")
         .map_or_else(|| workspace.join("bench/repos"), PathBuf::from);
     let sandbox =
         execute.then(|| Sandbox::connect().expect("local grader image and Docker Engine"));
@@ -125,7 +125,7 @@ fn sweep(execute: bool) {
     let mut total = 0;
     for &(name, pin, cases) in REPOS {
         let repo = pinned_repo(&workspace, &corpus, name, pin);
-        let files = fogline_core::files::list(&repo).expect("pinned files");
+        let files = kenmap_core::files::list(&repo).expect("pinned files");
         let snapshot = execute.then(|| Snapshot::new(&repo, &files).expect("pinned snapshot"));
         for &Case(path, symbol, kind) in cases {
             total += 1;
@@ -218,8 +218,8 @@ fn corpus_grading() {
     sweep(true)
 }
 
-fn jest_fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
-    use fogline_testkit::{Identity, RepoBuilder};
+fn jest_fixture() -> (kenmap_testkit::Fixture, Repository, Files, usize) {
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     r.write(
         "package.json",
@@ -238,8 +238,8 @@ fn jest_fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
     )
     .expect("commit");
     let fixture = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&fixture.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&fixture.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -282,7 +282,7 @@ fn source_excerpt_preserves_complete_lines_and_the_focused_expression() {
 
 #[test]
 fn finds_a_project_test_beyond_the_filename_search_window() {
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     r.write(
         "library.py",
@@ -311,8 +311,8 @@ fn finds_a_project_test_beyond_the_filename_search_window() {
     )
     .expect("commit");
     let fixture = r.finish().expect("fixture");
-    let repo = fogline_core::repo::discover(&fixture.path()).expect("repository");
-    let files = fogline_core::files::list(&repo).expect("files");
+    let repo = kenmap_core::repo::discover(&fixture.path()).expect("repository");
+    let files = kenmap_core::files::list(&repo).expect("files");
     let id = files
         .entries
         .iter()
@@ -348,8 +348,8 @@ fn real_jest_grading() {
     }
 }
 
-fn wrapper_fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
-    use fogline_testkit::{Identity, RepoBuilder};
+fn wrapper_fixture() -> (kenmap_testkit::Fixture, Repository, Files, usize) {
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().expect("temporary repository");
     r.write("inventory.py", "def _remaining(count):\n    available = count - 1\n    floor = max(0, available)\n    whole = int(floor)\n    return whole\n\ndef balance(count):\n    if count == 0:\n        return 0\n    return _remaining(count)\n").unwrap();
     r.write("tests/test_stock.py", "from inventory import balance\n\ndef test_empty():\n    assert balance(0) == 0\n\ndef test_stocked():\n    assert balance(4) == 3\n\ndef test_decoy():\n    # balance(4) appears only in prose.\n    assert 1 == 1\n").unwrap();
@@ -363,8 +363,8 @@ fn wrapper_fixture() -> (fogline_testkit::Fixture, Repository, Files, usize) {
     )
     .unwrap();
     let fixture = r.finish().unwrap();
-    let repo = fogline_core::repo::discover(&fixture.path()).unwrap();
-    let files = fogline_core::files::list(&repo).unwrap();
+    let repo = kenmap_core::repo::discover(&fixture.path()).unwrap();
+    let files = kenmap_core::files::list(&repo).unwrap();
     let id = files
         .entries
         .iter()
@@ -423,7 +423,7 @@ fn real_wrapper_grading() {
 #[test]
 #[ignore = "requires the installed local Docker grader"]
 fn real_constructor_prediction() {
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_testkit::{Identity, RepoBuilder};
     let r = RepoBuilder::new().unwrap();
     r.write("billing.py", "class Invoice:\n    def __init__(self, value):\n        self.total = value * 2\n\nclass Credit:\n    def __init__(self):\n        self.total = 0\n").unwrap();
     r.write("tests/test_payment.py", "from billing import Invoice, Credit\n\ndef test_sale():\n    bill = Invoice(7)\n    assert bill.total == 14\n\ndef test_other():\n    assert Credit().total == 0\n").unwrap();
@@ -437,8 +437,8 @@ fn real_constructor_prediction() {
     )
     .unwrap();
     let fixture = r.finish().unwrap();
-    let repo = fogline_core::repo::discover(&fixture.path()).unwrap();
-    let files = fogline_core::files::list(&repo).unwrap();
+    let repo = kenmap_core::repo::discover(&fixture.path()).unwrap();
+    let files = kenmap_core::files::list(&repo).unwrap();
     let file = files
         .entries
         .iter()

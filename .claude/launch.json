@@ -6,7 +6,7 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
         "--filter",
-        "@fogline/viewer",
+        "@kenmap/viewer",
         "exec",
         "vite",
         "--port",

@@ -3,7 +3,7 @@
 
 use std::process::Command;
 
-use fogline_testkit::{Identity, RepoBuilder};
+use kenmap_testkit::{Identity, RepoBuilder};
 use serde_json::{Value, json};
 
 #[test]
@@ -84,7 +84,7 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     std::fs::write(&trace, record.to_string()).unwrap();
     let before = fixture.snapshot().unwrap();
     let run = |format: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_fogline"))
+        Command::new(env!("CARGO_BIN_EXE_kenmap"))
             .args(["who", "latest.txt", "--repo"])
             .arg(fixture.path())
             .arg("--agent-trace")
@@ -127,7 +127,7 @@ fn records_resolve_at_their_own_coordinates_and_keep_commit_evidence() {
     }
     let report: Value = serde_json::from_str(&bytes).unwrap();
     assert_eq!(report["head"], head);
-    assert_eq!(report["evidence_model"], "fogline.evidence/2");
+    assert_eq!(report["evidence_model"], "kenmap.evidence/2");
     assert_eq!(report["evidence_score"], 0.0);
     assert_eq!(report["lines"], 5);
     for (i, (source, class, origin)) in [
@@ -208,7 +208,7 @@ fn replacement_refs_cannot_substitute_a_different_tree_under_a_recorded_sha() {
     let f = b.finish().unwrap();
     f.git(["checkout", "--detach", &original]).unwrap();
     f.git(["replace", &original, &other]).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_fogline"))
+    let output = Command::new(env!("CARGO_BIN_EXE_kenmap"))
         .args(["who", "file", "--repo"])
         .arg(f.path())
         .output()
@@ -247,7 +247,7 @@ fn shallow_history_only_credits_lines_with_an_observed_change() {
         .unwrap();
     let before = shallow.snapshot().unwrap();
 
-    let out = Command::new(env!("CARGO_BIN_EXE_fogline"))
+    let out = Command::new(env!("CARGO_BIN_EXE_kenmap"))
         .args(["who", "file", "--repo"])
         .arg(shallow.path())
         .output()
@@ -273,7 +273,7 @@ fn shallow_history_only_credits_lines_with_an_observed_change() {
 
     let temp = tempfile::tempdir().unwrap();
     let bundle = temp.path().join("map");
-    let out = Command::new(env!("CARGO_BIN_EXE_fogline"))
+    let out = Command::new(env!("CARGO_BIN_EXE_kenmap"))
         .arg("scan")
         .arg(shallow.path())
         .arg("--out")

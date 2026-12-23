@@ -2,7 +2,7 @@
 // Proves that a freshly built binary works the way a user gets it: packed
 // into npm packages, installed into an empty project, and run through npx.
 //
-//   node scripts/pack-smoke.mjs <path to a fogline binary built for this machine>
+//   node scripts/pack-smoke.mjs <path to a kenmap binary built for this machine>
 //
 // CI runs this on each of the five platforms (docs/specs/phase-1.md,
 // section 8). It needs the npm registry: npm looks there for the four
@@ -39,7 +39,7 @@ function run(program, args, cwd) {
 function smoke(binary) {
   if (!fs.existsSync(binary)) {
     throw new SmokeFailure(
-      `${binary} does not exist. Build it with: cargo build --release -p fogline`,
+      `${binary} does not exist. Build it with: cargo build --release -p kenmap`,
     );
   }
 
@@ -48,13 +48,13 @@ function smoke(binary) {
   const direct = execFileSync(binary, ["version", "--json"], { encoding: "utf8" });
   const { target } = JSON.parse(direct);
 
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), "fogline-smoke-"));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "kenmap-smoke-"));
   try {
     // 1. Lay the binary out like a downloaded build artifact, and pack it
     //    together with the launcher.
     const artifacts = path.join(work, "artifacts");
-    fs.mkdirSync(path.join(artifacts, `fogline-${target}`), { recursive: true });
-    fs.copyFileSync(binary, path.join(artifacts, `fogline-${target}`, path.basename(binary)));
+    fs.mkdirSync(path.join(artifacts, `kenmap-${target}`), { recursive: true });
+    fs.copyFileSync(binary, path.join(artifacts, `kenmap-${target}`, path.basename(binary)));
     const packed = pack({ artifacts, out: path.join(work, "packages"), allowMissing: true });
     console.log(`${packed.report}\n`);
 
@@ -69,25 +69,25 @@ function smoke(binary) {
     }
 
     // 3. Install them into an empty project. Scripts are turned off to hold
-    //    the promise that fogline needs none.
+    //    the promise that kenmap needs none.
     const project = path.join(work, "project");
     fs.mkdirSync(project);
     fs.writeFileSync(
       path.join(project, "package.json"),
-      '{ "name": "fogline-smoke", "private": true }\n',
+      '{ "name": "kenmap-smoke", "private": true }\n',
     );
     const paths = files.map((file) => `../tarballs/${file}`);
     run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", ...paths], project);
 
     // 4. Run it the way a user does. `--no` stops npx from fetching some
-    //    other fogline from the registry if the install above went wrong.
-    const installed = run("npx", ["--no", "fogline", "version", "--json"], project);
+    //    other kenmap from the registry if the install above went wrong.
+    const installed = run("npx", ["--no", "kenmap", "version", "--json"], project);
     if (installed !== direct) {
       throw new SmokeFailure(
-        `the installed fogline does not match the binary.\n  binary:    ${direct.trim()}\n  installed: ${installed.trim()}`,
+        `the installed kenmap does not match the binary.\n  binary:    ${direct.trim()}\n  installed: ${installed.trim()}`,
       );
     }
-    const tutor = run("npx", ["--no", "fogline", "drill-skill"], project);
+    const tutor = run("npx", ["--no", "kenmap", "drill-skill"], project);
     const expectedTutor = fs.readFileSync(
       new URL("../.claude/skills/drill/SKILL.md", import.meta.url),
       "utf8",
@@ -95,7 +95,7 @@ function smoke(binary) {
     if (tutor !== expectedTutor)
       throw new SmokeFailure("Installed tutoring skill differs from the source.");
     makeFixture(path.join(project, "fixture"));
-    checkScan(run("npx", ["--no", "fogline", "scan", "fixture", "--json"], project));
+    checkScan(run("npx", ["--no", "kenmap", "scan", "fixture", "--json"], project));
     console.log(
       `\npack-smoke: ok. Scanned the two-line fixture from the installed package. Installed from tarballs and run through npx:\n  ${installed.trim()}`,
     );
@@ -106,7 +106,7 @@ function smoke(binary) {
 
 const [binary, ...extra] = process.argv.slice(2);
 if (!binary || extra.length > 0) {
-  console.error("Usage: node scripts/pack-smoke.mjs <path to the fogline binary>");
+  console.error("Usage: node scripts/pack-smoke.mjs <path to the kenmap binary>");
   process.exitCode = 2;
 } else {
   try {

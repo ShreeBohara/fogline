@@ -1,0 +1,41 @@
+# ADR-0010: The name is Kenmap
+
+Status: accepted · 2026-12-22
+
+## Context
+
+[ADR-0001](0001-repository-name-versions-conventions.md) took Fogline as a working name, to become final before the first publish. Since 2026-12-16 another tool with a similar aim has had that name on crates.io ([crates.io/crates/fogline](https://crates.io/crates/fogline)). Nothing of this project had been published, so a new name was still cheap.
+
+## Decision
+
+The project is called **Kenmap**: "Kenmap" in text, `kenmap` in commands, packages and paths. "Ken" is the range of what a person knows, so Kenmap is a map of what you know. This supersedes the third decision of ADR-0001. The others stand.
+
+There is no compatibility layer. The program reads no folder, variable or format under the old name, because nothing was released.
+
+The old name stays in:
+
+- dated results under `bench/results/` and `packages/viewer/spike/results/`, whose commands belong to the commit they were measured at;
+- the string `fogline-availability-v1`, which decides which functions the availability sample picks, so that the committed numbers can be repeated;
+- ADR-0001, this record and the changelog entry about the rename;
+- links to the GitHub repository, whose address is a separate decision.
+
+"Fog" as a picture of the map, as in living fog, describes how it looks and is not the name.
+
+## Options considered
+
+| Option | Why not |
+|---|---|
+| Keep Fogline | Another tool with a similar aim has it on crates.io, so people would confuse the two and the crate name could not be used. |
+
+## Evidence
+
+Checked on 2026-12-22:
+
+- `kenmap` was free on npm, PyPI and crates.io.
+- Three web searches found no product and no trademark with that name. No official trademark register was searched.
+- The npm scope `@kenmap` cannot be checked without an account. If it is taken, the platform packages need unscoped names.
+
+## Consequences
+
+- Some people will read the name as "Ken's map".
+- The name is only safe once something is published under it.

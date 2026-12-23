@@ -12,10 +12,10 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::thread;
 
-use fogline_core::classify::Flags;
-use fogline_core::source_document::{SourceDocument, SourceOrigin, SourceText, SourceUnavailable};
-use fogline_core::surviving::CommitIndex;
-use fogline_core::{files::Files, git, origins, repo::Repository};
+use kenmap_core::classify::Flags;
+use kenmap_core::source_document::{SourceDocument, SourceOrigin, SourceText, SourceUnavailable};
+use kenmap_core::surviving::CommitIndex;
+use kenmap_core::{files::Files, git, origins, repo::Repository};
 
 use crate::{trace::PinnedTrace, who};
 
@@ -170,8 +170,8 @@ fn display_text(bytes: &[u8]) -> Cow<'_, str> {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
-    use fogline_core::{bundle, files, history, repo};
-    use fogline_testkit::{Identity, RepoBuilder};
+    use kenmap_core::{bundle, files, history, repo};
+    use kenmap_testkit::{Identity, RepoBuilder};
     use serde_json::{Value, json};
 
     #[test]
@@ -221,9 +221,9 @@ mod tests {
         let files = Arc::new(files::list(&repo).unwrap());
         let history = history::read(&repo, 1).unwrap();
         let notes =
-            fogline_core::records::note_index(&repo, history.commits.iter().map(|c| c.id.as_str()))
+            kenmap_core::records::note_index(&repo, history.commits.iter().map(|c| c.id.as_str()))
                 .unwrap();
-        let classes = Arc::new(fogline_core::surviving::commit_index(&history));
+        let classes = Arc::new(kenmap_core::surviving::commit_index(&history));
         let trace_dir = tempfile::tempdir().unwrap();
         let trace_path = trace_dir.path().join("trace.json");
         let json = json!({
@@ -333,7 +333,7 @@ mod tests {
             let reader = SourceReader::new(
                 Arc::clone(&repo),
                 Arc::clone(&files),
-                Some(Arc::new(fogline_core::surviving::commit_index(h))),
+                Some(Arc::new(kenmap_core::surviving::commit_index(h))),
                 BTreeMap::new(),
                 None,
             );

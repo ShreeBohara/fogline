@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 // installed grader images that predate compressed transport.
 const READ_COMPRESSED_INPUT: &str = "import gzip, io, runpy, sys
 sys.stdin = io.TextIOWrapper(gzip.GzipFile(fileobj=sys.stdin.buffer))
-runpy.run_path('/opt/fogline/runner.py', run_name='__main__')";
+runpy.run_path('/opt/kenmap/runner.py', run_name='__main__')";
 
 pub(super) const CLOSED: &str =
     "The exercise was closed before its test finished. No result was recorded.";
@@ -27,7 +27,7 @@ pub(super) struct Sandbox {
 }
 
 /// The grader shares its container with the project's own test code, and that
-/// code can write to the grader's output. So Fogline never shows what the
+/// code can write to the grader's output. So Kenmap never shows what the
 /// grader says. It recognises only these exact reports, each written by
 /// `containers/grader/runner.py`, and shows its own copy of the one received.
 /// Anything else becomes `UNRECOGNISED`. A test keeps the list in step with
@@ -65,7 +65,7 @@ pub(super) struct Verdict {
     pub passed: u32,
     pub failed: u32,
     pub probe: bool,
-    /// Always Fogline's own text: one of `REPORTS` or `UNRECOGNISED`.
+    /// Always Kenmap's own text: one of `REPORTS` or `UNRECOGNISED`.
     pub reason: Option<&'static str>,
     pub case: Option<String>,
 }
@@ -194,12 +194,12 @@ impl Sandbox {
             image: String::new(),
         };
         let id = docker_line(
-            sandbox.docker().args(["image", "ls", "--quiet", "--no-trunc", "fogline-grader:v1"]),
+            sandbox.docker().args(["image", "ls", "--quiet", "--no-trunc", "kenmap-grader:v1"]),
             Duration::from_secs(5),
         )
-        .map_err(|_| "Fogline could not read local Docker images. Start Docker and check access to its local socket.")?;
+        .map_err(|_| "Kenmap could not read local Docker images. Start Docker and check access to its local socket.")?;
         if id.is_empty() {
-            return Err("Build the local grader first with `fogline drill-setup`.".into());
+            return Err("Build the local grader first with `kenmap drill-setup`.".into());
         }
         if !id
             .strip_prefix("sha256:")
@@ -334,7 +334,7 @@ impl Sandbox {
             .to_string();
         let mut random = [0; 16];
         getrandom::fill(&mut random).map_err(|e| e.to_string())?;
-        let name = format!("fogline-drill-{:032x}", u128::from_be_bytes(random));
+        let name = format!("kenmap-drill-{:032x}", u128::from_be_bytes(random));
         let mut docker = self.docker();
         docker.args([
             "run",
@@ -453,7 +453,7 @@ mod tests {
     }
 
     #[test]
-    fn shows_only_foglines_own_words_for_a_grader_report() {
+    fn shows_only_kenmaps_own_words_for_a_grader_report() {
         // Test code shares the grader's container and can forge its output.
         // This is the text a hostile repository put on screen in the review.
         let forged =

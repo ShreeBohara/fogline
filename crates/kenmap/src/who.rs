@@ -5,12 +5,12 @@ use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::path::Path;
 
-use fogline_core::attribution::Class;
-use fogline_core::file_metrics;
-use fogline_core::surviving::CommitIndex;
+use kenmap_core::attribution::Class;
+use kenmap_core::file_metrics;
+use kenmap_core::surviving::CommitIndex;
 mod evidence;
 use evidence::{Attribution, Evidence};
-use fogline_core::{files, history, origins, repo};
+use kenmap_core::{files, history, origins, repo};
 use serde::Serialize;
 
 use crate::cli::ReportFormat;
@@ -60,7 +60,7 @@ pub fn run(
                 "choose an exact tracked file path relative to the repository root",
             )
         })?;
-    if entry.lines < 0 || entry.flags.contains(fogline_core::classify::Flags::SYMLINK) {
+    if entry.lines < 0 || entry.flags.contains(kenmap_core::classify::Flags::SYMLINK) {
         return Err(Failure::new(
             EXIT_USAGE,
             "choose a regular text file at the scanned commit",
@@ -69,19 +69,19 @@ pub fn run(
     let history = history::read_for_path(&repo, scan::default_jobs(), entry.git_path())
         .map_err(|err| scan::explain_history(err, &repo))?;
     let traced = origins::blame_file(&repo, entry).map_err(failed)?;
-    let classes = fogline_core::surviving::commit_index(&history);
+    let classes = kenmap_core::surviving::commit_index(&history);
     let pinned = trace
         .map(|path| PinnedTrace::for_file(path, &repo, entry, &traced))
         .transpose()?;
     let evidence = Evidence::load(&repo, entry, &traced, pinned.as_ref(), None)?;
     let head_evidence = evidence.get(&repo.head);
-    let recorded = fogline_core::evidence::recorded_at_head(
+    let recorded = kenmap_core::evidence::recorded_at_head(
         &files,
         head_evidence.map(|e| &e.notes),
         head_evidence.and_then(|e| e.trace),
     );
     let (_, regions) =
-        fogline_core::evidence::regions(&history, &files, &recorded, repo.committed_at);
+        kenmap_core::evidence::regions(&history, &files, &recorded, repo.committed_at);
     let ranges = resolve_ranges(&repo.head, entry, &traced, &classes, &evidence)?;
     let origins = &traced.origins;
     let line_ids = &origins.lines[0];
@@ -95,13 +95,13 @@ pub fn run(
     );
     let region = &regions[0];
     let verified_lines = crate::drill::verified_lines(&repo, entry)
-        .map_err(|error| eprintln!("fogline: could not read local exercise receipts: {error}"))
+        .map_err(|error| eprintln!("kenmap: could not read local exercise receipts: {error}"))
         .ok();
     let evidence_score = verified_lines.and_then(|passed| {
         if passed == 0 {
             region.score
         } else {
-            fogline_core::evidence::score(
+            kenmap_core::evidence::score(
                 entry.lines,
                 region.human_lines,
                 region.review_at,
@@ -117,7 +117,7 @@ pub fn run(
         lines: line_ids.len(),
         ranges,
         metrics,
-        evidence_model: fogline_core::evidence::MODEL,
+        evidence_model: kenmap_core::evidence::MODEL,
         baseline_score: region.score,
         verified_lines,
         evidence_score,

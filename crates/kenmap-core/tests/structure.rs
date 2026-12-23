@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use fogline_core::classify::Flags;
-use fogline_core::{files, repo, structure};
-use fogline_testkit::{Identity, RepoBuilder};
+use kenmap_core::classify::Flags;
+use kenmap_core::{files, repo, structure};
+use kenmap_testkit::{Identity, RepoBuilder};
 
 const WHO: Identity = Identity {
     name: "Fixture",
@@ -255,7 +255,7 @@ fn pinned_symbols_and_local_imports_across_grammars() {
 #[test]
 #[ignore = "read-only check of a real repository"]
 fn repository_structure() {
-    let path = std::env::var("FOGLINE_STRUCTURE_REPO").expect("set FOGLINE_STRUCTURE_REPO");
+    let path = std::env::var("KENMAP_STRUCTURE_REPO").expect("set KENMAP_STRUCTURE_REPO");
     let repository = repo::discover(Path::new(&path)).unwrap();
     let listing = files::list(&repository).unwrap();
     let start = std::time::Instant::now();

@@ -6,12 +6,12 @@ From the repository root, choose a new result directory for each run. The parent
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @fogline/renderer-spike exec playwright install firefox chromium
-cargo xtask synth --files 50000 --seed 42 --out /tmp/fogline-50k
-pnpm --filter @fogline/renderer-spike measure --bundle /tmp/fogline-50k --out /tmp/fogline-C-50k --candidate C --cpu 1 --browser chrome --headed
+pnpm --filter @kenmap/renderer-spike exec playwright install firefox chromium
+cargo xtask synth --files 50000 --seed 42 --out /tmp/kenmap-50k
+pnpm --filter @kenmap/renderer-spike measure --bundle /tmp/kenmap-50k --out /tmp/kenmap-C-50k --candidate C --cpu 1 --browser chrome --headed
 ```
 
-Repeat with A and B, then each at `--cpu 4` in installed Chrome. Use `--browser chromium` for the Playwright build. For visual checks, add `--smoke` and repeat with 5,000 and 200,000 files, then with Firefox at 50,000. For installed Safari run `measure --bundle /tmp/fogline-50k --candidate C --manual`, open the printed loopback URL, press + for detail and 0 for fit. The query parameter selects another candidate. A real engine bundle from `fogline scan --out` works in place of a synthetic one.
+Repeat with A and B, then each at `--cpu 4` in installed Chrome. Use `--browser chromium` for the Playwright build. For visual checks, add `--smoke` and repeat with 5,000 and 200,000 files, then with Firefox at 50,000. For installed Safari run `measure --bundle /tmp/kenmap-50k --candidate C --manual`, open the printed loopback URL, press + for detail and 0 for fit. The query parameter selects another candidate. A real engine bundle from `kenmap scan --out` works in place of a synthetic one.
 
 The timer starts when the file bytes have arrived, before decoding and layout. Camera and scrub samples count draws of new states, so coalesced updates count once. Recolor includes waiting for the next frame and the adapter to finish. The first-frame measurement excludes loading the renderer’s JavaScript. The download column sums gzipped scripts actually requested from the server, including workers. It measures the spike and its shared layout. The shipping viewer has its own embedded-binary benchmark.
 

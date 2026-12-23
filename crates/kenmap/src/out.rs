@@ -15,8 +15,8 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{self, Component, Path, PathBuf};
 
-use fogline_core::bundle::{self, Bundle};
-use fogline_core::repo::Repository;
+use kenmap_core::bundle::{self, Bundle};
+use kenmap_core::repo::Repository;
 
 use crate::scan::shown;
 use crate::{EXIT_FAILURE, EXIT_USAGE, Failure};
@@ -59,7 +59,7 @@ pub(crate) fn outside_repository(dir: &Path, found: &Repository) -> Result<PathB
             return Err(Failure::new(
                 EXIT_USAGE,
                 format!(
-                    "{} is inside the repository being scanned, and fogline never writes there. \
+                    "{} is inside the repository being scanned, and kenmap never writes there. \
                      Pass a folder outside the repository to --out.",
                     shown(dir)
                 ),
@@ -166,7 +166,7 @@ fn publish(dir: &Path, fill: impl FnOnce(&Path) -> io::Result<()>) -> Result<(),
         .ok_or_else(|| Failure::new(EXIT_USAGE, "Pass a new or empty folder to --out."))?;
     fs::create_dir_all(parent).map_err(|err| failed(parent, err))?;
     let mut staging = tempfile::Builder::new();
-    staging.prefix(".fogline-");
+    staging.prefix(".kenmap-");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
