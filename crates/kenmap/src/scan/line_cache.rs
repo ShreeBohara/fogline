@@ -219,12 +219,14 @@ pub(super) fn read(
     repo: &Repository,
     files: &Files,
     classes: &CommitIndex,
+    jobs: usize,
 ) -> Result<Vec<u8>, String> {
     let cache = cache_root().and_then(|root| Cache::prepare(repo, files, classes, root));
     if let Some(bytes) = cache.as_ref().and_then(|cache| cache.load(files)) {
         return Ok(bytes);
     }
-    let counts = surviving::count_classes(repo, files, classes).map_err(|err| err.to_string())?;
+    let counts =
+        surviving::count_classes(repo, files, classes, jobs).map_err(|err| err.to_string())?;
     let bytes = serde_json::to_vec(&counts).map_err(|err| err.to_string())?;
     if let Some(cache) = cache {
         cache.save(repo, &bytes);
@@ -271,7 +273,7 @@ mod tests {
         assert!(Cache::prepare(&repo, &files, &classes, repo.root.join("cache-here")).is_none());
         let before = fixture.snapshot().unwrap();
         let counts =
-            serde_json::to_vec(&surviving::count_classes(&repo, &files, &classes).unwrap())
+            serde_json::to_vec(&surviving::count_classes(&repo, &files, &classes, 1).unwrap())
                 .unwrap();
         assert_eq!(
             counts,

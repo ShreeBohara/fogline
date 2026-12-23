@@ -42,7 +42,7 @@ fn follows_renames_through_merges_but_not_a_reused_name() {
     let fixture = builder.finish().unwrap();
     let repo = repo::discover(&fixture.path()).unwrap();
     let files = files::list(&repo).unwrap().entries;
-    let traced = origins::replay(&repo, &files).unwrap();
+    let traced = origins::replay(&repo, &files, 1).unwrap();
     let ids = |file: usize| {
         traced.lines[file]
             .iter()
@@ -52,6 +52,32 @@ fn follows_renames_through_merges_but_not_a_reused_name() {
     assert_eq!(ids(0), [&main, &root, &root, &root, &root, &root, &topic]);
     assert_eq!(ids(1), [&main]);
     assert!(!ids(0).contains(&rename.as_str()));
+}
+
+#[test]
+fn the_number_of_workers_does_not_change_the_answer() {
+    let builder = RepoBuilder::new().unwrap();
+    // Every commit changes one of ten lines, so each line has an owner that
+    // only the right order of the diffs can find.
+    let mut lines: Vec<String> = (0..10).map(|i| format!("line {i}\n")).collect();
+    for i in 0..40 {
+        lines[i * 7 % 10] = format!("line changed in commit {i}\n");
+        builder.write("file", &lines.concat()).unwrap();
+        builder.commit(WHO, T + i as i64, "change").unwrap();
+    }
+    let fixture = builder.finish().unwrap();
+    let repo = repo::discover(&fixture.path()).unwrap();
+    let files = files::list(&repo).unwrap().entries;
+    let alone = origins::replay(&repo, &files, 1).unwrap();
+    // The newest commit is number 0, and the last ten changed one line each.
+    let mut owners = alone.lines[0].clone();
+    owners.sort_unstable();
+    assert_eq!(owners, (0..10).collect::<Vec<u32>>());
+    for jobs in [0, 2, 3, 64, 1000] {
+        let shared = origins::replay(&repo, &files, jobs).unwrap();
+        assert_eq!(shared.commits, alone.commits, "{jobs} jobs");
+        assert_eq!(shared.lines, alone.lines, "{jobs} jobs");
+    }
 }
 
 #[test]
@@ -92,7 +118,7 @@ fn a_merge_prefers_a_parent_with_the_whole_matching_blob() {
         .unwrap();
     let mut r = repo::discover(&f.path()).unwrap();
     r.head = merge;
-    let out = origins::replay(&r, &files::list(&r).unwrap().entries).unwrap();
+    let out = origins::replay(&r, &files::list(&r).unwrap().entries, 1).unwrap();
     assert_eq!(out.commits[out.lines[0][0] as usize], root);
     assert_eq!(out.commits[out.lines[0][1] as usize], topic);
 }
@@ -130,7 +156,7 @@ fn conflict_resolution_lines_come_from_the_merge_itself() {
         .unwrap();
     let mut r = repo::discover(&f.path()).unwrap();
     r.head = merge.clone();
-    let out = origins::replay(&r, &files::list(&r).unwrap().entries).unwrap();
+    let out = origins::replay(&r, &files::list(&r).unwrap().entries, 1).unwrap();
     let ids: Vec<_> = out.lines[0]
         .iter()
         .map(|&i| &out.commits[i as usize])
@@ -153,7 +179,7 @@ fn traces_into_a_binary_ancestor_and_ignores_patch_like_source() {
     let edit = b.commit(WHO, T + 1, "text file").unwrap();
     let f = b.finish().unwrap();
     let r = repo::discover(&f.path()).unwrap();
-    let out = origins::replay(&r, &files::list(&r).unwrap().entries).unwrap();
+    let out = origins::replay(&r, &files::list(&r).unwrap().entries, 1).unwrap();
     assert_eq!(
         out.lines.iter().map(Vec::len).collect::<Vec<_>>(),
         [0, 5, 0]
@@ -171,7 +197,7 @@ fn a_shallow_boundary_gets_the_lines_with_no_earlier_visible_parent() {
     let repo = repo::discover(&fixture.path()).unwrap();
     let files = files::list(&repo).unwrap();
     let before = fixture.snapshot().unwrap();
-    let out = origins::replay(&repo, &files.entries).unwrap();
+    let out = origins::replay(&repo, &files.entries, 1).unwrap();
     assert!(repo.shallow);
     assert_eq!(out.commits, [repo.head]);
     assert_eq!(
@@ -193,7 +219,7 @@ fn one_deleted_source_pairs_with_at_most_one_new_path() {
     let split = b.commit(WHO, T + 1, "split").unwrap();
     let f = b.finish().unwrap();
     let r = repo::discover(&f.path()).unwrap();
-    let out = origins::replay(&r, &files::list(&r).unwrap().entries).unwrap();
+    let out = origins::replay(&r, &files::list(&r).unwrap().entries, 1).unwrap();
     let ids: Vec<_> = out
         .lines
         .iter()
@@ -269,7 +295,7 @@ fn non_utf8_paths_that_display_the_same_keep_distinct_origins() {
     let files = files::list(&r).unwrap();
     assert!(files.lossy_paths);
     assert_eq!(files.entries[0].path, files.entries[1].path);
-    let out = origins::replay(&r, &files.entries).unwrap();
+    let out = origins::replay(&r, &files.entries, 1).unwrap();
     for (entry, lines) in files.entries.iter().zip(&out.lines) {
         let expected = if entry.git_path() == b"x\xfe" {
             &root
@@ -299,7 +325,7 @@ fn original_positions_survive_a_rename_a_shift_and_a_merge() {
     let f = b.finish().unwrap();
     let r = repo::discover(&f.path()).unwrap();
     let files = files::list(&r).unwrap();
-    let full = origins::replay(&r, &files.entries).unwrap();
+    let full = origins::replay(&r, &files.entries, 1).unwrap();
     let details = origins::replay_file_positions(&r, &files.entries[0]).unwrap();
     assert_eq!(full.commits, details.origins.commits);
     assert_eq!(full.lines, details.origins.lines);
@@ -357,8 +383,8 @@ fn a_uniform_signature_history_matches_its_full_exact_line_trace() {
         let files = files::list(&repo).unwrap();
         let history = history::read(&repo, 1).unwrap();
         let classes = surviving::commit_index(&history);
-        let fast = surviving::count_classes(&repo, &files, &classes).unwrap();
-        let full = origins::replay(&repo, &files.entries).unwrap();
+        let fast = surviving::count_classes(&repo, &files, &classes, 1).unwrap();
+        let full = origins::replay(&repo, &files.entries, 1).unwrap();
         for (i, lines) in full.lines.iter().enumerate() {
             let count = |class| {
                 lines
@@ -415,7 +441,7 @@ fn large_edited_moves_preserve_origins_and_history() {
             && change.added == 1
             && change.deleted == 0)
     );
-    let counts = surviving::count(&repo, &files, &history).unwrap();
+    let counts = surviving::count(&repo, &files, &history, 2).unwrap();
     assert_eq!(counts.surviving_agent, vec![1; FILES]);
     let reader = origins::blame_file(&repo, &files.entries[0])
         .unwrap()

@@ -3,12 +3,19 @@
 //! retained. Source lines can contain arbitrary bytes.
 
 use std::collections::HashMap;
-use std::io::BufRead;
+use std::io::{BufRead, BufReader, Write};
 use std::ops::Range;
+use std::panic;
+use std::process::{Child, Stdio};
+use std::sync::Mutex;
+use std::thread;
 
 use super::Error;
+use crate::git;
+use crate::history::{self, MOST_JOBS};
+use crate::repo::Repository;
 
-pub(super) const ARGS: &[&str] = &[
+const ARGS: &[&str] = &[
     // Git 2.25 predates diff.relative and rejects --no-relative.
     "-c",
     "diff.relative=false",
@@ -54,6 +61,118 @@ pub(super) struct Hunk {
     pub new: Range<usize>,
 }
 
+/// How many runs there are for each worker. Measured on Django with 11
+/// workers: 8.3 s with 4 runs each and 13.5 s with one, on a busy Mac.
+const RUNS_PER_JOB: usize = 4;
+
+/// What each `(child, parent)` pair changed, in the order of the pairs.
+///
+/// The pairs are cut into runs of neighbours, which git reads fastest. There
+/// are more runs than workers, and a worker that is done takes the next one:
+/// a few commits that rewrite huge files would otherwise all land on one
+/// worker while the others wait for it.
+pub(super) fn read_edges(
+    repo: &Repository,
+    pairs: &[(&str, &str)],
+    jobs: usize,
+) -> Result<Vec<Edge>, Error> {
+    let jobs = jobs.clamp(1, MOST_JOBS);
+    let runs = history::cut(pairs, if jobs == 1 { 1 } else { jobs * RUNS_PER_JOB });
+    let queue = Mutex::new(runs.iter().enumerate());
+    let mut answers: Vec<(usize, Result<Vec<Edge>, Error>)> = thread::scope(|scope| {
+        let workers: Vec<_> = (0..jobs.min(runs.len()))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        // Starting git inside the lock keeps the starts one
+                        // after another: a start needs extra open files for
+                        // a moment, and macOS allows only 256.
+                        let (index, run, git) = {
+                            let mut queue = queue.lock().expect("no worker panics with the lock");
+                            let Some((index, run)) = queue.next() else {
+                                return done;
+                            };
+                            (index, run, start(repo))
+                        };
+                        done.push((index, git.and_then(|git| read_run(git, run))));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| {
+                worker
+                    .join()
+                    .unwrap_or_else(|payload| panic::resume_unwind(payload))
+            })
+            .collect()
+    });
+    // Whichever worker read a run, the answer has the order of the pairs.
+    answers.sort_unstable_by_key(|(index, _)| *index);
+    let mut edges = Vec::with_capacity(pairs.len());
+    for (_, answer) in answers {
+        edges.extend(answer?);
+    }
+    Ok(edges)
+}
+
+fn start(repo: &Repository) -> Result<Child, Error> {
+    Ok(git::command()
+        .current_dir(&repo.root)
+        // GIT_DIFF_OPTS can override even an explicit -U0, turning
+        // unchanged context lines into apparent replacements.
+        .env_remove("GIT_DIFF_OPTS")
+        .env("GIT_ATTR_SOURCE", &repo.head)
+        .args(ARGS)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|err| git::could_not_start(err, &repo.root))?)
+}
+
+/// Feeds one git process its run of pairs and reads all of its answers.
+fn read_run(mut git: Child, pairs: &[(&str, &str)]) -> Result<Vec<Edge>, Error> {
+    let mut stdin = git.stdin.take().expect("piped git stdin");
+    let mut reader = BufReader::new(git.stdout.take().expect("piped git stdout"));
+    let input: String = pairs
+        .iter()
+        .map(|(child, parent)| format!("{child} {parent}\nEND\n"))
+        .collect();
+    thread::scope(|scope| {
+        // Git can fill stdout before it reads all of stdin, so a second
+        // thread does the writing. It drops stdin at the end, which tells
+        // git that the list is complete.
+        let feeder = scope.spawn(move || stdin.write_all(input.as_bytes()));
+        let result = (|| {
+            let edges = pairs
+                .iter()
+                .map(|(child, parent)| read_edge(&mut reader, child, parent))
+                .collect::<Result<Vec<_>, _>>()?;
+            if !reader.fill_buf()?.is_empty() {
+                return Err(Error::Invalid("extra parent diff"));
+            }
+            Ok(edges)
+        })();
+        if result.is_err() {
+            let _ = git.kill();
+        }
+        drop(reader);
+        let status = git.wait()?;
+        let written = feeder.join().expect("git input writer panicked");
+        let edges = result?;
+        if !status.success() {
+            return Err(Error::Git(git::Error::Failed {
+                stderr: format!("diff-tree exited with {status}"),
+            }));
+        }
+        written?;
+        Ok(edges)
+    })
+}
+
 fn field(reader: &mut impl BufRead) -> Result<Vec<u8>, Error> {
     let mut bytes = Vec::new();
     reader.read_until(0, &mut bytes)?;
@@ -63,11 +182,7 @@ fn field(reader: &mut impl BufRead) -> Result<Vec<u8>, Error> {
     Ok(bytes)
 }
 
-pub(super) fn read_edge(
-    reader: &mut impl BufRead,
-    child: &str,
-    parent: &str,
-) -> Result<Edge, Error> {
+fn read_edge(reader: &mut impl BufRead, child: &str, parent: &str) -> Result<Edge, Error> {
     // diff-tree --stdin can silently skip an unknown object. Insist on
     // the requested pair even for an empty diff, when there are no paths.
     let header = field(reader)?;

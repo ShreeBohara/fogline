@@ -8,11 +8,9 @@ mod patch;
 pub use blame::blame_file;
 
 use std::collections::HashMap;
-use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::io;
 use std::ops::Range;
-use std::process::Stdio;
 use std::sync::Arc;
-use std::thread;
 
 use crate::files::FileEntry;
 use crate::git;
@@ -69,9 +67,10 @@ type Pending = HashMap<Vec<u8>, Vec<Span>>;
 
 /// Trace all lines of the supplied HEAD files. Passing a subset uses the
 /// same traversal as a full scan. Binary files, links and empty files have
-/// no text lines in the inventory.
-pub fn replay(repo: &Repository, files: &[FileEntry]) -> Result<LineOrigins, Error> {
-    replay_inner(repo, files, None)
+/// no text lines in the inventory. Up to `jobs` git processes read the
+/// history at the same time, and the answer does not depend on how many.
+pub fn replay(repo: &Repository, files: &[FileEntry], jobs: usize) -> Result<LineOrigins, Error> {
+    replay_inner(repo, files, None, jobs)
 }
 
 /// In addition to commit IDs, remember where each line was in that
@@ -79,7 +78,7 @@ pub fn replay(repo: &Repository, files: &[FileEntry]) -> Result<LineOrigins, Err
 /// old file. The ordinary map does not allocate these extra spans.
 pub fn replay_file_positions(repo: &Repository, file: &FileEntry) -> Result<FileOrigins, Error> {
     let mut positions = Vec::new();
-    let origins = replay_inner(repo, std::slice::from_ref(file), Some(&mut positions))?;
+    let origins = replay_inner(repo, std::slice::from_ref(file), Some(&mut positions), 1)?;
     positions.sort_unstable_by_key(|span| span.head.start);
     let mut next = 0;
     for span in &positions {
@@ -98,6 +97,7 @@ fn replay_inner(
     repo: &Repository,
     files: &[FileEntry],
     positions: Option<&mut Vec<OriginSpan>>,
+    jobs: usize,
 ) -> Result<LineOrigins, Error> {
     if repo.partial_clone {
         let missing = repo.missing_objects(Reach::History)?;
@@ -130,7 +130,7 @@ fn replay_inner(
         positions,
     };
     if !pending[0].is_empty() {
-        walk_patches(repo, &commits, &parents, &mut pending, &mut assigned)?;
+        walk_patches(repo, &commits, &parents, &mut pending, &mut assigned, jobs)?;
     }
     if lines.iter().any(|file| file.contains(&u32::MAX)) {
         return Err(Error::Invalid("lines left without an origin"));
@@ -178,66 +178,32 @@ fn graph(repo: &Repository) -> Result<Graph, Error> {
     Ok((commits, parents))
 }
 
+/// First reads what every commit changed, then walks from HEAD to the first
+/// commits. Only the reading takes long, and it does not depend on the walk,
+/// so several git processes share it. The walk itself needs the commits in
+/// order and takes a fraction of a second.
 fn walk_patches(
     repo: &Repository,
     commits: &[String],
     parents: &[Vec<usize>],
     pending: &mut [Pending],
     assigned: &mut Assignments,
+    jobs: usize,
 ) -> Result<(), Error> {
-    let mut git = git::command()
-        .current_dir(&repo.root)
-        // GIT_DIFF_OPTS can override even an explicit -U0, turning
-        // unchanged context lines into apparent replacements.
-        .env_remove("GIT_DIFF_OPTS")
-        .env("GIT_ATTR_SOURCE", &repo.head)
-        .args(patch::ARGS)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| git::could_not_start(e, &repo.root))?;
-    let stdin = git.stdin.take().expect("piped git stdin");
-    let mut reader = BufReader::new(git.stdout.take().expect("piped git stdout"));
-    thread::scope(|scope| {
-        // Git can fill stdout before it reads all of stdin.
-        let feeder = scope.spawn(move || -> io::Result<()> {
-            let mut input = BufWriter::new(stdin);
-            for (child, row) in parents.iter().enumerate() {
-                for &parent in row {
-                    writeln!(input, "{} {}\nEND", commits[child], commits[parent])?;
-                }
-            }
-            input.flush()
-        });
-        let result = (|| {
-            for (child, row) in parents.iter().enumerate() {
-                let edges = row
-                    .iter()
-                    .map(|&parent| patch::read_edge(&mut reader, &commits[child], &commits[parent]))
-                    .collect::<Result<Vec<_>, _>>()?;
-                distribute(child, row, &edges, pending, assigned)?;
-            }
-            if !reader.fill_buf()?.is_empty() {
-                return Err(Error::Invalid("extra parent diff"));
-            }
-            Ok(())
-        })();
-        if result.is_err() {
-            let _ = git.kill();
-        }
-        drop(reader);
-        let status = git.wait()?;
-        let written = feeder.join().expect("git input writer panicked");
-        result?;
-        if !status.success() {
-            return Err(Error::Git(git::Error::Failed {
-                stderr: format!("diff-tree exited with {status}"),
-            }));
-        }
-        written?;
-        Ok(())
-    })
+    let pairs: Vec<(&str, &str)> = parents
+        .iter()
+        .zip(commits)
+        .flat_map(|(row, child)| {
+            row.iter()
+                .map(|&parent| (child.as_str(), commits[parent].as_str()))
+        })
+        .collect();
+    let mut edges = patch::read_edges(repo, &pairs, jobs)?.into_iter();
+    for (child, row) in parents.iter().enumerate() {
+        let own: Vec<Edge> = edges.by_ref().take(row.len()).collect();
+        distribute(child, row, &own, pending, assigned)?;
+    }
+    Ok(())
 }
 
 fn distribute(

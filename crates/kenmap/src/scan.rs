@@ -105,7 +105,7 @@ pub fn run(
             Some(_) if found.shallow => bundle::LineLayer::Unavailable,
             Some(_) if live => bundle::LineLayer::Live,
             Some(history) => {
-                bundle::LineLayer::Ready(surviving::count(&found, &files, history).map_err(
+                bundle::LineLayer::Ready(surviving::count(&found, &files, history, jobs).map_err(
                     |err| Failure::new(EXIT_FAILURE, format!("could not trace lines: {err}")),
                 )?)
             }
@@ -239,7 +239,7 @@ pub fn run(
                     Box::new(move || structure_json(&found, &files))
                 };
                 let trace: Option<crate::viewer::Trace> = classes.filter(|_| live).map(|classes| {
-                    Box::new(move || line_cache::read(&found, &files, &classes))
+                    Box::new(move || line_cache::read(&found, &files, &classes, jobs))
                         as crate::viewer::Trace
                 });
                 let data = crate::viewer::Data {

@@ -384,7 +384,7 @@ pub fn processes(commits_to_diff: usize, jobs: usize) -> usize {
 /// Cuts `items` into at most `parts` runs of neighbours, as equal in length
 /// as they can be. No run is empty, so fewer items than parts gives fewer
 /// runs.
-fn cut<T>(items: &[T], parts: usize) -> Vec<&[T]> {
+pub(crate) fn cut<T>(items: &[T], parts: usize) -> Vec<&[T]> {
     let parts = parts.clamp(1, items.len().max(1));
     let (length, longer) = (items.len() / parts, items.len() % parts);
     let mut runs = Vec::with_capacity(parts);

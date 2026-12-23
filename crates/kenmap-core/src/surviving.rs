@@ -25,8 +25,9 @@ pub fn count(
     repo: &Repository,
     files: &Files,
     history: &History,
+    jobs: usize,
 ) -> Result<SurvivingCounts, Error> {
-    count_classes(repo, files, &commit_index(history))
+    count_classes(repo, files, &commit_index(history), jobs)
 }
 
 /// The loopback server shares this lookup between its overview and file
@@ -67,6 +68,7 @@ pub fn count_classes(
     repo: &Repository,
     files: &Files,
     classes: &CommitIndex,
+    jobs: usize,
 ) -> Result<SurvivingCounts, Error> {
     // The two published counts imply that all remaining lines are unsigned.
     // They cannot represent the lines whose origins lie beyond a boundary.
@@ -97,7 +99,7 @@ pub fn count_classes(
             surviving_automation: counts_for(Class::Automation),
         });
     }
-    let origins = origins::replay(repo, &files.entries)?;
+    let origins = origins::replay(repo, &files.entries, jobs)?;
     let indexed = origins
         .commits
         .iter()
