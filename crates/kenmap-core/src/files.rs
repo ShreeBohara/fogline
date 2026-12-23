@@ -250,8 +250,7 @@ fn list_at(repo: &Repository, paths: Option<&BTreeSet<&[u8]>>) -> Result<Files, 
     let unlabelled = |file: &FileEntry| file.lines > 0 && file.flags == Flags::default();
     let mut says_generated = Vec::new();
     blobs::read_each(repo, &files.entries, unlabelled, |index, content| {
-        let markdown = files.entries[index].language == Some("Markdown");
-        if generated::says_so(content, markdown) {
+        if generated::says_so(&files.entries[index].path, content) {
             says_generated.push(index);
         }
     })?;
