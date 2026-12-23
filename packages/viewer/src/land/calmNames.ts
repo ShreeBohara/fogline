@@ -42,7 +42,7 @@ export class CalmNames {
       if (this.held.has(name.wish)) continue;
       const first = this.waiting.get(name.wish) ?? { seconds: 0, x: name.x, y: name.y };
       const waited = first.seconds + seconds;
-      const ahead = moving ? AHEAD / waited : 0;
+      const ahead = moving && waited > 0 ? AHEAD / waited : 0;
       const x = name.x + (name.x - first.x) * ahead;
       const y = name.y + (name.y - first.y) * ahead;
       const stays = isFree(boxOf({ ...name, x, y }, 8), taken, size);

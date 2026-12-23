@@ -225,7 +225,7 @@ export class Engine {
     this.painter.resize(this.mover.stage.w, this.mover.stage.h, Math.min(devicePixelRatio || 1, 3));
     this.fitScene();
     // Setting the size of a canvas empties it, so draw in the same moment.
-    this.paint(0);
+    this.paint(0, true);
     this.wake();
   }
 
@@ -275,6 +275,9 @@ export class Engine {
     // Only frames in a row say how fast this computer draws.
     if (busy && this.known > 0 && this.scene?.canFog() && ms > 0 && this.pace.add(ms))
       this.fitScene();
+      // The new size has emptied the canvas. Without a second picture this frame would be black.
+      this.paint(0);
+    }
     // The browser tests wait for this.
     if (this.known >= 1 && this.arrive >= 1) this.ground.dataset.fog = "settled";
     if (busy || this.fading) this.request = requestAnimationFrame(this.tick);
@@ -348,15 +351,15 @@ export class Engine {
     };
   }
 
-  private paint(seconds: number) {
+  /** Paints one picture, `seconds` after the last one. `atOnce`: names don't fade in or out. */
+  private paint(seconds: number, atOnce = false) {
     const moment = this.moment();
     const { camera, lens, stage } = this.mover;
     if (this.scene) this.scene.draw(moment);
     this.ground.style.visibility = this.scene ? "" : "hidden";
 
     const moving = this.mover.isBusy();
-    // Without motion, and in the first picture, names are there at once.
-    const dt = this.calm.matches || seconds === 0 ? Number.POSITIVE_INFINITY : seconds;
+    const dt = atOnce || this.calm.matches ? Number.POSITIVE_INFINITY : seconds;
     const names = this.chooseNames(lens, dt, moving);
     const place = ({ land }: Name) => {
       if (!land) return;
