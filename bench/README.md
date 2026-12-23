@@ -60,23 +60,23 @@ first start traces every line and the second reuses the result. `ready_ms` is
 the time from the start of the command until `land.json` has arrived.
 
 Measured on 2026-12-22, three times each, on an Apple Silicon Mac with 11
-cores that was busy with other work: its load average was between 32 and 80.
+cores that was busy with other work: its load average was between 107 and 136.
 On an idle machine the times should be shorter. That was not measured.
 
 | `land.json` is ready after | First start | Second start |
 | --- | ---: | ---: |
-| Django | 9.6 s, 20.7 s, 23.9 s | 6.5 s, 10.2 s, 10.4 s |
-| codegraph | 7.7 s, 9.8 s, 21.3 s | 3.6 s, 4.8 s, 5.9 s |
+| Django | 11.7 s, 13.1 s, 19.2 s | 6.0 s, 8.3 s, 8.9 s |
+| codegraph | 8.8 s, 9.1 s, 21.5 s | 4.8 s, 5.1 s, 15.4 s |
 
 Most of a second start is the scan itself. Django's target is 10 s, and at
-this load a first start met it once in three times.
+this load no first start met it.
 
-| `land.json` | Commits | Bytes | Bytes sent with gzip |
+| `land.json` | Entries | Bytes | Bytes sent with gzip |
 | --- | ---: | ---: | ---: |
-| Django, with shapes | 21,631 | 6,444,244 | 2,634,014 |
-| Django, without | 21,631 | 3,455,538 | 913,609 |
-| codegraph, with shapes | 1,750 | 3,697,325 | 1,227,150 |
-| codegraph, without | 1,750 | 2,159,933 | 267,132 |
+| Django, with shapes | 5,561 | 5,944,138 | 2,490,393 |
+| Django, without | 5,561 | 2,955,432 | 784,526 |
+| codegraph, with shapes | 198 | 3,516,597 | 1,210,798 |
+| codegraph, without | 198 | 1,979,205 | 246,454 |
 
 The rows without shapes are what `kenmap export` writes, compressed with
 `gzip -1`.

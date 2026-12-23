@@ -1,12 +1,12 @@
 //! `land.json`: the facts per line that the map draws as land.
 //!
-//! For every line of every text file it says which commit the line comes
-//! from, as a class and a date, and where the text of the line starts and
+//! For every line of every text file it says from which kind of commit the
+//! line comes, and from which day, and where the text of the line starts and
 //! ends. What the map makes of them (fog, haze, clear ground) is decided in
 //! the viewer; `docs/adr/0011-four-kinds-of-ground.md` says why.
 //!
-//! The commits have no ids, names or messages here. An export can be
-//! published, and the map does not need them.
+//! The commits have no ids, names, messages or times of day here. An export
+//! can be published, and the map does not need them.
 //!
 //! Two steps make the file. [`trace`] finds the commit of every line, which
 //! can take seconds, so the result is kept between runs. [`Land::add_shapes`]
@@ -14,7 +14,7 @@
 //! show the outline of the source, so an export has them only when it was
 //! asked for source, and the kept result never has them.
 
-use std::cmp::Reverse;
+use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +32,8 @@ pub const SCHEMA: &str = "kenmap.land/0";
 
 /// 2021-06-29T00:00:00Z, the day GitHub announced the preview of Copilot.
 pub const BEFORE: i64 = 1_624_924_800;
+
+const DAY: i64 = 24 * 60 * 60;
 
 /// A file with more lines gets no shapes: on the map its lines would be far
 /// thinner than a pixel.
@@ -58,15 +60,17 @@ pub struct Land {
     pub files: Vec<Option<LandFile>>,
 }
 
-/// One entry per commit that still owns a line at HEAD, oldest first.
+/// One entry for each day and class of the commits that still own a line at
+/// HEAD, oldest first. Commits of one class on one day share an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bundle-schema", derive(schemars::JsonSchema))]
 pub struct LandCommits {
-    /// The committer's date in seconds since 1970, or 0 when git cannot
-    /// read it.
+    /// The start of the committer's day in UTC, in seconds since 1970, or 0
+    /// when git cannot read the date. No time of day, because an export can
+    /// be published and would show when people work.
     pub at: Vec<i64>,
-    /// 0 no mark, 1 bot, 2 agent-attributed, 3 unknown: the line is from
-    /// this commit or an older one that a shallow clone does not hold.
+    /// 0 no mark, 1 bot, 2 agent-attributed, 3 unknown: the line is from a
+    /// commit of this day or an older one that a shallow clone does not hold.
     pub class: Vec<u8>,
 }
 
@@ -115,28 +119,30 @@ pub fn trace(
         owns_a_line[commit as usize] = true;
     }
 
-    // The replay numbers the commits newest first, children before parents.
-    // Reversing that number keeps the order the same on every run when two
-    // commits have one date.
-    let mut owners = Vec::new();
+    // The day and the class of each commit that owns a line. The set sorts
+    // them and holds each pair once.
+    let mut facts = vec![(0, NO_MARK); origins.commits.len()];
+    let mut entries = BTreeSet::new();
     for (index, id) in origins.commits.iter().enumerate() {
         if owns_a_line[index] {
             let commit = commits.get(id).ok_or(Error::InconsistentSnapshot)?;
-            owners.push((commit.at, Reverse(index), class_of(commit)));
+            facts[index] = (start_of_day(commit.at), class_of(commit));
+            entries.insert(facts[index]);
         }
     }
-    owners.sort_unstable();
-    let mut number = vec![0; origins.commits.len()];
-    for (new, (_, Reverse(old), _)) in owners.iter().enumerate() {
-        number[*old] = new as u32;
-    }
+    let entries: Vec<(i64, u8)> = entries.into_iter().collect();
+    // From the number of a commit to the number of its entry.
+    let entry: Vec<u32> = facts
+        .iter()
+        .map(|facts| entries.binary_search(facts).unwrap_or_default() as u32)
+        .collect();
 
     let land = Land {
         schema: SCHEMA.to_owned(),
         before: BEFORE,
         commits: LandCommits {
-            at: owners.iter().map(|owner| owner.0).collect(),
-            class: owners.iter().map(|owner| owner.2).collect(),
+            at: entries.iter().map(|entry| entry.0).collect(),
+            class: entries.iter().map(|entry| entry.1).collect(),
         },
         files: origins
             .lines
@@ -144,8 +150,8 @@ pub fn trace(
             .map(|lines| {
                 (!lines.is_empty()).then(|| LandFile {
                     spans: lines
-                        .chunk_by(|a, b| a == b)
-                        .flat_map(|run| [run.len() as u32, number[run[0] as usize]])
+                        .chunk_by(|&a, &b| entry[a as usize] == entry[b as usize])
+                        .flat_map(|run| [run.len() as u32, entry[run[0] as usize]])
                         .collect(),
                     shape: None,
                 })
@@ -157,6 +163,11 @@ pub fn trace(
     } else {
         Err(Error::InconsistentSnapshot)
     }
+}
+
+/// The unreadable date, 0, stays 0.
+fn start_of_day(at: i64) -> i64 {
+    at.div_euclid(DAY) * DAY
 }
 
 fn class_of(commit: &OriginCommit) -> u8 {
@@ -181,6 +192,7 @@ impl Land {
             && self.before == BEFORE
             && self.commits.class.len() == commits
             && self.commits.class.iter().all(|&class| class <= UNKNOWN)
+            && self.commits.at.iter().all(|&at| start_of_day(at) == at)
             && self.files.len() == files.entries.len()
             && self.files.iter().zip(&files.entries).all(|(land, file)| {
                 let (pairs, left_over) = land

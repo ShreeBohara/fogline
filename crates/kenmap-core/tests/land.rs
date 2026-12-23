@@ -21,8 +21,10 @@ const BOT: Identity = Identity {
     email: "49699333+dependabot[bot]@users.noreply.github.com",
 };
 const AGENT: &str = "Change\n\nCo-authored-by: Codex <codex@openai.com>";
-const OLD: i64 = BEFORE - 1000;
-const NEW: i64 = BEFORE + 1000;
+const DAY: i64 = 24 * 60 * 60;
+/// Days, as land.json gives them. The commits are made at some time of them.
+const OLD: i64 = BEFORE - 10 * DAY;
+const NEW: i64 = BEFORE + 10 * DAY;
 
 struct Mapped {
     repo: Repository,
@@ -81,7 +83,7 @@ impl Mapped {
 }
 
 #[test]
-fn every_line_has_the_class_and_the_date_of_its_commit() {
+fn every_line_has_the_class_and_the_day_of_its_commit() {
     let b = RepoBuilder::new().unwrap();
     b.write("old name.txt", "1\n2\n3\n4\n5\n6\n7\n").unwrap();
     b.commit(PERSON, OLD, "Start").unwrap();
@@ -103,14 +105,14 @@ fn every_line_has_the_class_and_the_date_of_its_commit() {
             (2, NEW),
             (0, OLD),
             (0, OLD),
-            (1, NEW + 1),
+            (1, NEW),
             (0, OLD),
             (0, OLD),
         ]
     );
     // Oldest first, and only commits that still own a line.
-    assert_eq!(map.land.commits.at, [OLD, NEW, NEW + 1]);
-    assert_eq!(map.land.commits.class, [0, 2, 1]);
+    assert_eq!(map.land.commits.at, [OLD, NEW, NEW]);
+    assert_eq!(map.land.commits.class, [0, 1, 2]);
     assert_eq!(map.land.files[map.index("empty.txt")], None);
     assert_eq!(map.land.files[map.index("picture.png")], None);
     let counts = map.land.counts();
@@ -119,19 +121,27 @@ fn every_line_has_the_class_and_the_date_of_its_commit() {
 }
 
 #[test]
-fn commits_with_one_date_keep_the_order_of_history() {
+fn commits_of_one_class_on_one_day_share_an_entry() {
     let b = RepoBuilder::new().unwrap();
-    b.write("a", "1\n").unwrap();
-    b.commit(PERSON, NEW, "One").unwrap();
-    b.write("a", "1\n2\n").unwrap();
-    b.commit(PERSON, NEW, AGENT).unwrap();
-    // A clock that was wrong: the child is older than its parents.
-    b.write("a", "1\n2\n3\n").unwrap();
-    b.commit(BOT, OLD, "Three").unwrap();
+    let mut text = String::new();
+    for (who, at, message) in [
+        (PERSON, NEW, "First second of the day"),
+        (PERSON, NEW + DAY - 1, "Last second of the day"),
+        (PERSON, NEW + 5, AGENT),
+        (PERSON, NEW + DAY, "The next day"),
+        // A clock that was wrong: the child is older than its parents.
+        (PERSON, OLD + 7, "Older"),
+    ] {
+        text.push_str("line\n");
+        b.write("a", &text).unwrap();
+        b.commit(who, at, message).unwrap();
+    }
     let map = map(&b.finish().unwrap());
-    assert_eq!(map.land.commits.at, [OLD, NEW, NEW]);
-    assert_eq!(map.land.commits.class, [1, 0, 2]);
-    assert_eq!(map.lines(0), [(0, NEW), (2, NEW), (1, OLD)]);
+    assert_eq!(map.land.commits.at, [OLD, NEW, NEW, NEW + DAY]);
+    assert_eq!(map.land.commits.class, [0, 0, 2, 0]);
+    // The first two lines are from two commits and make one span.
+    let spans = &map.land.files[0].as_ref().unwrap().spans;
+    assert_eq!(*spans, [2, 1, 1, 2, 1, 3, 1, 0]);
 }
 
 /// The viewer shows a line with the date 0 as "nobody can tell", so an
@@ -212,7 +222,7 @@ fn a_shallow_clone_says_that_the_lines_behind_its_edge_are_unknown() {
     let clone = full.git_clone(&["--depth", "2", "--no-local"]).unwrap();
     let map = map(&clone);
     assert!(map.repo.shallow);
-    assert_eq!(map.lines(0), [(3, NEW), (3, NEW), (3, NEW), (2, NEW + 1)]);
+    assert_eq!(map.lines(0), [(3, NEW), (3, NEW), (3, NEW), (2, NEW)]);
 }
 
 #[test]
@@ -264,6 +274,8 @@ fn a_result_for_other_files_does_not_fit() {
     assert!(!changed(|land| land.before += 1));
     assert!(!changed(|land| land.commits.class[0] = 4));
     assert!(!changed(|land| land.commits.at.push(0)));
+    // An exact time, as an early version kept it on disk.
+    assert!(!changed(|land| land.commits.at[0] += 1));
     assert!(!changed(|land| land.files[0] = None));
     assert!(!changed(|land| land.files.push(None)));
     for wrong in [&[1, 0][..], &[3, 0], &[2, 1], &[2, 0, 1], &[2], &[]] {
@@ -321,7 +333,7 @@ fn blame(repo: &Repository, path: &str, lines: usize) -> Vec<(String, i64)> {
         .collect()
 }
 
-/// Compares the class and the date of lines with `git blame`, and the counts
+/// Compares the class and the day of lines with `git blame`, and the counts
 /// per class with what `surviving.json` holds. Names are never printed.
 ///
 /// ```sh
@@ -384,7 +396,7 @@ fn the_benchmark_repositories_agree_with_git_blame() {
                             let path = &map.files.entries[file].path;
                             let theirs: Vec<(u8, i64)> = blame(&map.repo, path, ours.len())
                                 .into_iter()
-                                .map(|(id, at)| (classes[id.as_str()], at))
+                                .map(|(id, at)| (classes[id.as_str()], at.div_euclid(DAY) * DAY))
                                 .collect();
                             let count =
                                 |class| theirs.iter().filter(|line| line.0 == class).count() as u64;

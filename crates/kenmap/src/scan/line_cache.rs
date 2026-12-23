@@ -1,6 +1,6 @@
 //! Keep the result of a line trace for the next time the same commit is
-//! mapped. The file on disk is `land.json` without its shapes: a class and a
-//! date for each commit, and runs of lines. It holds no file name, no commit
+//! mapped. The file on disk is `land.json` without its shapes: classes and
+//! days, and runs of lines. It holds no file name, no commit
 //! id, no person, and nothing of the source.
 use kenmap_core::{
     attribution::Class,
@@ -19,7 +19,7 @@ use std::{
 
 // Bump when the replay or cache format changes. Release builds also key the
 // exact build commit; development builds fingerprint the actual class results.
-const FORMAT: &[u8] = b"kenmap-line-origins-v2";
+const FORMAT: &[u8] = b"kenmap-line-origins-v3";
 
 fn digest(field: &[u8]) -> String {
     Sha256::digest(field)
@@ -266,7 +266,7 @@ mod tests {
         let before = fixture.snapshot().unwrap();
         let land = land::trace(&repo, &files, &classes, 1).unwrap();
         // The whole text, so that nothing else can end up on disk unseen.
-        let json = r#"{"schema":"kenmap.land/0","before":1624924800,"commits":{"at":[1700000000,1700000001],"class":[0,2]},"files":[{"spans":[1,0,1,1]}]}"#;
+        let json = r#"{"schema":"kenmap.land/0","before":1624924800,"commits":{"at":[1699920000,1699920000],"class":[0,2]},"files":[{"spans":[1,0,1,1]}]}"#;
         assert_eq!(serde_json::to_string(&land).unwrap(), json);
         assert!(cache.load(&files).is_none());
         cache.save(&repo, &land).unwrap();

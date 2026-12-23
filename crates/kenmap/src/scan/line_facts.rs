@@ -99,7 +99,7 @@ mod tests {
 
         // Comparing the whole text leaves no place for anything else.
         let text = |shapes| String::from_utf8(facts.land(shapes).unwrap()).unwrap();
-        let start = r#"{"schema":"kenmap.land/0","before":1624924800,"commits":{"at":[1700000000],"class":[0]},"files":[{"spans":[1,0]"#;
+        let start = r#"{"schema":"kenmap.land/0","before":1624924800,"commits":{"at":[1699920000],"class":[0]},"files":[{"spans":[1,0]"#;
         // What an export writes without --include-source, and with it.
         assert_eq!(text(false), format!("{start}}}]}}"));
         assert_eq!(text(true), format!(r#"{start},"shape":"Ag0="}}]}}"#));

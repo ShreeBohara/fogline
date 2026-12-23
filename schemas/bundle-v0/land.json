@@ -1,10 +1,10 @@
 {
   "$defs": {
     "LandCommits": {
-      "description": "One entry per commit that still owns a line at HEAD, oldest first.",
+      "description": "One entry for each day and class of the commits that still own a line at\nHEAD, oldest first. Commits of one class on one day share an entry.",
       "properties": {
         "at": {
-          "description": "The committer's date in seconds since 1970, or 0 when git cannot\nread it.",
+          "description": "The start of the committer's day in UTC, in seconds since 1970, or 0\nwhen git cannot read the date. No time of day, because an export can\nbe published and would show when people work.",
           "items": {
             "format": "int64",
             "type": "integer"
@@ -12,7 +12,7 @@
           "type": "array"
         },
         "class": {
-          "description": "0 no mark, 1 bot, 2 agent-attributed, 3 unknown: the line is from\nthis commit or an older one that a shallow clone does not hold.",
+          "description": "0 no mark, 1 bot, 2 agent-attributed, 3 unknown: the line is from a\ncommit of this day or an older one that a shallow clone does not hold.",
           "items": {
             "format": "uint8",
             "maximum": 255,
