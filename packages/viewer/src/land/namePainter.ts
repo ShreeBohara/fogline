@@ -47,12 +47,12 @@ export class NamePainter {
   };
 
   /**
-   * Paints one picture. `names` are the ones to show and `at` finds the present place of a name
-   * that is on its way out. Returns whether anything is still fading.
+   * Paints one picture. `names` are the ones to show and `at` finds the present place of a wish,
+   * for a name that is on its way out. Returns whether anything is still fading.
    */
   paint(
     names: readonly Name[],
-    at: (key: string) => { x: number; y: number } | undefined,
+    at: (wish: string) => { x: number; y: number } | undefined,
     seconds: number,
     light: number,
     moving: boolean,
@@ -73,8 +73,9 @@ export class NamePainter {
     for (const [key, name] of this.shown) {
       if (keep.has(key)) continue;
       name.alpha *= 1 - step;
-      const place = at(key);
-      if (place) Object.assign(name, place);
+      const place = at(name.wish);
+      // Only the place. The wish may have another text by now, and that needs a wider picture.
+      if (place) Object.assign(name, { x: place.x, y: place.y + name.aside });
       // An old name makes way at once if a new one needs its place, so that two never overlap.
       const box = boxOf(name, 4);
       const inTheWay = boxes.some(

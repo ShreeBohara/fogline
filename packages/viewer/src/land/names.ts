@@ -29,6 +29,10 @@ export interface Wish {
 }
 export interface Name extends Wish {
   w: number;
+  /** The key of the wish it came from. Its own key differs if it had to move aside. */
+  wish: string;
+  /** How far up or down it moved to make room for another name, in pixels. */
+  aside: number;
 }
 export type Box = [left: number, top: number, right: number, bottom: number];
 
@@ -199,7 +203,8 @@ export function choose(
     for (const [i, aside] of [0, ...(wish.others ?? [])].entries()) {
       // In another place it is another name, so it fades over instead of jumping.
       const key = i ? `${wish.key} ${i}` : wish.key;
-      const name: Name = { ...wish, key, text, y: wish.y + aside, w: width };
+      const place = { y: wish.y + aside, aside, wish: wish.key };
+      const name: Name = { ...wish, ...place, key, text, w: width };
       const box = boxOf(name, 12);
       if (box[0] < 4 || box[1] < 4 || box[2] > W - 4 || box[3] > H - 4) continue;
       const [left, top, right, bottom] = box;

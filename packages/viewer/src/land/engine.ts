@@ -326,7 +326,7 @@ export class Engine {
     const places = new Map(list.map((wish) => [wish.key, wish]));
     const moving = this.mover.isBusy();
     const dt = this.calm.matches || seconds === 0 ? Number.POSITIVE_INFINITY : seconds;
-    this.fading = this.painter.paint(names, (key) => places.get(key), dt, moment.dawn, moving);
+    this.fading = this.painter.paint(names, (wish) => places.get(wish), dt, moment.dawn, moving);
     if (!this.scene) this.paintStill({ camera, lens, stage });
     this.tellOutlook(lens);
     if (!this.started) {

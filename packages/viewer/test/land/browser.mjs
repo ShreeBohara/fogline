@@ -381,6 +381,38 @@ async function checkSteadyFinger(browser) {
   await page.close();
 }
 
+/** Every name is drawn into a picture of its own first. None is narrower than its text. */
+async function checkWholePictures(browser) {
+  const before = () => {
+    window.cut = [];
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...place) {
+      const wide = this.canvas.width / this.getTransform().a;
+      if (!this.canvas.isConnected && wide < this.measureText(text).width) window.cut.push(text);
+      return fillText.call(this, text, ...place);
+    };
+  };
+  const tooLong = "$1-with-a-name-far-too-long-for-its-field";
+  const all = manyFiles(420).map((f) => ({ ...f, path: f.path.replace(/(file\d+)/, tooLong) }));
+  const page = await openLand(browser, landBundle(all), { before });
+  await settled(page);
+  await page.mouse.move(600, 400);
+  // At the pointer names are whole, elsewhere they are shortened, so both ways of moving it change
+  // many of them while they fade.
+  for (let turn = 0; turn < 8; turn++) {
+    await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(500);
+  for (const y of [270, 450, 630])
+    for (let x = 144; x < 1300; x += 58) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(20);
+    }
+  assert.deepEqual(await evaluate(page, () => window.cut), [], "names are cut off");
+  await page.close();
+}
+
 /** The browser may take the graphics card away and give it back later. */
 async function checkLostContext(browser) {
   const page = await openLand(browser, mixed, { reducedMotion: "reduce" });
@@ -571,6 +603,7 @@ for (const engine of asked.length ? asked : Object.keys(engines)) {
       await run("coming to rest", () => checkRest(browser));
       await run("steady names", () => checkSteadyNames(browser));
       await run("a steady finger", () => checkSteadyFinger(browser));
+      await run("whole pictures of names", () => checkWholePictures(browser));
       await run("a lost context", () => checkLostContext(browser));
       await run("a context that comes late", () => checkLateContext(browser));
       await run("one camera", () => checkSameCamera(browser));
