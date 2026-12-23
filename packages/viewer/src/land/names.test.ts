@@ -85,7 +85,7 @@ describe("names", () => {
         stage,
         lens,
         (x, y) => toScreen(x, y, camera, lens, stage),
-        { x: w / 2, y: h / 2, on: 1 },
+        { x: w / 2, y: h / 2, here: true },
         measure,
       );
       const boxes = choose(list, [], [w, h], measure).map((n) => boxOf(n));

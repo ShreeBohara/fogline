@@ -55,7 +55,11 @@ export class Engine {
   private dawn = 0;
   private known = 0;
   private arrive = 0;
-  private readonly lamp = { x: 0, y: 0, on: 0, want: 0, last: -1e9, leanX: 0, leanY: 0 };
+  /** The lamp at the pointer. `here` stays true for as long as the pointer is on the map, `on` goes out after a while. */
+  private readonly lamp = {
+    ...{ x: 0, y: 0, here: false },
+    ...{ on: 0, want: 0, last: -1e9, leanX: 0, leanY: 0 },
+  };
   private outlook = "";
   private lost = false;
 
@@ -157,6 +161,7 @@ export class Engine {
       wake: (pointer) => this.wake(pointer),
       leave: () => {
         this.lamp.want = 0;
+        this.lamp.here = false;
         this.wake();
       },
     });
@@ -214,7 +219,8 @@ export class Engine {
   wake(pointer?: { x: number; y: number; touch: boolean }) {
     this.touched = performance.now();
     if (pointer) {
-      Object.assign(this.lamp, { x: pointer.x, y: pointer.y, last: this.touched, want: 1 });
+      const { x, y } = pointer;
+      Object.assign(this.lamp, { x, y, here: true, last: this.touched, want: 1 });
       if (pointer.touch) this.lamp.last -= 2000;
     }
     if (!this.request && !document.hidden) {

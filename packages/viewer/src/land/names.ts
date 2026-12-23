@@ -41,10 +41,12 @@ export interface Scenery {
   folders: readonly Placed[];
   fields: readonly Field[];
 }
-export interface Lamp {
+/** The mouse or a finger. */
+export interface Pointer {
   x: number;
   y: number;
-  on: number;
+  /** Whether it is on the map at all. */
+  here: boolean;
 }
 
 /** All names that could be shown from here, before anybody asks whether there is room. */
@@ -53,7 +55,7 @@ export function wishes(
   stage: Stage,
   lens: Lens,
   toScreen: ToScreen,
-  lamp: Lamp,
+  pointer: Pointer,
   measure: Measure,
 ): Wish[] {
   const list: Wish[] = [];
@@ -122,8 +124,10 @@ export function wishes(
     // The path at the top names a field that fills the window, if the middle of the window is in it.
     const inTheMiddle = Math.abs(x - W / 2) < w / 2 && Math.abs(y - H / 2) < h / 2;
     if (inTheMiddle && Math.max(w / W, h / H) > 0.74) continue;
-    // From high up only the lamp reads the names of files.
-    const near = lamp.on * (1 - smooth(70, 150, Math.hypot(x - lamp.x, y - lamp.y)));
+    // From high up only the files around the pointer have names. This asks where the pointer is, not
+    // how bright its lamp still is: the lamp goes out by itself, and names must not change by themselves.
+    const away = Math.hypot(x - pointer.x, y - pointer.y);
+    const near = pointer.here ? 1 - smooth(70, 150, away) : 0;
     if (near < 0.5 && (high || w < 84 || h < 34)) continue;
     const size = clamp(Math.sqrt(w * h) * 0.06, 12, 17);
     list.push({

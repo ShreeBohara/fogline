@@ -289,6 +289,98 @@ async function checkRest(browser) {
   await calm.close();
 }
 
+/** The names on the map now, with their places. Names that are fading out don't count. */
+const namesNow = (page) =>
+  evaluate(page, () =>
+    [...window.__kenmapLand.painter.shown.values()]
+      .filter((name) => name.alpha > 0.5)
+      .map((name) => `${name.key}: ${name.text} at ${Math.round(name.x)} ${Math.round(name.y)}`)
+      .sort(),
+  );
+
+/** One second after the last movement the names are the same as at rest, when the lamp is out. */
+async function checkSteady(page, where) {
+  await page.waitForFunction(() => !window.__kenmapLand.mover.isBusy());
+  await page.waitForTimeout(1000);
+  assert(
+    await evaluate(page, () => !window.__kenmapLand.isResting()),
+    `${where}: the map rested too early to compare`,
+  );
+  const soon = await namesNow(page);
+  await atRest(page);
+  assert.deepEqual(await namesNow(page), soon, `${where}: names changed although nothing moved`);
+  return soon;
+}
+
+/** The middle of the largest field that has room for a name: no other name and no edge is near. */
+const freeField = (page) =>
+  evaluate(page, () => {
+    const { layout, mover } = window.__kenmapLand;
+    const names = JSON.parse(document.querySelector(".land-ground").dataset.names);
+    const free = ([x, y]) =>
+      Math.abs(x - innerWidth / 2) < innerWidth / 2 - 130 &&
+      Math.abs(y - innerHeight / 2) < innerHeight / 2 - 150 &&
+      names.every(({ box: [left, top, right, bottom] }) => {
+        const beside = x < left - 130 || x > right + 130;
+        return beside || y < top - 20 || y > bottom + 20;
+      });
+    return [...layout.fields]
+      .sort((a, b) => b.w * b.h - a.w * a.h)
+      .map((f) => mover.toScreen(f.x + f.w / 2, f.y + f.h / 2))
+      .find(free);
+  });
+/** From above only the files around the pointer have names. */
+const hasFile = (names) => names.some((name) => name.startsWith("f"));
+
+/** Once nothing moves, no name appears, changes or vanishes by itself. */
+async function checkSteadyNames(browser) {
+  const check = async (reducedMotion) => {
+    const page = await openLand(browser, mixed, { reducedMotion });
+    await settled(page);
+    await atRest(page);
+    const [x, y] = await freeField(page);
+    await page.mouse.move(x, y);
+    const above = await checkSteady(page, `${reducedMotion}, from above`);
+    assert(hasFile(above), `${reducedMotion}: no name at the pointer`);
+    // Somebody took the pointer away, so its name may go.
+    await page.locator(".land-ground").dispatchEvent("pointerleave");
+    await atRest(page);
+    assert(!hasFile(await namesNow(page)), "the name stays although the pointer has left");
+
+    for (let i = 0; i < 9; i++) await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(100); // until the page has got them all
+    const deep = await checkSteady(page, `${reducedMotion}, on the way down`);
+    assert(hasFile(deep), "no names of files on the way down");
+    await page.close();
+  };
+  await Promise.all(["no-preference", "reduce"].map(check));
+}
+
+/** A finger that rests on the map keeps the names too, though its lamp goes out sooner. */
+async function checkSteadyFinger(browser) {
+  const page = await openLand(browser, mixed, { hasTouch: true, reducedMotion: "reduce" });
+  await settled(page);
+  await atRest(page);
+  const [x, y] = await freeField(page);
+  const finger = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) =>
+    finger.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [{ x, y }]);
+  // A map that is held never rests, so this compares the names before and after the lamp goes out.
+  const lampIs = (on) =>
+    page.waitForFunction((on) => window.__kenmapLand.lamp.on === on, on, { polling: "raf" });
+  await lampIs(1);
+  const lit = await namesNow(page);
+  assert(hasFile(lit), "no name under the finger");
+  await lampIs(0);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await namesNow(page), lit, "names changed although the finger rests");
+  await send("touchCancel", []);
+  await atRest(page);
+  assert(!hasFile(await namesNow(page)), "the name stays although the finger has left");
+  await page.close();
+}
+
 /** The browser may take the graphics card away and give it back later. */
 async function checkLostContext(browser) {
   const page = await openLand(browser, mixed, { reducedMotion: "reduce" });
@@ -477,6 +569,8 @@ for (const engine of asked.length ? asked : Object.keys(engines)) {
     if (engine === "chromium") {
       await run("late fog", () => checkLateFog(browser));
       await run("coming to rest", () => checkRest(browser));
+      await run("steady names", () => checkSteadyNames(browser));
+      await run("a steady finger", () => checkSteadyFinger(browser));
       await run("a lost context", () => checkLostContext(browser));
       await run("a context that comes late", () => checkLateContext(browser));
       await run("one camera", () => checkSameCamera(browser));
