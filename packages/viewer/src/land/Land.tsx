@@ -17,11 +17,16 @@ export function Land({ data, bundleUrl }: { data: Bundle; bundleUrl: URL }) {
   const engine = useRef<Engine | null>(null);
   const [outlook, setOutlook] = useState<Outlook>({ path: [], depth: 0, still: false });
   const [info, setInfo] = useState(false);
+  const [broken, setBroken] = useState<{ error: unknown } | null>(null);
   const { facts, land, reading, failed } = useGroundFacts(data, bundleUrl);
+  // An error between two frames is out of React's sight. Thrown again here, it ends in Trouble.tsx.
+  if (broken) throw broken.error;
 
   useEffect(() => {
     if (!ground.current || !paper.current) return;
-    const made = new Engine(ground.current, paper.current, files, setOutlook);
+    const made = new Engine(ground.current, paper.current, files, setOutlook, (error) =>
+      setBroken({ error }),
+    );
     engine.current = made;
     window.__kenmapLand = made;
     return () => {

@@ -18,6 +18,7 @@ import { ConnectionBar } from "./ConnectionBar";
 import { FileTable } from "./FileTable";
 import { evidencePoints, quantity } from "./facts";
 import { HistoryBar } from "./HistoryBar";
+import { Trouble } from "./land/Trouble";
 import { MapLegend, MapScope } from "./MapLegend";
 import { MapView } from "./MapView";
 import { type Layer, metricSummary } from "./map/colors";
@@ -43,6 +44,13 @@ const Land = lazy(async () => ({
 }));
 /** The colour of the water at night, so that nothing flashes before the land is there. */
 const beforeLand = <div style={{ height: "100%", background: "#0a1a1d" }} />;
+const withoutLand = (
+  <main className="notice">
+    <Brand />
+    <h1>The map could not be drawn</h1>
+    <p>Something in the new map failed. Reload the page to try again.</p>
+  </main>
+);
 
 export function App({ bundleUrl }: { bundleUrl: URL }) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
@@ -56,9 +64,11 @@ export function App({ bundleUrl }: { bundleUrl: URL }) {
   if (landLook && state.kind === "loading") return beforeLand;
   if (landLook && state.kind === "ready")
     return (
-      <Suspense fallback={beforeLand}>
-        <Land data={state.bundle} bundleUrl={bundleUrl} />
-      </Suspense>
+      <Trouble instead={withoutLand}>
+        <Suspense fallback={beforeLand}>
+          <Land data={state.bundle} bundleUrl={bundleUrl} />
+        </Suspense>
+      </Trouble>
     );
   if (state.kind === "ready") return <Atlas data={state.bundle} bundleUrl={bundleUrl} />;
   const message =

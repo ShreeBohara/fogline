@@ -70,6 +70,8 @@ export class Engine {
     private readonly paper: HTMLCanvasElement,
     private readonly files: Files,
     private readonly onOutlook: (outlook: Outlook) => void,
+    /** Something failed between two frames. The map has stopped. */
+    private readonly onTrouble: (error: unknown) => void,
   ) {
     this.root = plant(files);
     this.noise = groundNoise();
@@ -77,7 +79,7 @@ export class Engine {
     const { layout, stage } = this.survey();
     this.layout = layout;
     this.place = placeFurrows(layout.fields, files.n);
-    this.mover = new Mover(layout, stage, () => this.calm.matches);
+    this.mover = new Mover(layout, stage, () => this.isStill());
     this.makeScene();
 
     const { signal } = this.end;
@@ -110,6 +112,11 @@ export class Engine {
     this.resizing = new ResizeObserver(() => this.resize());
     this.resizing.observe(ground);
     this.resize();
+  }
+
+  /** Then every move is a single step. Each frame of a still picture would cost as much as the first. */
+  private isStill(): boolean {
+    return this.calm.matches || !this.scene;
   }
 
   /** Files that are drawn smaller than their length. */
@@ -153,7 +160,7 @@ export class Engine {
     try {
       this.scene = new Scene(gl, this.noise);
     } catch (error) {
-      console.warn("Kenmap draws a still map because WebGL2 failed.", error);
+      this.giveUpScene(error);
       return;
     }
     // Only a map that can be drawn anew can be moved. The graphics card may be away at the start
@@ -171,6 +178,22 @@ export class Engine {
     if (this.furrows) this.scene.setFurrows(this.furrows);
     if (this.cloud) this.scene.setCloud(this.cloud);
     this.fitScene();
+  }
+  /** The graphics card can't draw the map. The still picture takes over, and nothing can move it. */
+  private giveUpScene(error: unknown) {
+    console.warn("Kenmap draws a still map because WebGL2 failed.", error);
+    this.scene = null;
+    this.stopListening?.();
+    this.stopListening = null;
+    this.mover.letGo();
+    this.mover.flyHome();
+  }
+  private checkFog() {
+    try {
+      this.scene?.checkFog();
+    } catch (error) {
+      this.giveUpScene(error);
+    }
   }
   private fillScene() {
     this.scene?.setLayout(this.layout, this.place.first, this.evenEnd);
@@ -233,6 +256,13 @@ export class Engine {
 
   private readonly tick = (now: number) => {
     this.request = 0;
+    try {
+      this.drawFrame(now);
+    } catch (error) {
+      this.onTrouble(error);
+    }
+  };
+  private drawFrame(now: number) {
     const ms = Math.max(0, now - this.last);
     this.last = now;
     if (document.hidden) return;
@@ -249,13 +279,13 @@ export class Engine {
     if (this.known >= 1 && this.arrive >= 1) this.ground.dataset.fog = "settled";
     if (busy || this.fading) this.request = requestAnimationFrame(this.tick);
     else this.rest();
-  };
+  }
   private fading = false;
 
   /** Moves everything on by a moment. Returns whether anything is still on its way. */
   private step(seconds: number): boolean {
-    // A still picture is there at once: every frame of it would cost as much as the first.
-    const calm = this.calm.matches || !this.scene;
+    this.checkFog();
+    const calm = this.isStill();
     const now = performance.now();
     const { lamp, mover } = this;
     const toOne = (value: number, over: number) => (calm ? 1 : Math.min(1, value + seconds / over));

@@ -94,6 +94,8 @@ export class Scene {
       little: this.makePieces(one),
     };
     gl.bindVertexArray(null);
+    // Ask for the result now, so that a shader that failed is found here and not in the first picture.
+    for (const shader of [this.water, this.folder, this.field]) shader.use();
   }
 
   /** The corners of a square cut into n by n cells, two triangles each. */
@@ -222,7 +224,18 @@ export class Scene {
 
   /** The fog can be drawn as soon as its noise is worked out and its shaders are compiled. */
   canFog(): boolean {
-    return this.hasCloud && [this.cover, this.fog, this.lay].every((p) => p.isReady());
+    return this.hasCloud && this.fogChecked;
+  }
+  private fogChecked = false;
+  /**
+   * The shaders of the fog take longest to compile, so the land is drawn without waiting for them.
+   * Call this in every frame. It throws if one of them failed.
+   */
+  checkFog() {
+    const shaders = [this.cover, this.fog, this.lay];
+    if (this.fogChecked || !shaders.every((shader) => shader.isReady())) return;
+    for (const shader of shaders) shader.use();
+    this.fogChecked = true;
   }
 
   resize(w: number, h: number, dpr: number, quality: Quality) {
