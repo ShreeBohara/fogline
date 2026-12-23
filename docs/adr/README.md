@@ -12,6 +12,7 @@ One page per decision that would be expensive to reverse: what was decided, what
 | [0008](0008-local-test-grading.md) | Local project-test grading | Proposed |
 | [0009](0009-local-review-schedule.md) | Local review dates from passed exercises | Proposed |
 | [0010](0010-rename-to-kenmap.md) | The name is Kenmap | Accepted |
+| [0011](0011-four-kinds-of-ground.md) | Four kinds of ground on the map | Proposed |
 
 Still to be written in Phase 1 (section numbers refer to the [Phase 1 spec](../specs/phase-1.md)):
 

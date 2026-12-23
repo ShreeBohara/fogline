@@ -41,6 +41,8 @@ pub const MANIFEST: &str = "manifest.json";
 pub const FILES: &str = "files.json";
 pub const TIMELINE: &str = "timeline.json";
 pub const RUN: &str = "run.json";
+/// The facts per line, beside the four files of a viewer map.
+pub const LAND: &str = "land.json";
 
 /// How the lines of history are counted, as the manifest records it: git's
 /// default diff, asked for by name (spec section 5.3).
@@ -51,7 +53,7 @@ const RENAMES: &str = "M50";
 
 /// The schemas describe each file as the writer serializes it.
 #[cfg(feature = "bundle-schema")]
-pub fn schemas() -> [(&'static str, schemars::Schema); 6] {
+pub fn schemas() -> [(&'static str, schemars::Schema); 7] {
     use schemars::generate::SchemaSettings;
 
     let settings = SchemaSettings::draft2020_12().for_serialize();
@@ -83,6 +85,13 @@ pub fn schemas() -> [(&'static str, schemars::Schema); 6] {
                 .clone()
                 .into_generator()
                 .into_root_schema_for::<Run>(),
+        ),
+        (
+            LAND,
+            settings
+                .clone()
+                .into_generator()
+                .into_root_schema_for::<crate::land::Land>(),
         ),
         (
             "structure.json",
@@ -142,6 +151,7 @@ pub fn build(
 pub struct ViewerOptions<'a> {
     pub recorded: Option<&'a [crate::evidence::RecordedLines]>,
     pub source: bool,
+    pub land: bool,
 }
 
 /// Viewer maps carry the dated inputs behind fog and playback. Ordinary scan
@@ -195,6 +205,7 @@ pub fn build_with_evidence(
             live_origins,
             source: viewer.as_ref().is_some_and(|v| v.source),
             structure: viewer.is_some(),
+            land: viewer.as_ref().is_some_and(|v| v.land),
         },
         totals: Totals::new(files, history),
         caveats: caveats::that_apply(found, files, history)
@@ -297,6 +308,10 @@ pub struct Options {
     /// The structure sidecar contains parser-derived symbols and import edges.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub structure: bool,
+    /// land.json says where each line comes from. The live map makes it on
+    /// request, and an export holds it as a file.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub land: bool,
 }
 
 /// What the repository adds up to. With history not read, every number
@@ -738,6 +753,7 @@ mod tests {
             parents: 1,
             shallow_boundary: false,
             author_time: time,
+            commit_time: 0,
             author_name: "Someone".to_owned(),
             author_email: email.to_owned(),
             message: message.to_owned(),
@@ -1013,6 +1029,7 @@ mod tests {
         };
         let viewer = Some(ViewerOptions {
             source: false,
+            land: false,
             recorded: Some(&[
                 crate::evidence::RecordedLines { human: 4, agent: 3 },
                 Default::default(),

@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Option<Vec<_>>>()
         .ok_or("sample path missing from repository")?;
     let started = std::time::Instant::now();
-    let replay = origins::replay(&repository, &sample)?;
+    let replay = origins::replay(&repository, &sample, 8)?;
     eprintln!("replay took {:.3}s", started.elapsed().as_secs_f64());
     let shas: Vec<Vec<&str>> = replay
         .lines

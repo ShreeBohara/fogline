@@ -69,6 +69,7 @@ impl LazyJson {
 pub struct Data {
     pub drill: crate::drill::Service,
     pub trace: Option<Trace>,
+    pub land: Option<Trace>,
     pub structure: Trace,
     pub source: SourceReader,
 }
@@ -80,6 +81,7 @@ struct Site {
     /// refused exercise can say whether that one still runs or was closed.
     drill_stop: std::sync::Mutex<crate::drill::Stop>,
     live: Option<LazyJson>,
+    land: Option<LazyJson>,
     structure: LazyJson,
     source: Arc<SourceReader>,
     readers: Arc<tokio::sync::Semaphore>,
@@ -112,6 +114,7 @@ impl Site {
             drill: Arc::new(tokio::sync::Mutex::new(data.drill)),
             drill_stop: Default::default(),
             live: data.trace.map(|run| LazyJson::new("surviving lines", run)),
+            land: data.land.map(|run| LazyJson::new("line origins", run)),
             structure: LazyJson::new("code structure", data.structure),
             source: Arc::new(data.source),
             readers: Arc::new(tokio::sync::Semaphore::new(4)),
@@ -150,6 +153,7 @@ async fn respond(site: &Site, request: Request<Incoming>) -> Response<Body> {
     }
     let live = match path {
         Some("bundle/surviving.json") => site.live.as_ref(),
+        Some("bundle/land.json") => site.land.as_ref(),
         Some("bundle/structure.json") => Some(&site.structure),
         _ => None,
     };

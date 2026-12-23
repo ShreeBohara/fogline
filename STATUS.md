@@ -16,7 +16,7 @@ Exercises are scarce. The 2026-12-03 benchmark runs issued one for 74 of 650 sam
 
 ## Next
 
-The next large piece of work is a new design for the map. The first release comes after it.
+The next large piece of work is a new design for the map: the repository as land seen from the air, with [four kinds of ground](docs/adr/0011-four-kinds-of-ground.md). The engine now supplies its facts per line in [`land.json`](docs/specs/land.md). The drawing is being built beside the current map, which stays the default until the new one is finished. The first release comes after it.
 
 Also to do for the exercises: re-run the availability sample under the current rules (two hours with Docker) to measure what they cost across 650 functions, broaden discovery for functions reached indirectly by tests and for projects with additional dependencies, and keep measuring availability alongside grading reliability. [Practice specification](docs/specs/phase-5.md)
 
@@ -43,4 +43,4 @@ A yes for each [open pull request](https://github.com/ShreeBohara/kenmap/pulls) 
 
 ## Open questions
 
-How many ordinary project functions can a short offline exercise reach, and which missing tests or prerequisites explain declines? Which exercises could win back the functions the stricter rules turn away, such as predictions from a second assertion? The rules for predictions match text, so an answer that follows from the test's name and setup, such as the viewer's `calendarMonths` giving `"2026-07"` between "2026-01" and "2026-08", can still be reasoned out without reading the function. Splitting the largest modules (`Atlas`, `MapView`, `CodeReader` and `drill/mission.rs`) is still open. The repository-wide calibration study and incremental history across changed revisions also remain open. [Availability sample](bench/results/2026-12-03/drills/availability.md) · [Scaling measurements](bench/results/2026-12-03/scaling/README.md)
+How many ordinary project functions can a short offline exercise reach, and which missing tests or prerequisites explain declines? Which exercises could win back the functions the stricter rules turn away, such as predictions from a second assertion? The rules for predictions match text, so an answer that follows from the test's name and setup, such as the viewer's `calendarMonths` giving `"2026-07"` between "2026-01" and "2026-08", can still be reasoned out without reading the function. Should the new map read a project's `.git-blame-ignore-revs`, so that a commit that only reformats does not make old lines look new? Splitting the largest modules (`Atlas`, `MapView`, `CodeReader` and `drill/mission.rs`) is still open. The repository-wide calibration study and incremental history across changed revisions also remain open. [Availability sample](bench/results/2026-12-03/drills/availability.md) · [Scaling measurements](bench/results/2026-12-03/scaling/README.md)

@@ -300,10 +300,18 @@ mod tests {
         let export = tempfile::tempdir().unwrap();
         let bundle = bundle::build(&repo, &files, None, bundle::LineLayer::Unavailable);
         let plain = export.path().join("plain");
-        crate::out::write_export(&plain, &bundle, b"{}", b"{}", None, 1).unwrap();
+        let made = |land, source| crate::out::Made {
+            structure: b"{}",
+            land,
+            source,
+        };
+        crate::out::write_export(&plain, &bundle, b"{}", made(None, None), 1).unwrap();
         assert!(!plain.join("bundle/source").exists());
+        assert!(!plain.join("bundle/land.json").exists());
         let full = export.path().join("source");
-        crate::out::write_export(&full, &bundle, b"{}", b"{}", Some(&reader), 2).unwrap();
+        let with_source = made(Some(b"land"), Some(&reader));
+        crate::out::write_export(&full, &bundle, b"{}", with_source, 2).unwrap();
+        assert_eq!(fs::read(full.join("bundle/land.json")).unwrap(), b"land");
         assert_eq!(fs::read(full.join("bundle/source/0.json")).unwrap(), bytes);
         f.assert_unchanged(&baseline);
     }

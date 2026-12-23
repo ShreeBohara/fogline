@@ -113,12 +113,20 @@ pub fn write(dir: &Path, bundle: &Bundle, run: &[u8]) -> Result<(), Failure> {
     publish(dir, |stage| write_bundle(stage, bundle, run))
 }
 
+/// What an export holds beside the four files of a bundle.
+pub struct Made<'a> {
+    pub structure: &'a [u8],
+    /// Without history there is no land.
+    pub land: Option<&'a [u8]>,
+    /// Only when the person asked to include it.
+    pub source: Option<&'a crate::source::SourceReader>,
+}
+
 pub fn write_export(
     dir: &Path,
     bundle: &Bundle,
     run: &[u8],
-    structure: &[u8],
-    source: Option<&crate::source::SourceReader>,
+    made: Made<'_>,
     jobs: usize,
 ) -> Result<(), Failure> {
     publish(dir, |stage| {
@@ -132,8 +140,11 @@ pub fn write_export(
         let data = stage.join("bundle");
         fs::create_dir(&data)?;
         write_bundle(&data, bundle, run)?;
-        fs::write(data.join("structure.json"), structure)?;
-        if let Some(source) = source {
+        fs::write(data.join("structure.json"), made.structure)?;
+        if let Some(land) = made.land {
+            fs::write(data.join(bundle::LAND), land)?;
+        }
+        if let Some(source) = made.source {
             source.write_all(&data.join("source"), jobs)?;
         }
         Ok(())
