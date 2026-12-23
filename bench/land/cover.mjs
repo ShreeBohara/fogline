@@ -6,7 +6,9 @@
 // Without a folder it uses a made-up repository with files of every share. It fails if
 // - a field without such lines has fog on it (more than 3% of the field, which is its soft edge),
 // - a field with only such lines is covered by less than 85%,
-// - fields with a larger share have less fog than fields with a smaller one (by over 2 points).
+// - fields with a larger share have less fog than fields with a smaller one (by over 2 points),
+// - haze lies on a field without hazy lines (more than 3%), or hides less than 40% of the colour
+//   of fields with only hazy lines, so that nobody would notice it.
 
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
@@ -60,6 +62,7 @@ for (const [name, bundle] of jobs)
         // Smaller fields than this are only a few pixels of the fog picture.
         if (right - left < 14 || bottom - top < 14) return [];
         let sum = 0;
+        let mist = 0;
         let seen = 0;
         const n = 16;
         for (let i = 0; i < n; i++)
@@ -71,9 +74,12 @@ for (const [name, bundle] of jobs)
             // Fields have ragged borders. Only count where this really is a field.
             if (pixels[at + 3] < 250) continue;
             sum += pixels[at] / 255;
+            mist += pixels[at + 1] / 255;
             seen++;
           }
-        return [{ share: fog / (clear + haze + fog), cover: sum / Math.max(1, seen) }];
+        const lines = clear + haze + fog;
+        const all = Math.max(1, seen);
+        return [{ share: fog / lines, cover: sum / all, hazy: haze / lines, mist: mist / all }];
       });
     });
     await page.close();
@@ -107,9 +113,22 @@ for (const [name, bundle] of jobs)
         `${label.padEnd(15)}${String(group.length).padStart(8)}${cell(mean).padStart(14)}${cell(least)}${cell(most)}  ${wrong.join(", ")}`,
       );
     });
+    for (const [label, share] of [
+      ["no", 0],
+      ["only", 1],
+    ]) {
+      const group = fields.filter((f) => f.hazy === share);
+      if (!group.length) continue;
+      const mean = group.reduce((a, f) => a + f.mist, 0) / group.length;
+      const wrong = share ? mean < 0.4 : Math.max(...group.map((f) => f.mist)) > 0.03;
+      failed ||= wrong;
+      console.log(
+        `Haze hides ${(100 * mean).toFixed(1)}% of ${group.length} fields with ${label} hazy lines.${wrong ? "  WRONG" : ""}`,
+      );
+    }
   }
 await browser.close();
 if (failed) {
-  console.error("\nThe fog does not match the facts.");
+  console.error("\nThe fog or the haze does not match the facts.");
   process.exitCode = 1;
 }

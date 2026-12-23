@@ -4,7 +4,7 @@ import { type Parcel, plant } from "./parcels";
 
 /** Small made-up repositories for the unit tests in this folder. */
 export function filesOf(
-  list: ReadonlyArray<{ path: string; lines: number; flags?: number }>,
+  list: ReadonlyArray<{ path: string; lines: number; flags?: number; agent?: number }>,
 ): Files {
   const zeros = list.map(() => 0);
   return {
@@ -17,8 +17,8 @@ export function filesOf(
     flags: list.map((f) => f.flags ?? 0),
     commits: zeros,
     commits_agent: zeros,
-    added: zeros,
-    added_agent: zeros,
+    added: list.map((f) => f.lines),
+    added_agent: list.map((f) => f.lines * (f.agent ?? 0)),
     added_automation: zeros,
     deleted: zeros,
     authors: zeros,

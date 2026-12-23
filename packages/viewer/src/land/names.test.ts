@@ -40,6 +40,11 @@ describe("names", () => {
       ["island", 60],
     ]);
   });
+  it("of a group take the width of the line over its islands, so nothing crosses it", () => {
+    const list = [wish("group", 200, 100, 9, { span: 300 }), wish("island", 80, 104, 1)];
+    expect(texts(list)).toEqual(["group"]);
+    expect(texts([...list, wish("below", 80, 150, 1)])).toEqual(["group", "below"]);
+  });
   it("don't depend on the order they come in", () => {
     const list = [wish("a", 100, 100, 1), wish("b", 104, 100, 1), wish("c", 200, 200, 1)];
     expect(texts([...list].reverse())).toEqual(texts([...list]));

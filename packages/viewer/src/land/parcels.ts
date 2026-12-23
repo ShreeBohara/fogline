@@ -13,6 +13,12 @@ export interface Parcel {
   weight: number;
   /** The file is drawn smaller than its length asks for. */
   capped: boolean;
+  /**
+   * A guess at how foggy it will be, 0 to 1: the share of its added lines that came from
+   * agent-attributed commits. Only for choosing who lies beside whom. The fog itself is drawn
+   * from the facts per line, which arrive later.
+   */
+  outlook: number;
   /** Its kids stand in the water as islands of their own, so this folder has no ground itself. */
   archipelago: boolean;
   kids: Parcel[];
@@ -50,6 +56,7 @@ function parcel(name: string, path: string, file: number | null = null): Parcel 
     lines: 0,
     weight: 0,
     capped: false,
+    outlook: 0,
     archipelago: false,
     kids: [],
     parent: null,
@@ -81,12 +88,20 @@ export function plant(files: Files): Parcel {
     field.lines = files.lines[i] ?? 0;
     field.weight = Math.min(weightOf(i), limit);
     field.capped = weightOf(i) > limit;
+    field.outlook = (files.added_agent[i] ?? 0) / Math.max(1, files.added[i] ?? 0);
     folderAt(cut < 0 ? "" : path.slice(0, cut)).kids.push(field);
   }
   finish(root, true);
   raiseIslands(root, root.weight);
   return root;
 }
+
+const average = (kids: Parcel[]) =>
+  kids.reduce((sum, k) => sum + k.outlook * k.weight, 0) /
+  Math.max(
+    1,
+    kids.reduce((sum, k) => sum + k.weight, 0),
+  );
 
 /** Joins folders that hold nothing but one folder, adds up the sizes, and puts the largest first. */
 function finish(node: Parcel, isRoot = false) {
@@ -102,6 +117,7 @@ function finish(node: Parcel, isRoot = false) {
     node.lines += kid.lines;
     node.weight += kid.weight;
   }
+  node.outlook = average(node.kids);
   node.kids.sort((a, b) => b.weight - a.weight || (a.path < b.path ? -1 : 1));
 }
 
@@ -123,6 +139,7 @@ function raiseIslands(node: Parcel, whole: number) {
     island.parent = node;
     island.lines = loose.reduce((sum, k) => sum + k.lines, 0);
     island.weight = loose.reduce((sum, k) => sum + k.weight, 0);
+    island.outlook = average(loose);
     node.kids = [...node.kids.filter((k) => k.file === null), island];
     node.kids.sort((a, b) => b.weight - a.weight);
   }

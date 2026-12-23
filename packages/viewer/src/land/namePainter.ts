@@ -96,9 +96,25 @@ export class NamePainter {
       if (!moving) [x, y] = [Math.round(x), Math.round(y)];
       c.globalAlpha = name.alpha * light;
       c.drawImage(picture, x, y);
+      if (name.span) this.bracket(name, name.span);
     }
     c.globalAlpha = 1;
     return fading;
+  }
+
+  /** The line that spans a group of islands, with its ends bent down towards them. */
+  private bracket({ x, y, w, size }: Name, span: number) {
+    const { context: c, dpr } = this;
+    const middle = Math.round(y * dpr) + 0.5;
+    c.strokeStyle = "rgba(255,253,245,.55)";
+    c.lineWidth = Math.max(1, dpr * 0.75);
+    c.beginPath();
+    for (const side of [-1, 1]) {
+      c.moveTo((x + side * (w / 2 + size * 0.7)) * dpr, middle);
+      c.lineTo((x + (side * span) / 2) * dpr, middle);
+      c.lineTo((x + (side * span) / 2) * dpr, middle + 5 * dpr);
+    }
+    c.stroke();
   }
 
   private pictureOf(name: Name): HTMLCanvasElement {

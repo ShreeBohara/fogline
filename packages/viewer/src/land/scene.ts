@@ -327,7 +327,7 @@ export class Scene {
     one("uDawn", moment.dawn);
     one("uDpr", dpr);
     one("uThrough", smooth(0.12, 0.72, lens.t));
-    one("uClose", smooth(0.8, 1.1, lens.t));
+    one("uClose", smooth(0.5, 0.86, lens.t));
     one("uKnown", moment.known);
     one("uShaped", this.furrows ? moment.known : 0);
     one("uHome", 2 ** stage.home.z * dpr);

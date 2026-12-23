@@ -38,6 +38,40 @@ describe("the tree of folders", () => {
   });
 });
 
+describe("fields without fog", () => {
+  const mixed = (agent: (i: number) => number) =>
+    filesOf(
+      Array.from({ length: 120 }, (_, i) => ({
+        path: `src/f${i}.ts`,
+        lines: 40 + ((i * 37) % 400),
+        agent: agent(i),
+      })),
+    );
+  it("lie next to each other and form one clearing", () => {
+    const layout = lay(plant(mixed((i) => (i % 6 ? 1 : 0))));
+    const clear = layout.fields.filter((f) => f.parcel.outlook === 0);
+    expect(clear).toHaveLength(20);
+    const left = Math.min(...clear.map((f) => f.x));
+    const top = Math.min(...clear.map((f) => f.y));
+    const w = Math.max(...clear.map((f) => f.x + f.w)) - left;
+    const h = Math.max(...clear.map((f) => f.y + f.h)) - top;
+    // The rectangle around them holds nothing but them and the hedges between them.
+    const around = { x: left, y: top, w, h } as Placed;
+    const foggy = layout.fields.filter((f) => f.parcel.outlook > 0);
+    expect(foggy.some((f) => overlap(f, around))).toBe(false);
+  });
+  it("keep the area they would have anyway", () => {
+    const sorted = (agent: (i: number) => number) =>
+      lay(plant(mixed(agent)))
+        .fields.sort((a, b) => a.file - b.file)
+        .map(area);
+    const plain = sorted(() => 1);
+    sorted((i) => (i % 3) / 2).forEach((a, i) => {
+      expect(Math.abs(a / (plain[i] ?? 0) - 1)).toBeLessThan(0.2);
+    });
+  });
+});
+
 describe("very long files", () => {
   it("get a tenth of all the others together, and no more", () => {
     const weights = [...Array(200).fill(100), 1_000_000];

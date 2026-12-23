@@ -19,6 +19,8 @@ export interface Wish {
   folder: boolean;
   /** Other places for it, if its first one is taken: how far up or down, in pixels. */
   others?: number[];
+  /** For a group of islands: how long the line is that spans them, in pixels. */
+  span?: number;
 }
 export interface Name extends Wish {
   w: number;
@@ -55,18 +57,36 @@ export function wishes(
   const far = (x: number, y: number, w: number, h: number) =>
     x < -w || x > W + w || y < -h || y > H + h;
 
-  const folderWish = (f: Placed, group: boolean) => {
-    const island = group || f.depth === 0;
+  // The name of a group of islands sits on a thin line along the upper coast of all of them. In
+  // the middle it would look like the name of one more island.
+  const groupWish = (g: Placed) => {
+    const [ax, ay] = toScreen(g.x, g.y);
+    const [bx, by] = toScreen(g.x + g.w, g.y);
+    const [left, right] = [Math.max(ax, 14), Math.min(bx, W - 14)];
+    const size = W < 600 ? 14 : 18;
+    if (right - left < 90) return;
+    list.push({
+      key: `g${g.parcel.path}`,
+      text: g.parcel.name,
+      ...{ x: (left + right) / 2, y: (ay + by) / 2 - size * 0.55, size },
+      font: `450 ${size}px ${SERIF}`,
+      ...{ room: right - left - 50, span: right - left, folder: true },
+      // First come, first served: the islands have other places to go to.
+      weight: 1e6,
+    });
+  };
+  const folderWish = (f: Placed) => {
+    const island = f.depth === 0;
     if (high && f.depth > 1) return;
     const [x, y, k] = toScreen(f.x + f.w / 2, f.y + f.h / 2);
     const w = f.w * lens.scale * k;
     const h = f.h * lens.scale * k;
     if (w < (island ? 56 : 96) || h < (island ? 22 : 52) || far(x, y, w, h)) return;
     // A folder that fills the window is named by the path at the top.
-    if (Math.max(w / W, h / H) > (group ? 1.25 : 1)) return;
+    if (Math.max(w / W, h / H) > 1) return;
     const large = Math.sqrt(w * h);
-    const [least, most] = group ? [22, 50] : island ? [14.5, 44] : [14, 27];
-    let size = clamp(large * (group ? 0.075 : island ? 0.088 : 0.06), least, most);
+    const [least, most] = island ? [14.5, 44] : [14, 27];
+    let size = clamp(large * (island ? 0.088 : 0.06), least, most);
     const fontAt = (px: number) =>
       `${island ? "450" : px < 20 ? "italic 460" : "italic 400"} ${Math.round(px * 2) / 2}px ${SERIF}`;
     // A long name on a small island gets smaller letters.
@@ -76,15 +96,15 @@ export function wishes(
       key: `d${f.parcel.path}`,
       text: f.parcel.name,
       ...{ x, y, size, font: fontAt(size), room: w * 1.02, folder: true },
-      weight: large * (group ? 5 : island ? 3 : 1.3),
-      // An island gives way to the name of its group, instead of losing its own.
-      ...(island && !group && high && { others: [-0.25 * h, 0.25 * h] }),
+      weight: large * (island ? 3 : 1.3),
+      // An island gives way to the name of its neighbour, instead of losing its own.
+      ...(island && high && { others: [-0.25 * h, 0.25 * h] }),
     });
   };
-  for (const g of groups) folderWish(g, true);
-  for (const f of folders) folderWish(f, false);
+  for (const g of groups) groupWish(g);
+  for (const f of folders) folderWish(f);
   // A file that lies in the water by itself is an island too.
-  if (high) for (const f of fields) if (f.depth === 0) folderWish(f, false);
+  if (high) for (const f of fields) if (f.depth === 0) folderWish(f);
 
   for (const f of fields) {
     const flatWidth = f.w * lens.scale;
@@ -114,10 +134,11 @@ const touches = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] &&
 export function boxOf(name: Name, gap = 0): Box {
   // Letters reach a little further than their size says: accents above, tails below.
   const h = name.size * 1.24;
+  const w = name.span ?? name.w;
   return [
-    name.x - name.w / 2 - gap,
+    name.x - w / 2 - gap,
     name.y - h / 2 - gap / 2,
-    name.x + name.w / 2 + gap,
+    name.x + w / 2 + gap,
     name.y + h / 2 + gap / 2,
   ];
 }

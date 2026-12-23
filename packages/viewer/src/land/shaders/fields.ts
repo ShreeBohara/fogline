@@ -84,7 +84,9 @@ void main() {
   if (a <= 0.0) discard;
   Line l = lineAt(per);
   float cssHigh = l.high / uDpr;                      // CSS pixels per line
-  float dusk = smoothstep(2.6, 6.2, cssHigh);         // near the ground the fields darken into pages
+  // On the way down evening falls: the fields darken into pages, all of them into nearly the same
+  // deep green, and the lines begin to glow.
+  float dusk = max(smoothstep(1.7, 4.4, cssHigh), 0.80 * uThrough * smoothstep(0.3, 1.5, cssHigh));
 
   // At every height one furrow stands for as many lines as fit, and splits in two on the way down.
   float want = clamp(log2(3.1 / cssHigh), 0.0, 6.0);
@@ -111,8 +113,11 @@ void main() {
   float haze = ground.y;
   // Haze lies on the ground: it takes the colour out of a field and pales it.
   vec3 pale = mix(vec3(dot(base, vec3(0.30, 0.55, 0.15))), vec3(0.400, 0.465, 0.505), 0.62) * (0.92 + 0.16 * seed);
-  base = mix(base, pale, 0.74 * haze);
-  vec3 soil = base * 0.74, crest = mix(base * vec3(1.52, 1.50, 1.40), mix(vec3(0.800, 0.800, 0.600), vec3(0.690, 0.745, 0.780), haze), 0.24);
+  base = mix(base, pale, (0.74 - 0.34 * uThrough) * haze);
+  // The soil gets dark first, while the furrows keep their light.
+  float evening = smoothstep(0.0, 0.55, uThrough);
+  base = mix(base, mix(vec3(dot(base, vec3(0.333))), vec3(0.200, 0.330, 0.255), 0.6), 0.20 * evening);
+  vec3 soil = base * mix(0.74, 0.52, evening), crest = mix(base * vec3(1.52, 1.50, 1.40), mix(vec3(0.800, 0.800, 0.600), vec3(0.690, 0.745, 0.780), haze), 0.24);
   vec3 col = mix(soil, crest, ink * mix(0.92, 0.62, haze));
 
   // A low sun behind the far right corner: each hedge throws its shadow into the field.
@@ -125,8 +130,9 @@ void main() {
   col = mix(col, mix(vec3(0.700, 0.470, 0.160), vec3(1.000, 0.830, 0.470), ink * 0.8 + 0.2), sunny);
 
   if (dusk > 0.0) {
-    vec3 page = mix(vec3(0.044, 0.112, 0.094), base * 0.40, 0.45) * (1.0 - 0.30 * shade + 0.30 * lit * (1.0 - shade));
-    page *= mix(1.75, 1.18, dusk);
+    float near = smoothstep(2.0, 7.0, cssHigh);
+    vec3 page = mix(vec3(0.046, 0.128, 0.108), base * 0.42, mix(0.36, 0.12, near)) * (1.0 - 0.30 * shade + 0.30 * lit * (1.0 - shade));
+    page *= mix(1.50, 1.05, near);
     // Around the code the ground stays ground: rough grass, so that a short file doesn't lie in the dark.
     vec2 q = vAt - vText.xy, past = max(max(-q, q - vec2(vLines.z * vText.w * vText.z, vLines.w * vText.z * 2.25)), 0.0);
     float verge = smoothstep(1.0, 9.0, length(past) / vText.z), tuft = grain(vPlace, 12.0) * 0.5 + grain(vPlace, 31.0) * 0.5;
@@ -135,15 +141,20 @@ void main() {
     vec2 own = fogAndHaze(furrow(l.at, 0)) * uKnown;
     float clear = max(1.0 - own.x - own.y, 0.0) * uKnown;
     vec3 band = vec3(0.560, 0.660, 0.690) * own.x + vec3(0.270, 0.350, 0.400) * own.y;
-    if (l.text) page = mix(page, page * 0.62 + band * 0.36, 0.70 * (own.x + own.y));
+    if (l.text) page += band * 0.075 * uKnown;
     vec3 who = vec3(0.900, 0.945, 0.950) * own.x + vec3(0.470, 0.570, 0.620) * own.y + vec3(0.400, 0.600, 0.340) * clear;
     float thread = l.text ? smoothstep(-2.30, -2.15, l.across) * smoothstep(-1.45, -1.60, l.across) : 0.0;
     page = mix(page, who, thread * 0.85 * uKnown);
-    page = mix(page, mix(base * 1.35 + 0.10, vec3(0.835, 0.875, 0.800), 0.80), ink * 0.80);
+    // The light of a line falls on the ground around it.
+    vec2 off = vec2(max(max(x0.x - l.across, l.across - x0.y), 0.0) * 0.35, abs(y0 - 0.47) * s0);
+    float glow = l.text && x0.y > x0.x ? exp(-dot(off, off) * 1.6) : 0.0;
+    vec3 word = mix(base * 1.7 + 0.14, vec3(0.800, 0.900, 0.790), 0.72);
+    page += word * glow * 0.115 * (1.0 - ink);
+    page = mix(page, word, ink * 0.84);
     col = mix(col, page, dusk);
   }
   float far = clamp((1.0 / max(gl_FragCoord.w, 1e-6) / uFocal - 0.98) * 1.5, 0.0, 0.55) * uTilt.y * 1.5;
-  col = mix(vec3(dot(col, vec3(0.333))), col, 1.0 + (0.10 + 0.17 * uThrough) * (1.0 - dusk) * (1.0 - 1.5 * ink) * (1.0 - haze));
-  col = firstLight(air(col, far * 0.7)) * mix(0.35, 1.0, uDawn) * (1.0 + (0.17 + 0.05 * uThrough) * (1.0 - dusk));
+  col = mix(vec3(dot(col, vec3(0.333))), col, 1.0 + 0.10 * (1.0 - uThrough) * (1.0 - dusk) * (1.0 - 1.5 * ink) * (1.0 - haze));
+  col = firstLight(air(col, far * 0.7)) * mix(0.35, 1.0, uDawn) * (1.0 + 0.17 * (1.0 - uThrough) * (1.0 - dusk)) * (1.0 - 0.16 * uThrough * (1.0 - dusk));
   colour = vec4(col, a);
 }`;

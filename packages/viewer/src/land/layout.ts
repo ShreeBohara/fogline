@@ -98,6 +98,31 @@ export function squarify<T extends { weight: number }>(
   }
 }
 
+/** One parcel, or several that lie side by side as if they were one. */
+interface Bunch {
+  weight: number;
+  holds: Parcel | Bunch[];
+}
+const together = (holds: Bunch[]): Bunch => ({
+  weight: holds.reduce((sum, b) => sum + b.weight, 0),
+  holds: holds.sort((a, b) => b.weight - a.weight),
+});
+
+/**
+ * Lets the parcels with little or no fog in a folder lie next to each other: none at all, a little,
+ * and about half. They become one large clearing with thin clouds around it, instead of many small
+ * holes. The outlook is known from the start, so nothing moves when the facts per line arrive.
+ */
+export function byOutlook(kids: readonly Parcel[]): Bunch[] {
+  const between = (from: number, to: number) =>
+    kids
+      .filter((k) => k.outlook >= from && k.outlook < to)
+      .map((k): Bunch => ({ weight: k.weight, holds: k }));
+  const open = [between(0, 1e-9), between(1e-9, 0.35), between(0.35, 0.7)].filter((b) => b.length);
+  const foggy = between(0.7, Number.POSITIVE_INFINITY);
+  return together(open.length ? [...foggy, together(open.map(together))] : foggy).holds as Bunch[];
+}
+
 /**
  * Lays the land out. `pixels` is how wide it is on the screen with everything in view: gaps are
  * chosen in pixels. `wide` says how many characters a column of a file needs.
@@ -145,14 +170,21 @@ export function layOut(
       : Math.min((depth ? 2.2 : 6) / pixels, Math.min(w, h) * (depth ? 0.04 : 0.09));
     const [left, top, right, bottom] = [x + shore, y + shore, x + w - shore, y + h - shore];
     const near = 1e-9;
-    squarify(parcel.kids, [left, top, right - left, bottom - top], (kid, kx, ky, kw, kh) => {
+    const put = (kid: Parcel, kx: number, ky: number, kw: number, kh: number) =>
       place(kid, [kx, ky, kw, kh], islandsInside ? 0 : depth + 1, [
         kx - left < near ? edge[0] : kx,
         ky - top < near ? edge[1] : ky,
         right - kx - kw < near ? edge[2] : kx + kw,
         bottom - ky - kh < near ? edge[3] : ky + kh,
       ]);
-    });
+    const inner: [number, number, number, number] = [left, top, right - left, bottom - top];
+    const spread = (bunches: Bunch[], within: [number, number, number, number]) =>
+      squarify(bunches, within, ({ holds }, ...at) => {
+        if (Array.isArray(holds)) spread(holds, at);
+        else put(holds, ...at);
+      });
+    if (islandsInside) squarify(parcel.kids, inner, put);
+    else spread(byOutlook(parcel.kids), inner);
   }
   if (root.weight > 0)
     squarify(root.kids, [0, 0, 1, aspect], (kid, x, y, w, h) =>

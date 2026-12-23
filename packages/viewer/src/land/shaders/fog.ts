@@ -51,10 +51,10 @@ float cloud(vec2 w, float h) {
 // A flat deck lies beneath them. The noise is spread evenly between 0 and 1, so "n > 1 - share"
 // is true for just that share of the ground: this is what makes the cover match the field.
 float billow(float n, float share, float h) {
-  return clamp((n - mix(1.02, 0.15, share) - h * h * 0.80) * 3.2, 0.0, 1.0) * smoothstep(0.0, 0.06, share);
+  return clamp((n - mix(1.02, 0.16, share) - h * h * 0.62) * mix(2.7, 0.9, uClose), 0.0, 1.0) * smoothstep(0.0, 0.06, share);
 }
 float deck(float n, float share, float h) {
-  return clamp((n - mix(1.02, -0.10, share)) * 7.0, 0.0, 1.0) * smoothstep(0.42, 0.16, h) * smoothstep(0.0, 0.06, share);
+  return clamp((n - mix(1.02, -0.10, share)) * mix(7.0, 1.3, max(uClose, 0.6 * uThrough)), 0.0, 1.0) * smoothstep(0.42, 0.16, h) * smoothstep(0.0, 0.06, share);
 }
 // The noise for the deck. A field with a bit of everything gets many small patches, because with a
 // few large ones its cover would be a matter of luck.
@@ -64,12 +64,12 @@ float patches(float n, vec2 w, float h, float share) {
   if (mixed < 0.02) return n;
   vec3 at = vec3(w * vec2(0.9, 1.1) * exp2(gB) * 8.0, h * 0.5 + uTime * 0.012);
   float fine = mix(texture(uCloud, at).r, texture(uCloud, vec3(at.xy * 2.0, at.z)).r, gF);
-  return mix(n, fine, min(mixed * 1.4, 0.85));
+  return mix(n, clamp((fine - 0.12) / 0.76, 0.0, 1.0), min(mixed * 1.4, 0.92));
 }
 // The cover around a spot, averaged over a wide circle, so that it says nothing about single fields.
 vec3 around(vec2 uv, float blur) {
   vec4 m = textureLod(uCover, uv, blur);
-  return m.rgb / max(m.a, 0.30) * smoothstep(0.03, 0.30, m.a);
+  return m.rgb / max(m.a, 0.30) * smoothstep(0.02, 0.22, m.a);
 }
 
 void main() {
@@ -96,7 +96,7 @@ void main() {
   }
   // Between two fields the fog of both closes over the hedge.
   vec4 beside = textureLod(uCover, vUv + uneven * 8.0, narrow);
-  float hedge = smoothstep(0.0, 0.60, beside.r / max(beside.a, 0.02)), inland = smoothstep(0.20, 0.45, beside.a);
+  float hedge = smoothstep(0.0, 0.60, beside.r / max(beside.a, 0.02)), inland = smoothstep(0.12, 0.50, textureLod(uCover, vUv, narrow + 1.0).a);
 
   float lamp = uLantern * smoothstep(1.15, 0.15, length(screen - uPointer) / (165.0 * uDpr) + rag.x * 0.75);
   // On opening, the fog comes in from the water on the sun's side and settles where it belongs.
@@ -108,20 +108,24 @@ void main() {
   vec3 cool = mix(vec3(0.250, 0.375, 0.440), vec3(0.420, 0.450, 0.505), side);
   float open = 1.0 - 0.52 * uThrough;            // on the way down through the clouds they open up
 
+  // How far they reach out differs from bay to bay.
+  vec2 reach = (texture(uNoise, low * exp2(gB) * 1.3 + 0.2).gb - 0.5) * 150.0 * small() * uDpr / uView;
+  float airy = mix(1.0, open, 0.74 + 0.26 * field);   // the mist holds on longest in the hedges
   vec2 toSun = vec2(0.62, -0.78);
   vec3 light = vec3(0.0);
   float through = 1.0;
   for (int i = 0; i < uSteps; i++) {
     float t = (float(i) + jitter) / float(uSteps), h = 1.0 - t;
     vec2 w = mix(top, low, t);
-    // Past the shore the fog frays out over the water.
-    float water = max(around(uvOf(w) + uneven * 48.0 * small(), wide).r, near.r) * 0.94;
+    // Past the shore only the billows go on, over the water, further in one place than in another.
+    float water = around(uvOf(w) + reach, wide + 0.9).r * 0.96;
     float share = mix(mix(water, hedge, inland), own.r, field) * come;
     if (share < 0.004) continue;
     // The billows take their height from the whole neighbourhood, so that they roll on over the
     // borders of fields. Only a field with less fog than its neighbours holds them down.
-    float high = min(near.r * come + 0.04, mix(share * share, share, smoothstep(0.7, 1.0, share))) * open;
-    float n = cloud(w, h), dense = max(billow(n, high, h), h < 0.42 ? deck(patches(n, w, h, share), share * open, h) : 0.0) * keep;
+    float high = mix(water * come, min(near.r * come + 0.04, mix(share * share, share, smoothstep(0.7, 1.0, share))), max(field, inland)) * airy;
+    float n = cloud(w, h), tower = billow(n, high, h) * keep;
+    float dense = max(tower * 0.70, h < 0.42 ? deck(patches(n, w, h, share), share * airy, h) * keep * max(field, inland) : 0.0);
     if (dense <= 0.0) continue;
     // How much cloud stands between here and the sun.
     float block = billow(cloud(w + toSun * 34.0 * one, h + 0.2), high, min(h + 0.12, 1.0)) * 0.65
@@ -134,16 +138,20 @@ void main() {
   }
   float fog = 1.0 - through;
 
-  // Haze is a thin sheet of mist low on the ground, in long streaks. Cooler and flatter than fog.
-  float streak = smoothstep(0.20, 0.80, cloud(low * vec2(0.55, 1.25) + 0.4, 0.1));
-  float misty = mix(near.g * 0.55, own.g, field) * come;
-  float haze = misty * (0.20 + 0.42 * streak) * (1.0 - 0.80 * lamp) * (1.0 - 0.72 * uThrough);
+  // Haze is thin mist low on the ground. Like fog it covers the field's own share, in soft banks.
+  // It is blue and flat, and the furrows show through it.
+  float misty = mix(near.g * 0.85, own.g, field) * come;
+  float bank = smoothstep(0.06, 0.94, mix(cloud(low * vec2(0.80, 1.60) + 0.4, 0.1), cloud(low * vec2(2.4, 3.4) + 0.7, 0.3), 0.35));
+  bank = smoothstep(-0.16 - 0.24 * uThrough, 0.16 + 0.24 * uThrough, bank - 1.0 + misty) * smoothstep(0.0, 0.08, misty);
+  float haze = bank * (0.66 + 0.10 * rag.x) * (1.0 - 0.80 * lamp) * (1.0 - 0.60 * uThrough);
   if (uMeasure > 0.5) { colour = vec4(fog, haze, own.r * field, field); return; }
-  light += through * haze * mix(vec3(0.610, 0.715, 0.770), vec3(0.840, 0.785, 0.750), side);
+  light += through * haze * mix(vec3(0.520, 0.650, 0.760), vec3(0.780, 0.730, 0.760), side);
   through *= 1.0 - haze;
 
-  float a = 1.0 - through, stay = mix(1.0, 0.80, uThrough) * (1.0 - 0.86 * uClose);
+  float a = 1.0 - through, stay = mix(1.0, 0.80, uThrough) * (1.0 - 0.30 * uClose);
   light *= stay; a *= stay;
+  // Near the code only a dim shimmer is left of the clouds.
+  light = mix(light, vec3(dot(light, vec3(0.333))) * vec3(0.330, 0.450, 0.480), uClose);
 
   // The clouds' shadow on the ground, away from the sun.
   float shadow = 0.42 * smoothstep(0.30, 0.95, around(uvOf(low + toSun * 40.0 * one), wide).r) * smoothstep(0.30, 0.60, cloud(low + toSun * 40.0 * one, 0.1));

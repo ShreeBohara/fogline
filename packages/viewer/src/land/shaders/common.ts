@@ -24,7 +24,7 @@ uniform float uTime;      // seconds of wind
 uniform float uDawn;      // 0 to 1 while the picture lights up on opening
 uniform float uDpr;       // device pixels per CSS pixel
 uniform float uThrough;   // 0 above the clouds, 1 below them
-uniform float uClose;     // 1 where single lines are visible
+uniform float uClose;     // 0 to 1 on the last part of the way down, where single lines appear
 uniform float uShaped;    // 0 to 1 once the length of every line is there
 uniform float uKnown;     // 0 to 1 once the facts about the lines are there
 
