@@ -40,7 +40,7 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 
 ### Added
 
-- Maps come with `land.json`: for every line, the kind of commit it comes from, that commit's date, and where the text starts and ends. The new map will be drawn from it, and today's map does not use it yet. It holds no commit ids, names or messages. An export has the outline of the text only with `--include-source`. [What it says and what it does not](docs/specs/land.md) · [ADR-0011](docs/adr/0011-four-kinds-of-ground.md)
+- Maps come with `land.json`: for every line, the kind of commit it comes from, the day of that commit, and where the text starts and ends. The new map will be drawn from it, and today's map does not use it yet. It holds no commit ids, names, messages or times of day. An export has the outline of the text only with `--include-source`. [What it says and what it does not](docs/specs/land.md) · [ADR-0011](docs/adr/0011-four-kinds-of-ground.md)
 
 - The atlas draws moving fog over areas with little recorded evidence. Follow it from a folder into a file and its real source. A local project test can grade a prediction, a statement order or a repair from the project’s history. Passed exercises update the map and a private review queue. [Practice guide](docs/specs/phase-5.md)
 
