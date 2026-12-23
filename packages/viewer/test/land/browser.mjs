@@ -1,0 +1,425 @@
+// The browser checks of the new map (`?look=land`). Run after vite build:
+//
+//   node packages/viewer/test/land/browser.mjs [chromium|firefox|webkit] [screenshot folder]
+//
+// KENMAP_ONLY="late fog" runs only the check with this name.
+// Without a name all three run, one after the other. Like test/browser.mjs this needs no server.
+// WebGL2 may be missing, for example in WebKit without a graphics card. Then the still picture is
+// what the map shows there, and the checks of names, sizes and words run on that.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium, firefox, webkit } from "playwright";
+import { landBundle, manyFiles } from "./bundle.mjs";
+import { atRest, openLand, settled, withGraphicsCard } from "./page.mjs";
+
+const engines = { chromium, firefox, webkit };
+const asked = process.argv.slice(2).filter((word) => word in engines);
+const shots = process.argv.slice(2).find((word) => !(word in engines));
+const sizes = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+
+const long = "a_module_with_a_name_that_is_much_longer_than_the_field_it_lies_on";
+const files = [
+  ...manyFiles(420),
+  { path: `docs/${long}/${long}.md`, lines: 300, ground: [300] },
+  { path: "data/everything.json", lines: 90000, ground: [0, 0, 90000] },
+];
+const mixed = landBundle(files, { name: "sample-repository" });
+const all = files.reduce((sum, f) => sum + f.lines, 0);
+const fog = files.reduce((sum, f) => sum + (f.ground?.[2] ?? 0), 0);
+
+const words = (page) => page.locator("header [role=status]").innerText();
+const depth = (page) => page.locator("main.land").getAttribute("data-depth");
+const evaluate = (page, act, value) => page.evaluate(act, value);
+const hasScene = (page) =>
+  evaluate(page, () => document.querySelector(".land-ground").style.visibility !== "hidden");
+
+/** No name touches another one, a word of the page or the edge, and every letter is painted. */
+async function checkNames(page, where, atLeast = 1) {
+  await atRest(page);
+  const found = await evaluate(page, () => {
+    const ground = document.querySelector(".land-ground");
+    const paper = document.querySelector(".land-names");
+    const names = JSON.parse(ground.dataset.names);
+    const words = [...document.querySelectorAll("[data-words]")]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width && r.height)
+      .map((r) => [r.left, r.top, r.right, r.bottom]);
+    // Where the paint of the letters really is. Letters are nearly white, their shadow is dark.
+    const scale = paper.width / innerWidth;
+    const pixels = paper.getContext("2d");
+    const painted = names.map(({ box }) => {
+      const [x, y] = [Math.floor((box[0] - 6) * scale), Math.floor(box[1] * scale)];
+      const w = Math.ceil((box[2] - box[0] + 12) * scale);
+      const h = Math.ceil((box[3] - box[1]) * scale);
+      const { data } = pixels.getImageData(x, y, w, h);
+      let [first, last] = [w, -1];
+      for (let i = 0; i < w * h; i++)
+        if (data[4 * i] > 205 && data[4 * i + 2] > 195 && data[4 * i + 3] > 200) {
+          first = Math.min(first, i % w);
+          last = Math.max(last, i % w);
+        }
+      return [(first + x) / scale, (last + x) / scale];
+    });
+    return { names, words, painted, w: innerWidth, h: innerHeight };
+  });
+  const { names, painted, w, h } = found;
+  assert(names.length >= atLeast, `${where}: only ${names.length} names`);
+  const touch = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const moving = await hasScene(page);
+  names.forEach(({ text, box }, i) => {
+    assert(
+      box[0] >= 0 && box[1] >= 0 && box[2] <= w && box[3] <= h,
+      `${where}: "${text}" is cut off by the window`,
+    );
+    for (const other of names.slice(i + 1))
+      assert(!touch(box, other.box), `${where}: "${text}" touches "${other.text}"`);
+    for (const word of found.words)
+      assert(!touch(box, word), `${where}: "${text}" touches a word of the page`);
+    // The still picture lies on the same canvas, so its light fields would count as letters.
+    if (!moving) return;
+    const [left, right] = painted[i];
+    const wide = box[2] - box[0];
+    assert(right - left > 0.86 * wide, `${where}: "${text}" is painted only in part`);
+    assert(left > box[0] - 3 && right < box[2] + 3, `${where}: "${text}" is wider than its box`);
+  });
+}
+
+/** Both sizes, from above to the bottom and back, with reduced motion so that nothing takes long. */
+async function checkWayDown(browser, engine, size) {
+  const where = `${engine} ${size}`;
+  const page = await openLand(browser, mixed, { viewport: sizes[size], reducedMotion: "reduce" });
+  await settled(page);
+  assert.equal(
+    await words(page),
+    `${Math.round((100 * fog) / all)}% of this code came from commits marked by an AI agent. None of it is cleared yet.`,
+  );
+  await checkNames(page, `${where} from above`, size === "desktop" ? 8 : 5);
+  const moving = await hasScene(page);
+  console.log(`  ${where}: ${moving ? "moving map" : "still picture, no WebGL2"}`);
+  if (shots) await page.screenshot({ path: join(shots, `land-${engine}-${size}.png`) });
+
+  // Nothing of the page is wider than the window.
+  const overflow = await evaluate(page, () => document.documentElement.scrollWidth - innerWidth);
+  assert(overflow <= 0, `${where}: the page is ${overflow} px too wide`);
+
+  if (moving) {
+    await page.locator(".land-ground").focus();
+    let line = 0;
+    for (let step = 1; step < 14; step++) {
+      await page.keyboard.press("+");
+      await checkNames(page, `${where}, step ${step} down`, 0);
+      const lens = await evaluate(page, () => {
+        const { mover, layout } = window.__kenmapLand;
+        const [x, y] = [innerWidth / 2, innerHeight / 2];
+        const [lx, ly] = mover.toLand(x, y);
+        const field = layout.fields.find(
+          (f) => lx >= f.x && lx <= f.x + f.w && ly >= f.y && ly <= f.y + f.h,
+        );
+        return { ...mover.lens, line: field ? field.cw * 2.25 * mover.lens.scale : 0 };
+      });
+      if (lens.line >= 7.9)
+        assert(lens.tilt === 0 && lens.bend === 0, `${where}: tilted with lines of 8 px`);
+      line = Math.max(line, lens.line);
+    }
+    assert(line >= 7.9 && line < 9, `${where}: the way down ends with lines of ${line} px`);
+    assert.equal(await depth(page), "2");
+    assert.match(await page.locator("header nav").innerText(), /sample-repository/);
+    if (shots) await page.screenshot({ path: join(shots, `land-${engine}-${size}-deep.png`) });
+    await page.keyboard.press("0");
+    await atRest(page);
+    assert.equal(await depth(page), "0");
+  }
+
+  const info = page.getByRole("button", { name: "How to read this map" });
+  await info.click();
+  const dialog = page.getByRole("dialog");
+  assert.match(await dialog.innerText(), /data\/everything\.json is drawn smaller/);
+  const pale = await evaluate(page, () => {
+    // Contrast as WCAG 2 defines it, for every element of the dialog that holds text itself.
+    const light = (colour) => {
+      const [r, g, b] = colour.match(/[\d.]+/g).map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const solid = (colour) => /^rgb\(/.test(colour);
+    const behind = (e) => {
+      const { backgroundColor } = getComputedStyle(e);
+      return solid(backgroundColor) ? backgroundColor : behind(e.parentElement);
+    };
+    return [...document.querySelectorAll("dialog :is(h2, p, dt, dd, kbd, button)")]
+      .map((e) => [light(getComputedStyle(e).color), light(behind(e)), e.textContent])
+      .filter(([a, b]) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 7)
+      .map(([, , text]) => text);
+  });
+  assert.deepEqual(pale, [], `${where}: text of the dialog is hard to read`);
+  const box = await dialog.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= sizes[size].width, `${where}: the dialog is cut off`);
+  if (shots) await page.screenshot({ path: join(shots, `land-${engine}-${size}-info.png`) });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.deepEqual(page.problems, []);
+  await page.close();
+}
+
+/** The fog comes after the land, and nothing jumps when it does. */
+async function checkLateFog(browser) {
+  let release;
+  const wait = new Promise((resolve) => {
+    release = resolve;
+  });
+  const hold = (name) => (name === "land.json" ? wait : undefined);
+  const page = await openLand(browser, mixed, { hold });
+  // measure() throws until the clouds could be drawn.
+  await page.waitForFunction(() => {
+    try {
+      return Boolean(window.__kenmapLand.measure());
+    } catch {
+      return false;
+    }
+  });
+  const look = () =>
+    evaluate(page, () => {
+      const { layout, mover } = window.__kenmapLand;
+      const { pixels } = window.__kenmapLand.measure();
+      let fog = 0;
+      for (let i = 0; i < pixels.length; i += 4) fog += pixels[i] / 255;
+      const places = layout.fields.map((f) => [f.x, f.y, f.w, f.h, f.cw, f.cols]);
+      return { fog, places: JSON.stringify(places), camera: JSON.stringify(mover.camera) };
+    });
+  assert.match(await words(page), /^Still reading the history/);
+  const before = await look();
+  assert.equal(before.fog, 0, "there is fog before anybody knows where it belongs");
+  release();
+  await page.waitForTimeout(700);
+  const during = await look();
+  await settled(page);
+  const after = await look();
+  assert(during.fog < after.fog, "the fog is there at once instead of rolling in");
+  assert(after.fog > 1000, "no fog arrived");
+  assert.equal(after.places, before.places);
+  assert.equal(after.camera, before.camera);
+  assert.match(await words(page), /^\d+% of this code/);
+  assert.deepEqual(page.problems, []);
+  await page.close();
+}
+
+/** Counts the frames the page draws in this many milliseconds. */
+const framesIn = (page, ms) =>
+  evaluate(
+    page,
+    (ms) =>
+      new Promise((done) => {
+        const ask = window.requestAnimationFrame;
+        let count = 0;
+        window.requestAnimationFrame = (act) => {
+          count++;
+          return ask.call(window, act);
+        };
+        setTimeout(() => {
+          window.requestAnimationFrame = ask;
+          done(count);
+        }, ms);
+      }),
+    ms,
+  );
+
+/** The wind blows for a few seconds. A hidden tab and reduced motion need no frames at all. */
+async function checkRest(browser) {
+  const page = await openLand(browser, mixed);
+  await settled(page);
+  // Without a graphics card there is no wind, because it would keep the processor busy.
+  const lowest = await page.locator('.land-ground[data-quality="3"]').count();
+  if (!lowest) assert((await framesIn(page, 400)) > 0, "the fog doesn't move at all");
+  await atRest(page);
+  assert.equal(await framesIn(page, 500), 0, "the map draws although nobody touches it");
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, -200);
+  assert((await framesIn(page, 600)) > 0, "the map doesn't wake up");
+  await evaluate(page, () => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(100);
+  assert.equal(await framesIn(page, 300), 0, "the map draws in a hidden tab");
+  await evaluate(page, () => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert((await framesIn(page, 600)) > 0, "the map stays asleep when its tab comes back");
+  await page.close();
+
+  const calm = await openLand(browser, mixed, { reducedMotion: "reduce" });
+  await settled(calm);
+  await atRest(calm);
+  assert.equal(await framesIn(calm, 400), 0, "the fog moves although motion is reduced");
+  await calm.close();
+}
+
+/** The browser may take the graphics card away and give it back later. */
+async function checkLostContext(browser) {
+  const page = await openLand(browser, mixed, { reducedMotion: "reduce" });
+  await settled(page);
+  await atRest(page);
+  await evaluate(page, () => {
+    const gl = document.querySelector(".land-ground").getContext("webgl2");
+    window.lender = gl.getExtension("WEBGL_lose_context");
+    window.lender.loseContext();
+  });
+  await page.waitForFunction(
+    () => document.querySelector(".land-ground").style.visibility === "hidden",
+  );
+  await checkNames(page, "with a lost context", 8);
+  assert(await stillHasLand(page), "nothing is drawn while the context is lost");
+  await evaluate(page, () => window.lender.restoreContext());
+  await page.waitForFunction(
+    () => document.querySelector(".land-ground").style.visibility !== "hidden",
+  );
+  await atRest(page);
+  const fog = await evaluate(page, () => {
+    const { pixels } = window.__kenmapLand.measure();
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] / 255;
+    return sum;
+  });
+  assert(fog > 1000, "the fog did not come back with the context");
+  assert.deepEqual(page.problems, []);
+  await page.close();
+}
+
+/** How much of the names' canvas is painted: with a still picture nearly all of it. */
+const stillHasLand = (page) =>
+  evaluate(page, () => {
+    const paper = document.querySelector(".land-names");
+    const { data } = paper.getContext("2d").getImageData(0, 0, paper.width, paper.height);
+    const colours = new Set();
+    for (let i = 0; i < data.length; i += 4 * 97)
+      if (data[i + 3] > 250) colours.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    return colours.size > 40;
+  });
+
+async function checkWithoutWebGL(browser) {
+  for (const [size, viewport] of Object.entries(sizes)) {
+    const context = await browser.newContext({ viewport });
+    await context.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return kind.startsWith("webgl") ? null : get.call(this, kind, ...rest);
+      };
+    });
+    const page = await openLand({ newPage: () => context.newPage() }, mixed);
+    await settled(page);
+    await checkNames(page, `without WebGL2, ${size}`, 5);
+    assert(await stillHasLand(page), "nothing is drawn without WebGL2");
+    if (size === "desktop")
+      assert.match(await page.locator(".land-hint").innerText(), /still picture/);
+    if (shots) await page.screenshot({ path: join(shots, `land-still-${size}.png`) });
+    assert.deepEqual(page.problems, []);
+    await context.close();
+  }
+}
+
+/** The graphics card and camera.ts have to agree, or names would drift away from their fields. */
+async function checkSameCamera(browser) {
+  const page = await openLand(browser, mixed, { reducedMotion: "reduce" });
+  await settled(page);
+  for (const key of ["", "+", "+"]) {
+    if (key) await page.keyboard.press(key);
+    await atRest(page);
+    const missed = await evaluate(page, () => {
+      const { w, h, pixels, fields, toScreen, stage } = window.__kenmapLand.measure();
+      const missed = [];
+      let checked = 0;
+      for (const f of fields)
+        for (const [i, j] of [
+          [0.12, 0.12],
+          [0.88, 0.12],
+          [0.12, 0.88],
+          [0.88, 0.88],
+        ]) {
+          const [left, top] = toScreen(f.x, f.y);
+          const [right, bottom] = toScreen(f.x + f.w, f.y + f.h);
+          const [x, y] = toScreen(f.x + i * f.w, f.y + j * f.h);
+          if (right - left < 40 || bottom - top < 40) continue;
+          if (x < 5 || y < 5 || x > stage.w - 5 || y > stage.h - 5) continue;
+          checked++;
+          const row = h - 1 - Math.floor((y / stage.h) * h);
+          const alpha = pixels[4 * (row * w + Math.floor((x / stage.w) * w)) + 3];
+          if (alpha < 200) missed.push([f.parcel.path, i, j, alpha]);
+        }
+      return { missed, checked };
+    });
+    assert(missed.checked > 20, `only ${missed.checked} places checked`);
+    assert.deepEqual(missed.missed, []);
+  }
+  await page.close();
+}
+
+/** Bundles with less in them still say the truth. */
+async function checkOtherBundles(browser) {
+  const small = manyFiles(60);
+  const cases = [
+    [{ options: { land: false } }, /^\d+% of this code .* The rest carries no mark\.$/],
+    [
+      { options: { history: "none", land: false, live_origins: false } },
+      /^This map was made without the history/,
+    ],
+  ];
+  for (const [how, expected] of cases) {
+    const page = await openLand(browser, landBundle(small, how), { reducedMotion: "reduce" });
+    await page.locator("header [role=status]").filter({ hasText: expected }).waitFor();
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  }
+  // A land.json that can't be right is refused, and the counts per file take its place.
+  const damaged = landBundle(small);
+  damaged["land.json"] = damaged["land.json"].replace('"class":[0,0,2]', '"class":[0,0,9]');
+  const page = await openLand(browser, damaged, { reducedMotion: "reduce" });
+  await page.locator("header [role=status]").filter({ hasText: "carries no mark" }).waitFor();
+  await page.close();
+}
+
+/** Without the switch nothing of the new map is even loaded. */
+async function checkSwitch(browser) {
+  const page = await openLand(browser, mixed, { look: "" });
+  await page.waitForLoadState("networkidle");
+  const loaded = await evaluate(page, () =>
+    performance.getEntriesByType("resource").map((r) => r.name.split("/").pop()),
+  );
+  assert.deepEqual(
+    loaded.filter((name) => /land/i.test(name)),
+    [],
+  );
+  assert.equal(await page.locator("main.land").count(), 0);
+  await page.close();
+}
+
+if (shots) await mkdir(shots, { recursive: true });
+for (const engine of asked.length ? asked : Object.keys(engines)) {
+  console.log(engine);
+  const browser = await engines[engine].launch(engine === "chromium" ? withGraphicsCard : {});
+  const run = async (name, check) => {
+    if (process.env.KENMAP_ONLY && !name.includes(process.env.KENMAP_ONLY)) return;
+    const start = performance.now();
+    await check();
+    console.log(`  ok ${name} (${((performance.now() - start) / 1000).toFixed(1)} s)`);
+  };
+  try {
+    for (const size of Object.keys(sizes))
+      await run(`the way down, ${size}`, () => checkWayDown(browser, engine, size));
+    await run("a still picture without WebGL2", () => checkWithoutWebGL(browser));
+    // These look at the engine itself, which is the same code in every browser.
+    if (engine === "chromium") {
+      await run("late fog", () => checkLateFog(browser));
+      await run("coming to rest", () => checkRest(browser));
+      await run("a lost context", () => checkLostContext(browser));
+      await run("one camera", () => checkSameCamera(browser));
+      await run("other bundles", () => checkOtherBundles(browser));
+      await run("without the switch", () => checkSwitch(browser));
+    }
+  } finally {
+    await browser.close();
+  }
+}

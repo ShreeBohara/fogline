@@ -1,0 +1,505 @@
+/* The new map. Everything is under .land, so nothing here reaches the old one. */
+
+/* Two bundled fonts, because the ones the design uses exist only on Macs. Both are under the SIL
+   Open Font License. Characters outside Latin fall back to the fonts of the system. */
+@font-face {
+  font-family: "Newsreader Variable";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Newsreader Variable";
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+.kenmap .land {
+  --night: 8, 24, 27;
+  --ink: #f3f1e7;
+  --soft: #c4d0cd;
+  --sun: #ffce62;
+  --serif: "Newsreader Variable", "Iowan Old Style", Palatino, Georgia, serif;
+  --sans: "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color-scheme: dark;
+  color: var(--ink);
+  background: #0a1a1d;
+  font: 14px / 1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+.land canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.land .land-ground {
+  touch-action: none;
+  cursor: grab;
+}
+.land .land-ground[data-held] {
+  cursor: grabbing;
+}
+/* The frame around the whole window, above the shades. An outline of the canvas would lie under them. */
+.kenmap .land .land-ground:focus-visible {
+  outline: 0;
+}
+.land:has(.land-ground:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 2px solid var(--sun);
+  border-radius: 10px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.land .land-names {
+  pointer-events: none;
+}
+
+/* Darkness behind the words, so that they are readable on any ground. */
+.land-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.land-shade.top {
+  top: 0;
+  height: 250px;
+  background: radial-gradient(
+    90% 130% at 0% 0%,
+    rgba(var(--night), 0.74),
+    rgba(var(--night), 0.4) 42%,
+    rgba(var(--night), 0) 72%
+  );
+}
+.land-shade.foot {
+  bottom: 0;
+  height: 170px;
+  background: linear-gradient(
+    to top,
+    rgba(var(--night), 0.84),
+    rgba(var(--night), 0.52) 45%,
+    rgba(var(--night), 0)
+  );
+}
+/* Down among the lines the words stand on ground of their own, and the code fades out beneath. */
+.land-shade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.land-shade.top::after {
+  height: 124px;
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--night)) 50%,
+    rgba(var(--night), 0.82) 68%,
+    rgba(var(--night), 0)
+  );
+}
+.land-shade.foot::after {
+  top: auto;
+  height: 132px;
+  background: linear-gradient(
+    to top,
+    rgb(var(--night)) 52%,
+    rgba(var(--night), 0.82) 70%,
+    rgba(var(--night), 0)
+  );
+}
+.land:not([data-depth="0"]) .land-shade.top {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--night), 0.78),
+    rgba(var(--night), 0.36) 34%,
+    rgba(var(--night), 0) 62%
+  );
+}
+.land[data-depth="2"] .land-shade::after {
+  opacity: 1;
+}
+
+.land header {
+  position: absolute;
+  left: 32px;
+  top: 26px;
+  max-width: min(900px, 64vw);
+  pointer-events: none;
+  text-shadow: 0 1px 14px rgba(var(--night), 0.7);
+}
+.kenmap .land h1 {
+  width: fit-content;
+  font: 500 42px / 1.04 var(--serif);
+  letter-spacing: -0.018em;
+  overflow-wrap: anywhere;
+}
+.land header p {
+  width: fit-content;
+  margin-top: 10px;
+  font: 400 18.5px / 1.4 var(--serif);
+  text-wrap: pretty;
+}
+.land header b {
+  font-weight: 600;
+}
+.land:not([data-depth="0"]) header {
+  top: 20px;
+  left: 26px;
+}
+.land:not([data-depth="0"]) :is(h1, header p) {
+  display: none;
+}
+.land nav {
+  width: fit-content;
+  margin-left: -7px;
+  font: 500 15px / 1.6 var(--sans);
+  pointer-events: auto;
+}
+.land nav button {
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 7px;
+  color: var(--soft);
+  background: none;
+  text-shadow: inherit;
+}
+.land nav button:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+}
+.land nav span:last-of-type button {
+  color: var(--ink);
+}
+.land nav i {
+  color: var(--soft);
+  opacity: 0.6;
+  font-style: normal;
+}
+.land nav small {
+  display: block;
+  padding-left: 7px;
+  font: 400 13px / 1.5 var(--sans);
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.land-corner {
+  position: absolute;
+  right: 28px;
+  top: 28px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 1px 10px rgba(var(--night), 0.8);
+}
+.land-mark {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 14.5px / 1 var(--sans);
+  letter-spacing: -0.005em;
+}
+.land-mark svg {
+  color: var(--sun);
+}
+.land-corner button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.land-corner button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.land-corner svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 5px rgba(var(--night), 0.8));
+}
+.kenmap .land button:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+}
+
+.land footer {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  pointer-events: none;
+}
+.land ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 26px;
+  text-shadow: 0 1px 8px rgba(var(--night), 0.9);
+}
+.land li {
+  display: grid;
+  grid-template-columns: 46px auto;
+  column-gap: 11px;
+  align-items: center;
+  max-width: 226px;
+}
+.land li b {
+  font: 600 14px / 1.25 var(--sans);
+}
+.land li b span {
+  margin-left: 1px;
+  font-weight: 400;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.land li small {
+  display: block;
+  margin-top: 1px;
+  font: 400 12.5px / 1.34 var(--sans);
+  color: var(--soft);
+}
+.land li em {
+  display: none;
+  font: 400 12px / 1.3 var(--sans);
+  color: var(--soft);
+}
+.land-patch {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 10px 13px 9px 12px;
+  background: repeating-linear-gradient(to bottom, #64795a 0 2.4px, #3c5143 2.4px 5px);
+  box-shadow: inset 0 0 0 1px rgba(5, 18, 20, 0.5);
+}
+.land-patch::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.land-patch.haze::after {
+  background:
+    radial-gradient(60% 46% at 28% 34%, rgba(222, 232, 233, 0.78), transparent 72%),
+    radial-gradient(58% 42% at 78% 74%, rgba(205, 219, 223, 0.7), transparent 74%);
+}
+.land-patch.fog::after {
+  background:
+    radial-gradient(64% 58% at 30% 28%, #f4f3ec, rgba(235, 238, 235, 0.9) 46%, transparent 82%),
+    radial-gradient(70% 60% at 76% 70%, #cfdcdf, rgba(190, 206, 212, 0.94) 50%, transparent 88%),
+    rgba(176, 196, 203, 0.74);
+}
+.land-patch.sun {
+  background: repeating-linear-gradient(to bottom, #ffd777 0 2.4px, #c18f38 2.4px 5px);
+  box-shadow: 0 0 18px rgba(255, 200, 90, 0.45);
+}
+.land .land-hint {
+  white-space: nowrap;
+  align-self: center;
+  text-align: right;
+  font: 400 12.5px / 1.38 var(--sans);
+  color: var(--soft);
+  text-shadow: 0 1px 8px rgba(var(--night), 0.9);
+}
+
+/* `.kenmap` in front, because the old look has a rule for every dialog. */
+.kenmap .land-info {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  color: var(--ink);
+  background: rgb(13, 34, 38);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.5);
+}
+.land-info::backdrop {
+  background: rgba(4, 14, 16, 0.55);
+}
+.land-info > div {
+  padding: 28px 30px 26px;
+}
+.land-info h2 {
+  margin-bottom: 12px;
+  font: 500 27px / 1.15 var(--serif);
+  letter-spacing: -0.01em;
+}
+.land-info :is(p, dl) {
+  margin-bottom: 12px;
+  color: #d9e1dc;
+  overflow-wrap: anywhere;
+}
+.land-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+}
+.land-info dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.kenmap .land-info kbd {
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 5px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.07);
+  font: 500 12px / 1.4 var(--sans);
+}
+.land-info button {
+  margin-top: 6px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #14211b;
+  background: var(--sun);
+}
+.kenmap .land-info button:hover {
+  background: #ffdb86;
+}
+
+@media (max-width: 1290px) {
+  .land .land-hint {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .land li small {
+    display: none;
+  }
+  .land ul {
+    gap: 20px;
+  }
+  .land li {
+    grid-template-columns: 34px auto;
+  }
+  .land-patch {
+    width: 34px;
+    height: 34px;
+  }
+}
+.land[data-depth="2"] li small {
+  display: none;
+}
+.land[data-depth="2"] li {
+  grid-template-columns: 26px auto;
+}
+.land[data-depth="2"] .land-patch {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+@media (max-width: 719px) {
+  .land header {
+    left: 18px;
+    right: 18px;
+    top: 18px;
+    max-width: none;
+  }
+  .kenmap .land h1 {
+    max-width: calc(100% - 118px);
+    font-size: 30px;
+  }
+  .land header p {
+    font-size: 17px;
+    text-wrap: balance;
+  }
+  .land:not([data-depth="0"]) header {
+    top: 14px;
+    left: 14px;
+  }
+  .land:not([data-depth="0"]) header nav {
+    max-width: calc(100% - 40px);
+  }
+  .land-corner {
+    right: 10px;
+    top: 14px;
+    gap: 2px;
+  }
+  .land:not([data-depth="0"]) .land-mark {
+    display: none;
+  }
+  .land-corner button {
+    width: 44px;
+    height: 44px;
+  }
+  .land-shade.top {
+    height: 270px;
+  }
+  .land-shade.foot {
+    height: 170px;
+  }
+  .land footer {
+    left: 18px;
+    right: 18px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .land ul {
+    display: grid;
+    flex: 1;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 10px;
+  }
+  .land li,
+  .land[data-depth="2"] li {
+    display: block;
+  }
+  .land li .land-patch,
+  .land[data-depth="2"] .land-patch {
+    width: 100%;
+    height: 22px;
+    margin-bottom: 6px;
+    border-radius: 7px;
+  }
+  .land li b {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .land li em {
+    display: block;
+  }
+  .land-shade.foot::after {
+    height: 130px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land-shade::after {
+    transition: none;
+  }
+}

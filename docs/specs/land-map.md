@@ -1,0 +1,55 @@
+# The map as land
+
+The new look of the map, opened with `?look=land`. It grows beside the old map until it can take its place. This page says what the picture means and how that is checked. The code is in [`packages/viewer/src/land/`](../../packages/viewer/src/land/).
+
+## What the ground means
+
+Every island is a folder, every field is a file, every furrow is a line of code. The ground of a line follows from the commit that last changed it (its origin commit):
+
+| Ground | Rule for the line | Words in the legend |
+|---|---|---|
+| Fog | The commit is agent-attributed | From a commit marked by an AI agent |
+| Clear | Otherwise, the commit has no mark or a bot's, and is older than the preview of GitHub Copilot (2021-06-29) | Last changed before GitHub Copilot came out |
+| Haze | Everything else, including lines from behind the edge of a shallow clone and commits whose date git can't read | Changed since then, no agent mark. Nobody can tell |
+| Sun | A passed exercise covers the line. Not drawn yet | You passed an exercise on it |
+
+The map never says that a person wrote something, because git doesn't know that. The rule is one function, `groundOf` in `ground.ts`.
+
+The sentence at the top puts the picture into words. Its number is worked out from the lines of the drawn files. Fog leads the sentence from 20% on, otherwise the largest ground does.
+
+The map draws text files without generated and vendored ones, like the old map.
+
+## Data
+
+`land.json` holds the origin commit and the width of every line. The manifest announces it with `options.land`. `data.ts` describes its format and refuses a file that can't be right. Without it, the counts per file from `surviving.json` decide: agent-attributed lines are fog and the rest is haze, because there are no dates. The furrows are even then.
+
+The land is drawn from `files.json` alone, so it is there first. When the facts about the lines arrive, the fog rolls in and nothing moves.
+
+## Decisions
+
+- **Area.** A field's area grows with its number of lines. A file shorter than 12 lines gets the area of 12, or nobody could see it. A very long file gets at most a tenth of all the others together. In a repository of fewer than 61 files that limit is looser. The details of such a file and the info dialog say so.
+- **Fog.** Clouds follow the real share of every field. A field with no agent-attributed line has none, not even from its neighbours. The fog is a true volume that the graphics card walks through step by step, because flat pictures of clouds look like stains when the camera tilts.
+- **Way down.** From above the camera is tilted and the land gently bent. Both fade on the way down, and the view is flat before a line is 8 px high. The way ends there. Readable text comes in a later step.
+- **Rest.** The wind dies down a few seconds after the last touch. A map at rest, in a hidden tab, or with reduced motion draws nothing.
+- **Slow computers.** Four levels of quality differ only in sharpness. The map chooses by its measured frame times and starts at the lowest without a graphics card. Without WebGL2 it shows a still picture with the same names, colours and words.
+- **Fonts.** Newsreader and Inter come with the viewer, because the fonts of the design exist only on Macs. Both are under the SIL Open Font License ([`FONT-LICENSES.txt`](../../FONT-LICENSES.txt)).
+
+## The modules
+
+| Module | What it does |
+|---|---|
+| `data.ts`, `useGroundFacts.ts` | Fetch and check the facts about the lines |
+| `ground.ts`, `words.ts` | The rule above, the counts, and the sentences |
+| `parcels.ts`, `layout.ts` | Folders become islands, files become fields with columns of lines |
+| `camera.ts`, `mover.ts`, `controls.ts` | Where the camera is, how it flies, and what hands and keys do |
+| `furrows.ts`, `noise.ts` | Tables for the graphics card: the lines, and the clouds |
+| `scene.ts`, `gl.ts`, `shaders/` | The drawing: water, fields, fog |
+| `names.ts`, `namePainter.ts` | Which names are shown and where, and their letters |
+| `engine.ts`, `quality.ts`, `still.ts` | When to draw, how sharp, and what to do without WebGL2 |
+| `Land.tsx`, `Legend.tsx`, `LandInfo.tsx` | The words around the map |
+
+## Checks
+
+- Unit tests lie beside the modules: `pnpm --filter @kenmap/viewer run test`.
+- `node packages/viewer/test/land/browser.mjs` runs on the built viewer. Names, both window sizes, the way down and the still picture are checked in Chromium, Firefox and WebKit. Late fog, rest, a hidden tab, reduced motion and a lost WebGL context are checked in Chromium.
+- `node bench/land/cover.mjs` compares the fog with the facts, and `node bench/land/speed.mjs` measures speed. [What they print](../../bench/README.md#the-new-map)

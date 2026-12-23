@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { About } from "./About";
 import { AtlasMast, AtlasToolbar, Brand } from "./AtlasNavigation";
 import type { Bundle } from "./bundle/data";
@@ -23,6 +32,18 @@ import { destinations, Search } from "./Search";
 import { filterPaths, OUTLINE_PAGE, relatedFiles, type SymbolSpan } from "./structure";
 import { useProofs } from "./useProofs";
 
+/**
+ * `?look=land` in the address opens the new map while it grows beside this one. Its code is a
+ * file of its own, so nothing here gets larger or slower without the switch.
+ */
+const landLook = new URLSearchParams(window.location.search).get("look") === "land";
+const landCode = landLook ? import("./land/Land") : null;
+const Land = lazy(async () => ({
+  default: (landCode ? await landCode : await import("./land/Land")).Land,
+}));
+/** The colour of the water at night, so that nothing flashes before the land is there. */
+const beforeLand = <div style={{ height: "100%", background: "#0a1a1d" }} />;
+
 export function App({ bundleUrl }: { bundleUrl: URL }) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   useEffect(() => {
@@ -32,6 +53,13 @@ export function App({ bundleUrl }: { bundleUrl: URL }) {
     });
     return () => a.abort();
   }, [bundleUrl]);
+  if (landLook && state.kind === "loading") return beforeLand;
+  if (landLook && state.kind === "ready")
+    return (
+      <Suspense fallback={beforeLand}>
+        <Land data={state.bundle} bundleUrl={bundleUrl} />
+      </Suspense>
+    );
   if (state.kind === "ready") return <Atlas data={state.bundle} bundleUrl={bundleUrl} />;
   const message =
     state.kind === "none"

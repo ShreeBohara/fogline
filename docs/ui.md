@@ -27,6 +27,10 @@ Only layers supported by the bundle appear. Tab to the map to focus one territor
 
 The history bar shows monthly commit counts on a calendar scale. A month without commits has no bar and keeps the preceding cumulative share. Choose a month or press Play to colour today's paths by cumulative historical additions through that month. The geography stays fixed as the colours change. File counts and tile sizes refer to the current tree and its displayed revision date. Bar heights use a linear commit-count scale. On long timelines **Focus year** expands the selected year across the track. When the local checkout has a known project-test exercise in view, the guide places **Start exercise** above the ranked reading list. Choosing it opens the pinned source and exercise. The guide and source reader keep the scanned revision. On a phone, source lines wrap by default and opening the reader pauses and collapses history. **Locate on map** frames the file in its own directory. The month selector jumps directly to a specific month. Choosing **Present** restores the selected present-day layer.
 
+## The new map
+
+A second look of the map grows next to this one: the repository as land seen from the air. Add `?look=land` to the address to see it. Nothing changes without that switch, and the code of the new map isn't even loaded. [What it shows and how it is checked](specs/land-map.md)
+
 ## Viewer checks
 
 The first map frame has a 500 ms budget from the last core bundle response. On the pinned Django checkout the end-to-end budget for surviving-line colours is 10 seconds from starting the CLI. The renderer targets 60 frames per second while panning or zooming at 50,000 files and 30 on integrated graphics. The JavaScript budget is 700 kB gzipped. Reproduction commands and machine details accompany the [benchmark results](../bench/README.md).

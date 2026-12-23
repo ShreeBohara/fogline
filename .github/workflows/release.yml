@@ -163,10 +163,10 @@ jobs:
           for dir in artifacts/kenmap-*; do
             target="${dir#artifacts/kenmap-}"
             if [ -f "$dir/kenmap.exe" ]; then
-              zip --quiet --junk-paths "archives/kenmap-$target.zip" "$dir/kenmap.exe" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
+              zip --quiet --junk-paths "archives/kenmap-$target.zip" "$dir/kenmap.exe" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt FONT-LICENSES.txt
             else
               chmod 755 "$dir/kenmap"
-              tar -czf "archives/kenmap-$target.tar.gz" -C "$dir" kenmap -C "$GITHUB_WORKSPACE" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt
+              tar -czf "archives/kenmap-$target.tar.gz" -C "$dir" kenmap -C "$GITHUB_WORKSPACE" LICENSE PARSER-NOTICES.txt FSRS-LICENSE.txt FONT-LICENSES.txt
             fi
           done
           cd archives
