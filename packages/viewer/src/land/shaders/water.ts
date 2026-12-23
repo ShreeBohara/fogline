@@ -35,7 +35,7 @@ void main() {
   float land = smoothstep(-0.6 * px, 0.6 * px, d);
   // Hedges and woodland: what shows between the fields.
   float canopy = grain(vPlace, 12.0), tall = n1(vPlace * 3.1 + 0.37);
-  vec3 wood = mix(vec3(0.060, 0.122, 0.104), vec3(0.132, 0.205, 0.145), smoothstep(0.25, 0.78, canopy) * 0.8 + tall * 0.2) * (1.0 - 0.45 * uThrough);
+  vec3 wood = mix(vec3(0.060, 0.122, 0.104), vec3(0.132, 0.205, 0.145), smoothstep(0.25, 0.78, canopy) * 0.8 + tall * 0.2) * (1.0 - 0.10 * uThrough);
   if (depth > 0.5) { colour = vec4(firstLight(wood) * mix(0.45, 1.0, uDawn), land); return; }
   // The shore is a thin pale line, as on a printed map. The shallow water in front of it glows a little.
   float line = px * uDpr * small();

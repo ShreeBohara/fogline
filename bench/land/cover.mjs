@@ -5,6 +5,7 @@
 //
 // Without a folder it uses a made-up repository with files of every share. It fails if
 // - a field without such lines has fog on it (more than 3% of the field, which is its soft edge),
+// - such a field gets fog on the way down, where the clouds may cross all other borders,
 // - a field with only such lines is covered by less than 85%,
 // - fields with a larger share have less fog than fields with a smaller one (by over 2 points),
 // - a field without hazy lines gets more than 10% of haze from its neighbours,
@@ -16,6 +17,7 @@ import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 import { landBundle, random } from "../../packages/viewer/test/land/bundle.mjs";
 import {
+  atRest,
   bundleFolder,
   openLand,
   settled,
@@ -92,6 +94,24 @@ for (const [name, bundle] of jobs)
     const page = await openLand(browser, bundle, { viewport: { width, height } });
     await settled(page);
     const fields = await lookAt(page);
+    // On the way down the clouds follow the neighbourhood, but one rule holds at every height. The
+    // place to look is a field without fog that lies as close as possible to a foggy one.
+    const below = [];
+    const spot = await page.evaluate(() => {
+      const { fields, tally, toScreen } = window.__kenmapLand.measure();
+      const middle = (f) => toScreen(f.x + f.w / 2, f.y + f.h / 2);
+      const foggy = fields.filter((f) => tally(f.file)[2] > 0).map(middle);
+      const far = (p) => Math.min(...foggy.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+      const free = fields.filter((f) => tally(f.file)[2] === 0).map(middle);
+      return free.sort((p, q) => far(p) - far(q))[0];
+    });
+    if (spot) await page.mouse.move(...spot);
+    for (let stop = 0; spot && stop < 3; stop++) {
+      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+      await page.waitForTimeout(200);
+      await atRest(page);
+      below.push(...(await lookAt(page)).filter((f) => f.share === 0));
+    }
     await page.close();
     const groups = Array.from({ length: 12 }, () => []);
     // Group 0 is exactly none, group 11 exactly all, and the ten between them are the tenths.
@@ -123,6 +143,13 @@ for (const [name, bundle] of jobs)
         `${label.padEnd(15)}${String(group.length).padStart(8)}${cell(mean).padStart(14)}${cell(least)}${cell(most)}  ${wrong.join(", ")}`,
       );
     });
+    if (below.length) {
+      const most = Math.max(...below.map((f) => f.cover));
+      failed ||= most > 0.03;
+      console.log(
+        `On the way down, at three heights, ${below.length} views of fields without such lines show at most ${(100 * most).toFixed(1)}% fog.${most > 0.03 ? "  WRONG" : ""}`,
+      );
+    }
     console.log("share of hazy lines   fields   mean haze   least   most");
     let thinner = -1;
     for (const [label, from, to] of [

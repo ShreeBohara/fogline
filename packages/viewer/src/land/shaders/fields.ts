@@ -118,6 +118,7 @@ void main() {
   // A low sun behind the far right corner: each hedge throws its shadow into the field.
   float w = min(min(vRect.z, vRect.w) * 0.10, 5.0 * uDpr * px);
   float shade = max(smoothstep(w * 1.6, 0.0, vRect.z - vAt.x), smoothstep(w * 1.3, 0.0, vAt.y)) * room;
+  shade *= 1.0 - 0.6 * uThrough;                      // below the clouds the light is even
   float lit = max(smoothstep(w, 0.0, vAt.x), smoothstep(w, 0.0, vRect.w - vAt.y)) * room;
   col *= 1.0 - 0.42 * shade + 0.22 * lit * (1.0 - shade);
   // Room for the fourth ground: lines that a passed exercise covers lie in the sun.

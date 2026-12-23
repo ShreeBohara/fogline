@@ -138,7 +138,9 @@ share has less fog than the group before it, by more than two points. Haze may
 cross borders, so it has a looser rule: its average must grow with the share of
 hazy lines, again with two points of room. A field without such lines may get at
 most 10% from its neighbours, and fields with only such lines need at least 35%
-on average. Fields smaller than 14 pixels are left out.
+on average. The command also goes down in three steps, beside a field without
+agent-attributed lines, and fails if fog lies on more than 3% of such a field
+at any of them. Fields smaller than 14 pixels are left out.
 
 `speed.mjs` measures the time from the last byte of the bundle's core files to
 the first picture, five times, and the frames while the map is scrolled and

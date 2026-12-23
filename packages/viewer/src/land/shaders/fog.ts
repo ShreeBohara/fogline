@@ -110,7 +110,13 @@ void main() {
 
   // How far they reach out differs from bay to bay.
   vec2 reach = (texture(uNoise, low * exp2(gB) * 1.3 + 0.2).gb - 0.5) * 150.0 * small() * uDpr / uView;
-  float airy = mix(1.0, open, 0.74 + 0.26 * field);   // the mist holds on longest in the hedges
+  float airy = mix(1.0, open, mix(0.74 + 0.26 * field, 1.0, smoothstep(0.0, 0.5, uThrough)));   // at first the mist holds on longest in the hedges
+  // On the way down the clouds stop following the borders, or they would break along them like a
+  // brick wall: the share of the whole neighbourhood takes over, and the hedges close. A field
+  // without fog stays without it at every height.
+  vec4 wider = textureLod(uCover, vUv + uneven * 20.0, wide + 1.6);
+  float hood = wider.r / max(wider.a, 0.20) * mix(1.0, smoothstep(0.0, 0.06, own.r), field);
+  float closed = smoothstep(0.0, 0.5, uThrough) * smoothstep(0.25, 0.60, wider.a);
   vec2 toSun = vec2(0.62, -0.78);
   vec3 light = vec3(0.0);
   float through = 1.0;
@@ -119,13 +125,14 @@ void main() {
     vec2 w = mix(top, low, t);
     // Past the shore only the billows go on, over the water, further in one place than in another.
     float water = around(uvOf(w) + reach, wide + 0.9).r * 0.96;
-    float share = mix(mix(water, hedge, inland), own.r, field) * come;
+    float share = mix(mix(mix(water, hedge, inland), own.r, field), hood, closed) * come;
     if (share < 0.004) continue;
     // The billows take their height from the whole neighbourhood, so that they roll on over the
     // borders of fields. Only a field with less fog than its neighbours holds them down.
-    float high = mix(water * come, min(near.r * come + 0.04, mix(share * share, share, smoothstep(0.7, 1.0, share))), max(field, inland)) * airy;
+    float high = mix(water * come, min(near.r * come + 0.04, mix(share * share, share, smoothstep(0.7, 1.0, share))), max(field, inland));
+    high = mix(high, hood * come, closed) * airy;
     float n = cloud(w, h), tower = billow(n, high, h) * keep;
-    float dense = max(tower * 0.70, h < 0.42 ? deck(patches(n, w, h, share), share * airy, h) * keep * max(field, inland) : 0.0);
+    float dense = max(tower * 0.70, h < 0.42 ? deck(patches(n, w, h, share), share * airy, h) * keep * max(max(field, inland), closed) : 0.0);
     if (dense <= 0.0) continue;
     // How much cloud stands between here and the sun.
     float block = billow(cloud(w + toSun * 34.0 * one, h + 0.2), high, min(h + 0.12, 1.0)) * 0.65
@@ -152,7 +159,7 @@ void main() {
   float haze = smoothstep(edge - 0.30, edge + 0.30, bank) * smoothstep(0.0, 0.15, misty) * mix(0.36, 0.80, bank);
   haze = max(haze, 0.36 * misty * misty);             // between two banks a hazy field is still a little pale
   // In a hole in the clouds the mist rises at the edge, so that the hole looks like a thin spot.
-  haze = mix(haze, max(haze, 0.68), smoothstep(0.05, 0.50, near.r) * mix(about.g / max(about.a, 0.25) * inland, own.g, field) * come);
+  haze = mix(haze, max(haze, 0.68), smoothstep(0.05, 0.50, near.r) * mix(about.g / max(about.a, 0.25) * inland, own.g, field) * come * (1.0 - uThrough));
   haze *= (1.0 - 0.80 * lamp) * (1.0 - 0.60 * uThrough);
   if (uMeasure > 0.5) { colour = vec4(fog, haze, own.r * field, field); return; }
   vec3 mist = mix(vec3(0.590, 0.720, 0.830), vec3(0.820, 0.790, 0.810), side);
