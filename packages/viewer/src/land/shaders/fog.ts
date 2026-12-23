@@ -57,14 +57,14 @@ float deck(float n, float share, float h) {
   return clamp((n - mix(1.02, -0.10, share)) * mix(7.0, 1.3, max(uClose, 0.6 * uThrough)), 0.0, 1.0) * smoothstep(0.42, 0.16, h) * smoothstep(0.0, 0.06, share);
 }
 // The noise for the deck. A field with a bit of everything gets many small patches, because with a
-// few large ones its cover would be a matter of luck.
+// few large ones its cover would be a matter of luck. From nearby they would look like spots.
 float patches(float n, vec2 w, float h, float share) {
   n = smoothstep(0.06, 0.94, n);
   float mixed = 4.0 * share * (1.0 - share);
   if (mixed < 0.02) return n;
   vec3 at = vec3(w * vec2(0.9, 1.1) * exp2(gB) * 8.0, h * 0.5 + uTime * 0.012);
   float fine = mix(texture(uCloud, at).r, texture(uCloud, vec3(at.xy * 2.0, at.z)).r, gF);
-  return mix(n, clamp((fine - 0.12) / 0.76, 0.0, 1.0), min(mixed * 1.4, 0.92));
+  return mix(n, clamp((fine - 0.12) / 0.76, 0.0, 1.0), min(mixed * 1.4, 0.92) * (1.0 - 0.85 * uThrough));
 }
 // The cover around a spot, averaged over a wide circle, so that it says nothing about single fields.
 vec3 around(vec2 uv, float blur) {
