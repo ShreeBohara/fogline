@@ -4,7 +4,18 @@ import type { Measure, Wish } from "./names";
 
 const measure: Measure = (_font, text) => text.length * 6;
 const wish = (text: string, x: number, more: Partial<Wish> = {}): Wish => ({
-  ...{ key: text, text, x, y: 100, weight: 1, font: "10px x", size: 10, room: 999, folder: false },
+  ...{
+    key: text,
+    text,
+    x,
+    y: 100,
+    weight: 1,
+    font: "10px x",
+    size: 10,
+    room: 999,
+    spare: 999,
+    folder: false,
+  },
   ...more,
 });
 
@@ -44,6 +55,13 @@ describe("calm names", () => {
     expect(show([wish("leaving", 360)], 1, false)).toEqual(["leaving"]);
   });
 
+  it("don't appear while their field is about to become too small", () => {
+    const { show } = setUp();
+    for (let room = 72; room > 32; room -= 3)
+      expect(show([wish("small", 200, { room })])).toEqual([]);
+    expect(show([wish("small", 200, { room: 33 })], 5, false)).toEqual(["small"]);
+  });
+
   it("only make way for a clearly larger name, and not right after they came", () => {
     const { show } = setUp();
     const old = wish("old", 200);
@@ -77,9 +95,19 @@ describe("calm names", () => {
   it("keep a shortened text until the whole name has room", () => {
     const { show } = setUp();
     const at = (room: number) => [wish("a-very-long-file-name.ts", 200, { room, apart: [0, 0] })];
-    const [short] = show(at(60), 20);
+    const [short] = show(at(60), 20, false);
     expect(short).toMatch(/…$/);
     for (let room = 60; room < 144; room += 4) expect(show(at(room))).toEqual([short]);
     expect(show(at(150))).toEqual(["a-very-long-file-name.ts"]);
+  });
+
+  it("leave when they lose their room on the way up, and are cut only once, at rest", () => {
+    const { show } = setUp();
+    const whole = "a-very-long-file-name.ts";
+    const at = (room: number) => [wish(whole, 200, { room, apart: [0, 0] })];
+    expect(show(at(150), 10)).toEqual([whole]);
+    expect(show(at(140))).toEqual([whole]); // A little over its room is fine for a name that is there.
+    for (let room = 130; room > 60; room -= 4) expect(show(at(room), 2)).toEqual([]);
+    expect(show(at(60), 10, false)).toEqual(["a-very…"]);
   });
 });

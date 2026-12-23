@@ -9,7 +9,7 @@ import type { GroundFacts } from "./ground";
 import { columnWidth, type Layout, landWidth, layOut } from "./layout";
 import { Mover } from "./mover";
 import { NamePainter } from "./namePainter";
-import { type Box, boxOf, type Name, wishes } from "./names";
+import { type Box, boxOf, FROM_ABOVE, type Name, wishes } from "./names";
 import { billows } from "./noise";
 import { type Parcel, plant } from "./parcels";
 import { Pace, QUALITIES } from "./quality";
@@ -424,7 +424,7 @@ export class Engine {
 
   private tellOutlook(lens: Lens) {
     const still = this.scene === null && !this.lost;
-    const depth = lens.t < 0.12 ? 0 : lens.t < 0.75 ? 1 : 2;
+    const depth = lens.t < FROM_ABOVE ? 0 : lens.t < 0.75 ? 1 : 2;
     const path = depth === 0 ? [] : this.mover.inView();
     const key = `${still} ${depth} ${path.map((p) => p.path).join("|")}`;
     if (key === this.outlook) return;

@@ -42,7 +42,7 @@ const nameOf = (text: string, more: Partial<Name> = {}): Name => ({
     aside: 0,
     w: text.length * LETTER,
   },
-  ...{ font: "10px x", size: 10, weight: 1, room: 999, folder: false },
+  ...{ font: "10px x", size: 10, weight: 1, room: 999, spare: 999, folder: false },
   ...more,
 });
 

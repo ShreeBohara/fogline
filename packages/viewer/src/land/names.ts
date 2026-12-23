@@ -16,6 +16,8 @@ export interface Wish {
   weight: number;
   /** How wide it may be. */
   room: number;
+  /** How many pixels its field can lose before it is too small for a name. */
+  spare: number;
   folder: boolean;
   /** Where its middle is on the land. A group of islands has none: its line depends on the window. */
   land?: [x: number, y: number];
@@ -64,6 +66,10 @@ export interface Pointer {
   moving: boolean;
 }
 
+/** With less descent than this (Lens.t) the page shows its title and its legend. */
+export const FROM_ABOVE = 0.12;
+const NEARLY_HOME = 0.3;
+
 /** All names that could be shown from here, before anybody asks whether there is room. */
 export function wishes(
   { groups, folders, fields }: Scenery,
@@ -79,7 +85,8 @@ export function wishes(
   const high = lens.t < 0.16;
   // A name that is on the map already may stay in a little less space than it needs to appear.
   // Without that it would come and go while the space is just about enough.
-  const least = (key: string, pixels: number) => pixels * (isShown(key) ? 0.88 : 1);
+  const LESS = 0.88;
+  const least = (key: string, pixels: number) => pixels * (isShown(key) ? LESS : 1);
   const far = (x: number, y: number, w: number, h: number) =>
     x < -w || x > W + w || y < -h || y > H + h;
 
@@ -96,7 +103,7 @@ export function wishes(
       text: g.parcel.name,
       ...{ x: (left + right) / 2, y: (ay + by) / 2 - size * 0.55, size },
       font: `450 ${size}px ${SERIF}`,
-      ...{ room: right - left - 50, span: right - left, folder: true },
+      ...{ room: right - left - 50, spare: right - left - 90, span: right - left, folder: true },
       // First come, first served: the islands have other places to go to.
       weight: 1e6,
     });
@@ -125,6 +132,7 @@ export function wishes(
       text: f.parcel.name,
       land: [f.x + f.w / 2, f.y + f.h / 2],
       ...{ x, y, size, font: fontAt(size), room: w * 1.02, folder: true },
+      spare: Math.min(w - LESS * wide, h - LESS * tall),
       weight: large * (island ? 3 : 1.3),
       // An island gives way to the name of its neighbour, instead of losing its own.
       ...(island && (high || isShown(key)) && { others: [-0.25 * h, 0.25 * h] }),
@@ -161,11 +169,15 @@ export function wishes(
       land: [f.x + f.w / 2, f.y + f.h / 2],
       ...{ x, y, size, font: `500 ${Math.round(size * 2) / 2}px ${SANS}`, folder: false },
       room: atPointer ? 400 : w * 0.96,
+      spare: atPointer ? 400 : Math.min(w - LESS * 84, h - LESS * 34),
       apart: [w * 1.2, h * 1.2],
       weight: Math.sqrt(w * h) * 0.8 + near * 60,
     });
   }
-  return list;
+  // Shortly before the view from above, small names go and the title of the page comes back. A name
+  // that appears on the way through would have to leave at once.
+  const nearlyHome = pointer.moving && lens.t < NEARLY_HOME && lens.t >= FROM_ABOVE;
+  return nearlyHome ? list.filter(({ key }) => isShown(key)) : list;
 }
 
 export const touches = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -217,6 +229,7 @@ function textFor(
   old: Name | undefined,
   measure: Measure,
   [W, H]: [number, number],
+  mayCut: boolean,
 ): string | null {
   // A text that is there may reach a little over its room, or it would change back and forth.
   const fits = (text: string) =>
@@ -226,14 +239,15 @@ function textFor(
   if (old && (old.age < YOUNG || leaves) && fits(old.text)) return old.text;
   if (fits(wish.text)) return wish.text;
   if (!wish.apart) return null;
-  return old && fits(old.text) ? old.text : shorten(wish.text, fits);
+  if (old && fits(old.text)) return old.text;
+  return mayCut ? shorten(wish.text, fits) : null;
 }
 
 /**
  * Lets the names choose their places, each time the largest first: first the whole ones and those
  * that are on the map already (`held`), then new shortened ones. A name that would touch another
  * name, a word of the page (`taken`) or the edge of the window stays away. With `fixed`, a name that
- * is on the map already may only have the place it has.
+ * is on the map already may only have the place it has. Without `mayCut`, no name is cut anew.
  */
 export function choose(
   list: Wish[],
@@ -241,13 +255,13 @@ export function choose(
   [W, H]: [number, number],
   measure: Measure,
   held: ReadonlyMap<string, Name> = new Map(),
-  fixed = false,
+  { fixed = false, mayCut = true } = {},
 ): Name[] {
   const boxes = [...taken];
   const chosen: Name[] = [];
   const all = list.flatMap((wish) => {
     const old = held.get(wish.key);
-    const text = textFor(wish, old, measure, [W, H]);
+    const text = textFor(wish, old, measure, [W, H], mayCut);
     if (!text) return [];
     const late = !old && text !== wish.text;
     const lead = !old ? 1 : old.age < YOUNG ? 1000 : CLEARLY;

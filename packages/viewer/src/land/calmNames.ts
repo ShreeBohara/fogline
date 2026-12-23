@@ -2,7 +2,7 @@ import { type Box, boxOf, choose, type Measure, type Name, touches, type Wish } 
 
 /** So many seconds the place of a new name has to be free before the name appears. */
 const WAIT = 0.2;
-/** And if it goes on moving as it did, it has to be in the window for so many seconds more. */
+/** And if everything goes on as it did, it has to be in the window and fit for so many seconds more. */
 const AHEAD = 0.8;
 
 /**
@@ -13,8 +13,8 @@ const AHEAD = 0.8;
 export class CalmNames {
   /** The names on the map now, by the key of their wish. */
   private held = new Map<string, Name>();
-  /** New names whose place is free: for how many seconds, and where they were at first. */
-  private waiting = new Map<string, { seconds: number; x: number; y: number }>();
+  /** New names whose place is free: for how many seconds, and how things were at first. */
+  private waiting = new Map<string, { seconds: number; x: number; y: number; spare: number }>();
 
   has = (wish: string) => this.held.has(wish);
   names = () => [...this.held.values()];
@@ -34,18 +34,23 @@ export class CalmNames {
     // fades out where it is, and then its other place waits like a new name. Only with reduced
     // motion, where nothing fades and `seconds` is infinite, it may change its place at once.
     const fades = Number.isFinite(seconds);
-    const pick = (wishes: Wish[]) => choose(wishes, taken, size, measure, this.held, fades);
+    // On the way up every field shrinks. If names were cut to fit all the time, a file would show one
+    // text after another. So a name that has no room any more leaves, and names are only cut at rest.
+    const rules = { fixed: fades, mayCut: !(fades && moving) };
+    const pick = (wishes: Wish[]) => choose(wishes, taken, size, measure, this.held, rules);
     // First: who would be on the map if nobody had to wait? The new ones among them wait.
     const waiting: typeof this.waiting = new Map();
     const ready = new Set<string>(this.held.keys());
     for (const name of pick(list)) {
       if (this.held.has(name.wish)) continue;
-      const first = this.waiting.get(name.wish) ?? { seconds: 0, x: name.x, y: name.y };
+      const spare = Math.min(name.spare, name.room - name.w);
+      const first = this.waiting.get(name.wish) ?? { seconds: 0, x: name.x, y: name.y, spare };
       const waited = first.seconds + seconds;
       const ahead = moving && waited > 0 ? AHEAD / waited : 0;
       const x = name.x + (name.x - first.x) * ahead;
       const y = name.y + (name.y - first.y) * ahead;
-      const stays = isFree(boxOf({ ...name, x, y }, 8), taken, size);
+      const fits = spare + (spare - first.spare) * ahead >= 0;
+      const stays = fits && isFree(boxOf({ ...name, x, y }, 8), taken, size);
       if (waited >= WAIT && stays) ready.add(name.wish);
       else waiting.set(name.wish, { ...first, seconds: waited });
     }
