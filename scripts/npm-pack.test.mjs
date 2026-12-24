@@ -158,6 +158,10 @@ test("packs the launcher and all five platform packages", { skip: ON_WINDOWS }, 
       fs.readFileSync(path.join(ROOT, "FSRS-LICENSE.txt")),
     );
     assert.deepEqual(
+      fs.readFileSync(path.join(folder, "FONT-LICENSES.txt")),
+      fs.readFileSync(path.join(ROOT, "FONT-LICENSES.txt")),
+    );
+    assert.deepEqual(
       fs.readFileSync(path.join(folder, "PARSER-NOTICES.txt")),
       fs.readFileSync(path.join(ROOT, "PARSER-NOTICES.txt")),
     );

@@ -185,6 +185,7 @@ export function plan({ version, template, artifacts, allowMissing }) {
         { to: "README.md", text: platformReadme(platform, template) },
         { to: "PARSER-NOTICES.txt", from: path.join(ROOT, "PARSER-NOTICES.txt") },
         { to: "FSRS-LICENSE.txt", from: path.join(ROOT, "FSRS-LICENSE.txt") },
+        { to: "FONT-LICENSES.txt", from: path.join(ROOT, "FONT-LICENSES.txt") },
         licence,
       ],
     });

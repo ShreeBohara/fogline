@@ -1,6 +1,6 @@
 # The facts per line: `land.json`
 
-The map draws every line of a repository as a piece of ground. For each line, `land.json` says which kind of commit last changed it, on which day, and where the text of the line starts and ends. The viewer decides what is fog, haze or clear ground. That rule is not in the engine. [ADR-0011](../adr/0011-four-kinds-of-ground.md)
+The map draws every line of a repository as a piece of ground. For each line, `land.json` says which kind of commit last changed it, on which day, and where the text of the line starts and ends. The viewer decides what is fog, haze or clear ground. That rule is not in the engine. [ADR-0011](../adr/0011-four-kinds-of-ground.md) · [The map drawn from it](land-map.md)
 
 ## The file
 

@@ -168,6 +168,10 @@ fn ci(args: &[String]) -> Result<(), String> {
         "viewer: cross-browser interactions and screenshots",
         node(&["packages/viewer/test/browser.mjs", "tests/contract/f2"]),
     )?;
+    step(
+        "viewer: the new map in three browsers",
+        node(&["packages/viewer/test/land/browser.mjs"]),
+    )?;
 
     // The same smoke test CI runs on five platforms, here for this one: the
     // release binary, packed, installed from tarballs and run through npx.

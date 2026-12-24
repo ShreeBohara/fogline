@@ -150,3 +150,36 @@ The pinned map audit counts declarations and import sites for every supported la
 ## Gallery and revision comparison
 
 The [gallery builder](showcase/README.md) exports ten pinned maps with fingerprints, social cards and README badges. The [comparison builder](compare/README.md) reads two revisions from local Git, follows renamed paths and links to both atlases. Each builder includes a reproducible privacy and navigation check.
+
+## The new map
+
+Two commands measure the map behind `?look=land`. Build the viewer first with
+`pnpm --filter @kenmap/viewer run build`. Both take bundle folders, as written
+by `kenmap export`, and use a made-up repository without one. They need
+Chromium from Playwright and use the graphics card where there is one.
+
+```sh
+node bench/land/cover.mjs [bundle folder] ...
+node bench/land/speed.mjs [bundle folder] ...
+```
+
+`cover.mjs` compares the fog over every field with the share of
+agent-attributed lines in its file, at 1440x900, 390x844 and 2560x1440. It
+fails if fog lies on more than 3% of a field without such lines, if less than
+85% of a field with only such lines is covered, if any other field has over 20
+points more or less fog than its share, or if a group of fields with a larger
+share has less fog than the group before it, by more than two points. Haze may
+cross borders, so it has a looser rule: its average must grow with the share of
+hazy lines, again with two points of room. A field without such lines may get at
+most 10% from its neighbours, and fields with only such lines need at least 35%
+on average. The command also goes down in three steps, beside a field without
+agent-attributed lines, and fails if fog lies on more than 3% of such a field
+at any of them. Fields smaller than 14 pixels are left out: they can catch fog
+from their neighbours, and more of it at a lower quality. The command only
+measures the quality that the map has chosen, which is the best one on a fast
+computer. At the two lowest, larger fields can be a little further off too.
+
+`speed.mjs` measures the time from the last byte of the bundle's core files to
+the first picture, five times, and the frames while the map is scrolled and
+dragged at 1440x900 with two pixels per point. It prints the load of the computer. Compare numbers only
+between runs on a quiet one.
